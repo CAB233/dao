@@ -1,24 +1,44 @@
 package win.zuoye.dao.ui
 
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 
 /** 节假日角标数据色（休=放假日绿、班=调休上班橙），与主题色无关 */
 object HolidayPalette {
+    // miuix-lint:allow 节假日角标固定数据色，与主题色无关
     val restBadge = Color(0xFF34A853)
+    // miuix-lint:allow 绿底角标前景固定白色，保证对比度
     val restOnBadge = Color.White
+    // miuix-lint:allow 节假日角标固定数据色，与主题色无关
     val makeupBadge = Color(0xFFF9A825)
+    // miuix-lint:allow 橙底角标前景固定深墨色，保证对比度
     val makeupOnBadge = Color(0xFF1C1B1F)
+}
+
+@Immutable internal data class StatusCardTone(val background: Color, val icon: Color)
+
+/** Miuix 默认调色板没有状态语义色，成对定义状态卡的浅/深色背景与图标强调色。 */
+internal object StatusCardPalette {
+    // miuix-lint:allow Miuix 缺少状态绿语义色，成对定义浅色状态卡底色与强调色
+    private val activeLight = StatusCardTone(Color(0xFFDFFAE4), Color(0xFF36D167))
+    // miuix-lint:allow Miuix 缺少状态绿语义色，成对定义深色状态卡底色与强调色
+    private val activeDark = StatusCardTone(Color(0xFF1A3825), Color(0xFF36D167))
+    // miuix-lint:allow 未配置状态卡使用固定低饱和红底与红色图标，与成功态成对保持对比度
+    private val inactiveLight = StatusCardTone(Color(0xFFFAEEEE), Color(0xFFD13636))
+    // miuix-lint:allow 未配置状态卡使用固定低饱和红底与红色图标，与成功态成对保持对比度
+    private val inactiveDark = StatusCardTone(Color(0xFF381A1A), Color(0xFFD13636))
+
+    fun tone(active: Boolean, dark: Boolean): StatusCardTone =
+        when {
+            active && dark -> activeDark
+            active -> activeLight
+            dark -> inactiveDark
+            else -> inactiveLight
+        }
 }
 
 /** 班次颜色预设色板（数据色，独立于主题色）。 */
 object ShiftPalette {
-    val statusCardLightBackground: Color = Color(0xFFDFFAE4)
-    val statusCardDarkBackground: Color = Color(0xFF1A3825)
-    val statusCardInactiveLightBackground: Color = Color(0xFFFAEEEE)
-    val statusCardInactiveDarkBackground: Color = Color(0xFF381A1A)
-    val statusCardIcon: Color = Color(0xFF36D167)
-    val statusCardIconInactive: Color = Color(0xFFD13636)
-
     val presets: List<Int> =
         listOf(
             0xFFE53935.toInt(), // 红

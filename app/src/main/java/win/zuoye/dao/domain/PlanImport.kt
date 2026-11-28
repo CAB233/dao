@@ -7,10 +7,8 @@ import win.zuoye.dao.data.PlanDocument
 import win.zuoye.dao.data.PlanShare
 import win.zuoye.dao.data.SchemeGroup
 import win.zuoye.dao.data.ShiftTemplate
-import win.zuoye.dao.data.defaultGroup
 import win.zuoye.dao.data.usedIds
 
-/** 导入结果，用于给用户一个明确反馈 */
 data class ImportResult(
     val templatesAdded: Int = 0,
     val templatesReused: Int = 0,
@@ -23,10 +21,10 @@ data class ImportResult(
 }
 
 /**
- * 合并别人分享的方案：
- * - 班次按内容（名称+时间+颜色）去重，已存在就复用，方案引用重新指向本机 id
- * - 方案按 名称+周期+锚点+日序 去重，重复的跳过，同名不同内容的自动改名
- * - 本机已有启用方案时不动它；本机没有启用方案才自动启用导入的方案
+ * 合并分享的排班方案：
+ * - 班次按内容（名称、时间、颜色、休班）去重，复用本机已有模板并重映射引用 ID
+ * - 方案按名称、周期、班组配置、默认班组与日序去重，重复则跳过，同名不同内容自动加序号
+ * - 本机已有启用方案时保持不变，否则自动启用导入的方案
  */
 fun PlanDocument.importPlan(
     payload: PlanShare,
@@ -36,8 +34,6 @@ fun PlanDocument.importPlan(
 
     val newIds = IdSource(usedIds(), now)
 
-    // ---- 班次模板 ----
-    // 持久化结构本身就是不可变集合；这里先落到 PersistentList，改完再原样当作 ImmutableList 存回
     var mergedTemplates = templates.toPersistentList()
     val templateIdMap = HashMap<Long, Long>(payload.templates.size)
     var templatesAdded = 0
@@ -55,7 +51,6 @@ fun PlanDocument.importPlan(
         }
     }
 
-    // ---- 方案 ----
     var mergedSchemes = schemes.toPersistentList()
     val usedNames = mergedSchemes.mapTo(mutableSetOf()) { it.name }
     val schemeIdMap = HashMap<Long, Long>(payload.schemes.size)
@@ -65,11 +60,13 @@ fun PlanDocument.importPlan(
         val dayIds = incoming.dayTemplateIds.mapNotNull { templateIdMap[it] }
         if (dayIds.size != incoming.dayTemplateIds.size) return@forEach // 引用了缺失的班次，跳过
         val incomingGroups = incoming.groups
-        val incomingDefaultGroup = incoming.defaultGroup() ?: return@forEach
+        val incomingDefaultIndex = incomingGroups.indexOfFirst { it.id == incoming.defaultGroupId }
+        if (incomingDefaultIndex < 0) return@forEach
         val duplicate = mergedSchemes.firstOrNull {
             it.cycleDays == incoming.cycleDays &&
                 it.groups.sameGroupConfigAs(incomingGroups) &&
-                it.defaultGroup().sameGroupConfigAs(incomingDefaultGroup) &&
+                it.groups.indexOfFirst { group -> group.id == it.defaultGroupId } ==
+                    incomingDefaultIndex &&
                 it.dayTemplateIds == dayIds &&
                 it.name == incoming.name
         }
@@ -79,14 +76,16 @@ fun PlanDocument.importPlan(
             return@forEach
         }
         val id = newIds.nextId()
+        val remappedGroups =
+            incomingGroups.map { group -> group.copy(id = newIds.nextId()) }.toImmutableList()
         mergedSchemes =
             mergedSchemes.adding(
                 incoming.copy(
                     id = id,
                     name = uniqueName(incoming.name, usedNames),
                     dayTemplateIds = dayIds.toImmutableList(),
-                    groups = incomingGroups.toImmutableList(),
-                    defaultGroupId = incomingDefaultGroup.id,
+                    groups = remappedGroups,
+                    defaultGroupId = remappedGroups[incomingDefaultIndex].id,
                     createdAt = now + schemesAdded,
                 )
             )
@@ -94,7 +93,6 @@ fun PlanDocument.importPlan(
         schemesAdded++
     }
 
-    // ---- 启用方案 ----
     val importedActiveId =
         payload.activeSchemeId?.let { schemeIdMap[it] }
             ?: payload.schemes.firstOrNull()?.let { schemeIdMap[it.id] }
@@ -128,12 +126,6 @@ private fun List<SchemeGroup>.sameGroupConfigAs(other: List<SchemeGroup>): Boole
         zip(other).all { (left, right) ->
             left.name == right.name && left.anchorEpochDay == right.anchorEpochDay
         }
-
-private fun SchemeGroup?.sameGroupConfigAs(other: SchemeGroup?): Boolean =
-    when {
-        this == null || other == null -> this == other
-        else -> name == other.name && anchorEpochDay == other.anchorEpochDay
-    }
 
 private fun uniqueName(base: String, used: MutableSet<String>): String {
     if (used.add(base)) return base

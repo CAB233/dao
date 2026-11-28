@@ -12,9 +12,9 @@ data class Ymd(val year: Int, val month: Int, val day: Int) {
     val epochDay: Long
         get() = ymdToEpochDay(year, month, day)
 
-    /** 0 = 周一 ... 6 = 周日（1970-01-01 为周四 → floorMod(epochDay + 3, 7)） */
+    /** 0 = 周一 ... 6 = 周日（1970-01-01 为周四） */
     val weekdayIndex: Int
-        get() = Math.floorMod(epochDay + 3, 7)
+        get() = (epochDay + 3).mod(7)
 
     companion object {
         fun daysInMonth(year: Int, month: Int): Int =
@@ -58,7 +58,6 @@ data class Ymd(val year: Int, val month: Int, val day: Int) {
             return era * 146097L + doe - 719468
         }
 
-        /** 今日（构造时取系统时间） */
         fun today(): Ymd {
             val cal = java.util.Calendar.getInstance()
             return Ymd(

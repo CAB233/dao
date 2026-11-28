@@ -2,7 +2,7 @@ package win.zuoye.dao.data
 
 import com.tyme.solar.SolarDay
 
-/** 法定节假日由 Tyme 内置数据提供。 Tyme 的 LegalHoliday 同时包含放假日与调休上班日。 */
+/** 由 Tyme 提供的法定节假日与调休上班日。 */
 object LegalHolidays {
 
     enum class HolidayName {
@@ -23,19 +23,37 @@ object LegalHolidays {
         val isNameDay: Boolean = false,
     )
 
-    fun of(epochDay: Long): HolidayDay? {
-        val date = Ymd.fromEpochDay(epochDay)
+    fun of(epochDay: Long): HolidayDay? = of(Ymd.fromEpochDay(epochDay))
+
+    fun of(date: Ymd): HolidayDay? {
         val solar = SolarDay.fromYmd(date.year, date.month, date.day)
         val holiday = solar.getLegalHoliday() ?: return null
-        // Tyme 的名字只取一次：下面两个映射都要用
         val rawName = holiday.getName()
+        val isWork = holiday.work
+        if (rawName == "国庆中秋") {
+            return when {
+                !isWork && solar.month == 10 && solar.day == 1 ->
+                    HolidayDay(HolidayName.NATIONAL_DAY, isMakeupWorkday = false, isNameDay = true)
+                !isWork && isMidAutumn(solar) ->
+                    HolidayDay(HolidayName.MID_AUTUMN, isMakeupWorkday = false, isNameDay = true)
+                else ->
+                    HolidayDay(
+                        HolidayName.NATIONAL_DAY,
+                        isMakeupWorkday = isWork,
+                        isNameDay = false,
+                    )
+            }
+        }
         val name = rawName.toHolidayName() ?: return null
         return HolidayDay(
             name = name,
-            isMakeupWorkday = holiday.work,
-            isNameDay = !holiday.work && isHolidayNameDay(solar, rawName),
+            isMakeupWorkday = isWork,
+            isNameDay = !isWork && isHolidayNameDay(solar, rawName),
         )
     }
+
+    private fun isMidAutumn(solar: SolarDay): Boolean =
+        solar.getLunarDay().let { it.month == 8 && it.day == 15 }
 
     private fun isHolidayNameDay(solar: SolarDay, rawName: String): Boolean =
         when (rawName) {
@@ -45,8 +63,7 @@ object LegalHolidays {
                 solar.getTermDay().let { it.dayIndex == 0 && it.getSolarTerm().getName() == "清明" }
             "劳动节" -> solar.month == 5 && solar.day == 1
             "端午节" -> solar.getLunarDay().let { it.month == 5 && it.day == 5 }
-            "中秋节",
-            "国庆中秋" -> solar.getLunarDay().let { it.month == 8 && it.day == 15 }
+            "中秋节" -> isMidAutumn(solar)
             "国庆节" -> solar.month == 10 && solar.day == 1
             else -> false
         }
@@ -59,8 +76,7 @@ object LegalHolidays {
             "劳动节" -> HolidayName.LABOR_DAY
             "端午节" -> HolidayName.DRAGON_BOAT
             "中秋节" -> HolidayName.MID_AUTUMN
-            "国庆节",
-            "国庆中秋" -> HolidayName.NATIONAL_DAY
+            "国庆节" -> HolidayName.NATIONAL_DAY
             else -> null
         }
 }

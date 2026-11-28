@@ -37,7 +37,7 @@ object PlanDocumentSerializer : Serializer<PlanDocument> {
     }
 }
 
-/** ViewModel 依赖的最小存储边界；测试可注入内存 fake。 */
+/** 排班文档读写接口。 */
 interface PlanStore {
     val document: Flow<PlanDocument>
     val corruptionRecovery: StateFlow<String?>
@@ -47,10 +47,9 @@ interface PlanStore {
     fun acknowledgeCorruptionRecovery()
 }
 
-/** 单例仓库：全量文档读写，DataStore 保证原子落盘。 */
 class PlanRepository private constructor(context: Context) : PlanStore {
     private val appContext = context.applicationContext
-    private val planFile = File(context.filesDir, PLAN_FILE_NAME)
+    private val planFile = File(appContext.filesDir, PLAN_FILE_NAME)
     private val _corruptionRecovery = MutableStateFlow<String?>(null)
 
     private val store: DataStore<PlanDocument> =
@@ -70,8 +69,11 @@ class PlanRepository private constructor(context: Context) : PlanStore {
     override val corruptionRecovery: StateFlow<String?> = _corruptionRecovery.asStateFlow()
 
     override suspend fun update(transform: (PlanDocument) -> PlanDocument) {
-        store.updateData(transform)
-        RosterWidgets.requestRefresh(appContext)
+        var changed = false
+        store.updateData { current ->
+            transform(current).also { updated -> changed = updated != current }
+        }
+        if (changed) RosterWidgets.requestRefresh(appContext)
     }
 
     override fun acknowledgeCorruptionRecovery() {

@@ -13,7 +13,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
-/** 分享/导入用的排班方案载荷：只带"配置"（班次模板 + 倒班方案）， 不带本机引导状态、覆盖记录等个人数据。 */
+/** 分享/导入用的排班配置载荷（不含本机引导状态、换班覆盖等个人数据）。 */
 @Immutable
 data class PlanShare(
     val templates: ImmutableList<ShiftTemplate> = persistentListOf(),
@@ -21,13 +21,13 @@ data class PlanShare(
     val activeSchemeId: Long? = null,
 )
 
-/** 紧凑分享载荷编解码：短字段 JSON → deflate → base64url， 供二维码、剪贴板和系统文本分享使用。 */
+/** 紧凑分享载荷编解码：短字段 JSON → deflate → base64url。 */
 object PlanShareCodec {
 
-    /** 紧凑载荷前缀（二维码内容就是 `DAO1:` 开头的一串） */
     const val PAYLOAD_PREFIX = "DAO1:"
 
     private const val SCHEME_ID_BASE = 1_000_000L
+    private const val GROUP_ID_BASE = 2_000_000L
     private const val MAX_INPUT_CHARS = 1_500_000
     private const val MAX_COMPRESSED_BYTES = 256 * 1024
     private const val MAX_INFLATED_BYTES = 1024 * 1024
@@ -47,11 +47,15 @@ object PlanShareCodec {
     @OptIn(ExperimentalEncodingApi::class)
     private val base64 = Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT)
 
-    /** 紧凑载荷：二维码 / 聊天文本里用 */
     fun encodePayload(payload: PlanShare): String {
-        require(payload.isValid()) { "倒班方案包含无效数据" }
-        val usedIds = payload.schemes.flatMap { it.dayTemplateIds }.toSet()
-        val templates = payload.templates.filter { it.id in usedIds }
+        require(payload.isValid()) { "Invalid plan share payload" }
+        val templates =
+            if (payload.schemes.isEmpty()) {
+                payload.templates
+            } else {
+                val usedIds = payload.schemes.flatMap { it.dayTemplateIds }.toSet()
+                payload.templates.filter { it.id in usedIds }
+            }
         val indexOf = templates.withIndex().associate { (index, template) -> template.id to index }
         val compact =
             CompactPlan(
@@ -69,7 +73,7 @@ object PlanShareCodec {
                     payload.schemes.map { scheme ->
                         val groups = scheme.groups
                         val defaultGroup = groups.indexOfFirst { it.id == scheme.defaultGroupId }
-                        require(defaultGroup >= 0) { "方案缺少默认班组" }
+                        require(defaultGroup >= 0) { "Scheme is missing a default group" }
                         CompactScheme(
                             name = scheme.name,
                             cycleDays = scheme.cycleDays,
@@ -90,7 +94,7 @@ object PlanShareCodec {
         return PAYLOAD_PREFIX + base64.encode(deflate(raw))
     }
 
-    /** 解析紧凑载荷（带不带 `DAO1:` 前缀都行） */
+    /** 解析紧凑载荷（有无 `DAO1:` 前缀均可）。 */
     fun decodePayload(token: String): PlanShare? {
         val trimmed = token.trim().removePrefix(PAYLOAD_PREFIX)
         if (trimmed.isEmpty() || trimmed.length > MAX_INPUT_CHARS) return null
@@ -103,7 +107,7 @@ object PlanShareCodec {
             }
                 .getOrNull() ?: return null
         if (!compact.isValid()) return null
-        // 用下标当本机 id 重建；导入时会按内容去重并重新分配真实 id
+        // 使用互不重叠的临时 ID 重建；导入时按内容去重并重新分配本机 ID。
         val templates =
             compact.templates
                 .mapIndexed { index, t ->
@@ -124,7 +128,7 @@ object PlanShareCodec {
                         s.groups
                             .mapIndexed { groupIndex, group ->
                                 SchemeGroup(
-                                    id = SCHEME_ID_BASE + index * 1_000L + groupIndex,
+                                    id = GROUP_ID_BASE + index * 1_000L + groupIndex,
                                     name = group.name,
                                     anchorEpochDay = group.anchor,
                                 )
@@ -150,12 +154,7 @@ object PlanShareCodec {
             .takeIf { it.isValid() }
     }
 
-    /**
-     * 从文本解析载荷，三种输入都认：
-     * 1) 带 `DAO1:` 的紧凑载荷（二维码 / 剪贴板）；
-     * 2) 含紧凑载荷的整段分享文本；
-     * 3) 完整的分享 JSON（也兼容包含额外本机字段的 PlanDocument JSON）。
-     */
+    /** 从紧凑载荷、分享文本或旧版完整 JSON 中解析排班配置。 */
     fun decode(text: String): PlanShare? {
         if (text.length > MAX_INPUT_CHARS) return null
         val marker = text.indexOf(PAYLOAD_PREFIX)
@@ -174,15 +173,18 @@ object PlanShareCodec {
 
     private fun deflate(input: ByteArray): ByteArray {
         val deflater = Deflater(Deflater.BEST_COMPRESSION, true)
-        deflater.setInput(input)
-        deflater.finish()
-        val out = ByteArrayOutputStream(input.size)
-        val buffer = ByteArray(256)
-        while (!deflater.finished()) {
-            out.write(buffer, 0, deflater.deflate(buffer))
+        return try {
+            deflater.setInput(input)
+            deflater.finish()
+            val out = ByteArrayOutputStream(input.size)
+            val buffer = ByteArray(256)
+            while (!deflater.finished()) {
+                out.write(buffer, 0, deflater.deflate(buffer))
+            }
+            out.toByteArray()
+        } finally {
+            deflater.end()
         }
-        deflater.end()
-        return out.toByteArray()
     }
 
     private fun inflate(input: ByteArray): ByteArray? = runCatching {
@@ -224,27 +226,26 @@ object PlanShareCodec {
     private fun PlanShare.isValid(): Boolean {
         if (templates.isEmpty() && schemes.isEmpty()) return false
         if (templates.size > MAX_TEMPLATES || schemes.size > MAX_SCHEMES) return false
-        val templateIds = templates.map { it.id }
-        if (templateIds.toSet().size != templateIds.size) return false
+        val templateIdSet = templates.mapTo(HashSet(templates.size)) { it.id }
+        if (templateIdSet.size != templates.size) return false
         if (
             templates.any {
                 !validName(it.name) || it.startMinute !in 0..1439 || it.endMinute !in 0..1439
             }
         )
             return false
-        val schemeIds = schemes.map { it.id }
-        if (schemeIds.toSet().size != schemeIds.size) return false
-        if (activeSchemeId != null && activeSchemeId !in schemeIds) return false
-        val knownTemplates = templateIds.toSet()
+        val schemeIdSet = schemes.mapTo(HashSet(schemes.size)) { it.id }
+        if (schemeIdSet.size != schemes.size) return false
+        if (activeSchemeId != null && activeSchemeId !in schemeIdSet) return false
         return schemes.all { scheme ->
-            val groupIds = scheme.groups.map { it.id }
+            val groupIdSet = scheme.groups.mapTo(HashSet(scheme.groups.size)) { it.id }
             validName(scheme.name) &&
                 scheme.cycleDays in 1..99 &&
                 scheme.dayTemplateIds.size == scheme.cycleDays &&
-                scheme.dayTemplateIds.all { it in knownTemplates } &&
+                scheme.dayTemplateIds.all { it in templateIdSet } &&
                 scheme.groups.size in 1..MAX_GROUPS_PER_SCHEME &&
-                groupIds.toSet().size == groupIds.size &&
-                scheme.defaultGroupId in groupIds &&
+                groupIdSet.size == scheme.groups.size &&
+                scheme.defaultGroupId in groupIdSet &&
                 scheme.groups.all { validName(it.name) }
         }
     }
@@ -267,7 +268,7 @@ private class PlanShareSurrogate(
         )
 }
 
-/** 取出可分享的部分；给定 [schemeId] 时只带这个方案以及它用到的班次 */
+/** 取出可分享的配置；指定 [schemeId] 时仅包含该方案及其用到的班次。 */
 fun PlanDocument.toShare(schemeId: Long? = null): PlanShare {
     val picked = if (schemeId == null) schemes else schemes.filter { it.id == schemeId }
     val usedTemplateIds = picked.flatMap { it.dayTemplateIds }.toSet()

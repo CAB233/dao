@@ -41,7 +41,6 @@ fun encodeQrCode(content: String, sizePx: Int = 640): ImageBitmap? {
     val scale = sizePx / (matrix.size + QUIET_ZONE_MODULES * 2)
     if (scale == 0) return null
     val padding = (sizePx - matrix.size * scale) / 2
-    // 直接画到位图上：省掉一个 sizePx² 的 IntArray 和一次整块像素拷贝
     val bitmap = createBitmap(sizePx, sizePx)
     val canvas = Canvas(bitmap)
     canvas.drawColor(Color.WHITE)

@@ -3,7 +3,7 @@ package win.zuoye.dao.data
 import com.tyme.solar.SolarDay
 import win.zuoye.dao.R
 
-/** 农历日期：月、日、是否闰月，以及当月天数（判断除夕用）。 */
+/** 农历日期；[daysInMonth] 用于判断除夕。 */
 internal data class LunarDate(
     val month: Int,
     val day: Int,
@@ -11,7 +11,7 @@ internal data class LunarDate(
     val daysInMonth: Int,
 )
 
-/** 农历文案：主页用 stringResource 读、小组件用 Context 读，取名逻辑只写一份。 */
+/** 农历格式化所需的本地化文案。 */
 internal data class LunarStrings(
     val months: List<String>,
     val days: List<String>,
@@ -30,7 +30,7 @@ internal fun lunarDate(date: Ymd): LunarDate {
     )
 }
 
-/** 农历标签：初一显示月份（跨月才有意义），其余日子显示日期名。 */
+/** 农历标签：初一显示月份，其余日期显示日名。 */
 internal fun lunarLabel(lunar: LunarDate, strings: LunarStrings): String {
     val dayName = strings.days.getOrElse(lunar.day - 1) { lunar.day.toString() }
     if (lunar.day != 1) return dayName
@@ -42,11 +42,11 @@ internal fun lunarLabel(lunar: LunarDate, strings: LunarStrings): String {
         .replace("%3\$s", dayName)
 }
 
-/** 节日名称：Tyme 的法定节假日名称日优先，其次农历节日，最后公历固定日期与节气；不限年份。 */
+/** 节日名称：法定节假日名称日优先，其次农历节日，最后公历固定节日与节气。 */
 internal fun holidayNameRes(
     date: Ymd,
     lunar: LunarDate,
-    holiday: LegalHolidays.HolidayDay? = LegalHolidays.of(date.epochDay),
+    holiday: LegalHolidays.HolidayDay? = LegalHolidays.of(date),
 ): Int? {
     holiday
         ?.takeIf { it.isNameDay }

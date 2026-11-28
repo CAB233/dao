@@ -1,112 +1,45 @@
 package win.zuoye.dao.ui.onboarding
 
-import androidx.compose.foundation.LocalIndication
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.navigationevent.NavigationEventInfo
-import androidx.navigationevent.compose.NavigationBackHandler
-import androidx.navigationevent.compose.rememberNavigationEventState
-import kotlinx.collections.immutable.ImmutableList
-import kotlinx.collections.immutable.persistentListOf
-import kotlinx.collections.immutable.toImmutableList
-import kotlinx.collections.immutable.toPersistentList
-import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
-import top.yukonga.miuix.kmp.basic.DropdownDefaults
-import top.yukonga.miuix.kmp.basic.DropdownEntry
-import top.yukonga.miuix.kmp.basic.DropdownItem
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.ScrollBehavior
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TopAppBar
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Add
-import top.yukonga.miuix.kmp.icon.extended.Back
-import top.yukonga.miuix.kmp.icon.extended.Delete
-import top.yukonga.miuix.kmp.icon.extended.Edit
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
-import top.yukonga.miuix.kmp.popup.WindowDropdownDialog
-import top.yukonga.miuix.kmp.squircle.squircleBackground
-import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.utils.overScrollVertical
-import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import win.zuoye.dao.R
-import win.zuoye.dao.data.IdSource
 import win.zuoye.dao.data.PlanDocument
 import win.zuoye.dao.data.PlanShare
-import win.zuoye.dao.data.Scheme
-import win.zuoye.dao.data.SchemeGroup
-import win.zuoye.dao.data.ShiftTemplate
-import win.zuoye.dao.data.Ymd
-import win.zuoye.dao.data.primaryAnchorEpochDay
-import win.zuoye.dao.data.usedIds
 import win.zuoye.dao.share.clipboardText
-import win.zuoye.dao.ui.ShiftPalette
-import win.zuoye.dao.ui.components.Chevron
-import win.zuoye.dao.ui.components.CornerFab
-import win.zuoye.dao.ui.components.DialogActions
-import win.zuoye.dao.ui.components.TemplateEditorDialog
-import win.zuoye.dao.ui.components.TemplateTimePickerStyle
-import win.zuoye.dao.ui.components.deviceCornerRadius
-import win.zuoye.dao.ui.components.localizedTimeRangeText
-import win.zuoye.dao.ui.components.rememberHoldDownSource
 import win.zuoye.dao.ui.components.rememberPlanImportActions
-import win.zuoye.dao.ui.scheme.AnchorDialog
 import win.zuoye.dao.ui.scheme.SchemeEditScreen
-import win.zuoye.dao.ui.scheme.UNASSIGNED
-import win.zuoye.dao.ui.scheme.formatYmd
-
-private enum class Step(val labelRes: Int) {
-    METHOD(R.string.onboarding_method_title),
-    TEMPLATES(R.string.onboarding_templates_title),
-    CYCLE_ASSIGN(R.string.onboarding_cycle_title),
-    ANCHOR(R.string.onboarding_anchor_title),
-}
+import win.zuoye.dao.ui.scheme.createDefaultScheme
 
 private enum class CreateMethod(val titleRes: Int, val summaryRes: Int) {
     MANUAL(R.string.create_manual, R.string.create_manual_summary),
@@ -114,58 +47,21 @@ private enum class CreateMethod(val titleRes: Int, val summaryRes: Int) {
     QR_CODE(R.string.create_qr, R.string.create_qr_summary),
 }
 
-/** 首次启动先选择创建方式；手动添加时继续三步向导： ①班次模板 → ②周期天数 + 逐日指派 → ③开始日期。 editing 非空 = 从现有方案预填（走修改流程）。 */
 @Composable
 fun OnboardingScreen(
     doc: PlanDocument,
-    editing: Scheme?,
     onImportPlan: (PlanShare) -> Unit,
     onSaveDocument: (PlanDocument) -> Unit,
-    onSave:
-        (
-            cycleDays: Int,
-            templates: ImmutableList<ShiftTemplate>,
-            dayTemplateIds: ImmutableList<Long>,
-            anchorEpochDay: Long,
-        ) -> Unit,
     onSkip: (() -> Unit)?,
-    onCancel: (() -> Unit)?,
 ) {
-    NavigationBackHandler(
-        state = rememberNavigationEventState(currentInfo = NavigationEventInfo.None),
-        isBackEnabled = editing != null,
-        onBackCompleted = { onCancel?.invoke() },
-    )
-
     val context = LocalContext.current
     val defaultPlanName = stringResource(R.string.default_plan_name, doc.schemes.size + 1)
     val defaultGroupName = stringResource(R.string.default_group_name, 1)
-    var step by remember { mutableStateOf(if (editing == null) Step.METHOD else Step.TEMPLATES) }
     var createMethod by remember { mutableStateOf<CreateMethod?>(null) }
     var manualMode by remember { mutableStateOf(false) }
     val manualScheme =
         remember(doc, defaultPlanName, defaultGroupName) {
-            val now = System.currentTimeMillis()
-            val newIds = IdSource(doc.usedIds(), now)
-            val schemeId = newIds.nextId()
-            val groupId = newIds.nextId()
-            val today = Ymd.today().epochDay
-            Scheme(
-                id = schemeId,
-                name = defaultPlanName,
-                cycleDays = 1,
-                dayTemplateIds = persistentListOf(doc.templates.firstOrNull()?.id ?: UNASSIGNED),
-                createdAt = now,
-                groups =
-                    persistentListOf(
-                        SchemeGroup(
-                            id = groupId,
-                            name = defaultGroupName,
-                            anchorEpochDay = today,
-                        )
-                    ),
-                defaultGroupId = groupId,
-            )
+            doc.createDefaultScheme(defaultPlanName, defaultGroupName)
         }
     if (manualMode) {
         SchemeEditScreen(
@@ -186,123 +82,17 @@ fun OnboardingScreen(
         )
         return
     }
-    var userTemplates by remember { mutableStateOf(doc.templates.toPersistentList()) }
-    var cycleText by remember { mutableStateOf(editing?.cycleDays?.toString() ?: "") }
-    var assignments by remember {
-        mutableStateOf(
-            editing
-                ?.dayTemplateIds
-                ?.map { if (doc.templateById(it) != null) it else null }
-                ?.toPersistentList() ?: persistentListOf<Long?>()
-        )
-    }
-    var anchor by remember {
-        mutableStateOf(editing?.primaryAnchorEpochDay()?.let(Ymd::fromEpochDay) ?: Ymd.today())
-    }
-    var showEditor by remember { mutableStateOf(false) }
-    var editingTemplate by remember { mutableStateOf<ShiftTemplate?>(null) }
-    var pickingDay by remember { mutableIntStateOf(-1) }
-    var showAnchorDialog by remember { mutableStateOf(false) }
-    // 弹层关闭后还要播退出动画，所以记住最后一次打开的是哪一天，动画期间继续渲染
-    var shownPickDay by remember { mutableIntStateOf(-1) }
-    LaunchedEffect(pickingDay) { if (pickingDay >= 0) shownPickDay = pickingDay }
 
     val planImport = rememberPlanImportActions(onImportPlan)
-
-    val cycleDays: Int? = cycleText.toIntOrNull()?.takeIf { it in 1..99 }
-
-    fun syncAssignments(n: Int) {
-        var next = assignments
-        while (next.size < n) next = next.adding(null)
-        while (next.size > n) next = next.removingAt(next.size - 1)
-        assignments = next
-    }
-
-    fun next() {
-        when (step) {
-            Step.METHOD ->
-                when (createMethod) {
-                    CreateMethod.MANUAL -> manualMode = true
-                    CreateMethod.CLIPBOARD -> planImport.importText(context.clipboardText())
-                    CreateMethod.QR_CODE -> planImport.scan()
-                    null -> Unit
-                }
-            Step.TEMPLATES -> {
-                cycleDays?.let { syncAssignments(it) }
-                step = Step.CYCLE_ASSIGN
-            }
-            Step.CYCLE_ASSIGN -> step = Step.ANCHOR
-            Step.ANCHOR ->
-                onSave(
-                    cycleDays!!,
-                    userTemplates,
-                    assignments.map { requireNotNull(it) }.toImmutableList(),
-                    anchor.epochDay,
-                )
-        }
-    }
-
-    fun back() {
-        step =
-            when (step) {
-                Step.METHOD -> Step.METHOD
-                Step.TEMPLATES -> if (editing == null) Step.METHOD else Step.TEMPLATES
-                Step.CYCLE_ASSIGN -> Step.TEMPLATES
-                Step.ANCHOR -> Step.CYCLE_ASSIGN
-            }
-    }
-
-    val canNext =
-        when (step) {
-            Step.METHOD -> createMethod != null
-            Step.TEMPLATES -> userTemplates.isNotEmpty()
-            Step.CYCLE_ASSIGN ->
-                cycleDays != null && assignments.size == cycleDays && assignments.all { it != null }
-            Step.ANCHOR -> true
-        }
-    // 唯一的滚动源（第 2 步的列表），顶栏折叠与列表滚动共用同一个 behavior
     val scrollBehavior = MiuixScrollBehavior()
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title =
-                    stringResource(
-                        if (editing == null) R.string.onboarding_title
-                        else R.string.onboarding_edit_title
-                    ),
+                title = stringResource(R.string.onboarding_title),
                 scrollBehavior = scrollBehavior,
-                navigationIcon = {
-                    if (editing != null && step == Step.TEMPLATES) {
-                        IconButton(onClick = { onCancel?.invoke() }) {
-                            Icon(
-                                MiuixIcons.Regular.Back,
-                                contentDescription = stringResource(R.string.action_back),
-                            )
-                        }
-                    }
-                },
             )
         },
-        floatingActionButton = {
-            // 和方案页一样：加号在右下角（只在「班次模板」这一步出现）
-            if (step == Step.TEMPLATES) {
-                CornerFab(
-                    visible = true,
-                    onClick = {
-                        editingTemplate = null
-                        showEditor = true
-                    },
-                ) {
-                    Icon(
-                        imageVector = MiuixIcons.Regular.Add,
-                        contentDescription = stringResource(R.string.action_add_shift),
-                        tint = MiuixTheme.colorScheme.onPrimary,
-                    )
-                }
-            }
-        },
-        // 底栏自己吃导航栏内边距，别再让内容重复算
         bottomBar = {
             Row(
                 Modifier.fillMaxWidth()
@@ -310,164 +100,40 @@ fun OnboardingScreen(
                     .padding(horizontal = 12.dp, vertical = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                when {
-                    step == Step.METHOD && onSkip != null ->
-                        TextButton(
-                            text = stringResource(R.string.action_skip_configuration),
-                            onClick = onSkip,
-                            colors =
-                                ButtonDefaults.textButtonColors(
-                                    textColor = MiuixTheme.colorScheme.onSurfaceVariantSummary
-                                ),
-                            modifier = Modifier.weight(1f),
-                        )
-                    step != Step.METHOD ->
-                        TextButton(
-                            text = stringResource(R.string.action_previous),
-                            onClick = { back() },
-                            modifier = Modifier.weight(1f),
-                        )
-                    else -> Spacer(Modifier.weight(1f))
+                if (onSkip != null) {
+                    TextButton(
+                        text = stringResource(R.string.action_skip_configuration),
+                        onClick = onSkip,
+                        colors =
+                            ButtonDefaults.textButtonColors(
+                                textColor = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                            ),
+                        modifier = Modifier.weight(1f),
+                    )
+                } else {
+                    Spacer(Modifier.weight(1f))
                 }
                 Button(
-                    onClick = { next() },
-                    enabled = canNext,
+                    onClick = {
+                        when (createMethod) {
+                            CreateMethod.MANUAL -> manualMode = true
+                            CreateMethod.CLIPBOARD -> planImport.importText(context.clipboardText())
+                            CreateMethod.QR_CODE -> planImport.scan()
+                            null -> Unit
+                        }
+                    },
+                    enabled = createMethod != null,
                     colors = ButtonDefaults.buttonColorsPrimary(),
                     modifier = Modifier.weight(1f),
                 ) {
-                    Text(
-                        stringResource(
-                            if (step == Step.ANCHOR) R.string.action_done else R.string.action_next
-                        )
-                    )
+                    Text(stringResource(R.string.action_next))
                 }
             }
         },
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize().imePadding()) {
-            if (step != Step.METHOD) StepIndicator(step)
-            Box(Modifier.weight(1f)) {
-                when (step) {
-                    Step.METHOD ->
-                        CreateMethodStep(
-                            selected = createMethod,
-                            onSelect = { createMethod = it },
-                        )
-                    Step.TEMPLATES ->
-                        TemplatesStep(
-                            templates = userTemplates,
-                            // 小标题和行内加号都不要，加号在右下角 FAB
-                            onAdd = null,
-                            title = null,
-                            onEdit = {
-                                editingTemplate = it
-                                showEditor = true
-                            },
-                            onDelete = { deleted ->
-                                userTemplates =
-                                    userTemplates
-                                        .filterNot { it.id == deleted.id }
-                                        .toPersistentList()
-                                // 指向已删班次的指派一并清空，避免存下悬空 id
-                                assignments =
-                                    assignments
-                                        .map { if (it == deleted.id) null else it }
-                                        .toPersistentList()
-                            },
-                            editHoldDown = { showEditor && editingTemplate?.id == it.id },
-                        )
-                    Step.CYCLE_ASSIGN ->
-                        CycleAssignStep(
-                            cycleText = cycleText,
-                            onCycleChange = { input ->
-                                val filtered = input.filter(Char::isDigit).take(2)
-                                cycleText = filtered
-                                filtered.toIntOrNull()?.let { syncAssignments(it) }
-                            },
-                            cycleDays = cycleDays,
-                            assignments = assignments,
-                            templates = userTemplates,
-                            pickingDay = pickingDay,
-                            onPick = { pickingDay = it },
-                            scrollBehavior = scrollBehavior,
-                        )
-                    Step.ANCHOR ->
-                        AnchorPickerStep(
-                            anchor = anchor,
-                            holdDown = showAnchorDialog,
-                            onOpen = { showAnchorDialog = true },
-                        )
-                }
-            }
-        }
-
-        // 开始日期的日期设置弹窗（和方案页共用同一个）
-        AnchorDialog(
-            anchor = anchor,
-            show = showAnchorDialog,
-            onDismiss = { showAnchorDialog = false },
-            onConfirm = { date ->
-                anchor = date
-                showAnchorDialog = false
-            },
-        )
-
-        // 对话框必须挂在 Scaffold 内部（依赖 Scaffold 提供的弹层宿主）
-        TemplateEditorDialog(
-            timePickerStyle = TemplateTimePickerStyle.Inline,
-            show = showEditor,
-            existing = editingTemplate,
-            usedColors = userTemplates.map { it.colorArgb },
-            onDismiss = { showEditor = false },
-            onSave = { name, start, end, color, isRest ->
-                val current = editingTemplate
-                if (current == null) {
-                    val newId = IdSource(doc.usedIds() + userTemplates.map { it.id }).nextId()
-                    userTemplates =
-                        userTemplates.adding(
-                            ShiftTemplate(
-                                id = newId,
-                                name = name,
-                                startMinute = start,
-                                endMinute = end,
-                                colorArgb = color,
-                                isRest = isRest,
-                            )
-                        )
-                } else {
-                    val idx = userTemplates.indexOfFirst { it.id == current.id }
-                    if (idx >= 0) {
-                        userTemplates =
-                            userTemplates.replacingAt(
-                                idx,
-                                current.copy(
-                                    name = name,
-                                    startMinute = start,
-                                    endMinute = end,
-                                    colorArgb = color,
-                                    isRest = isRest,
-                                ),
-                            )
-                    }
-                }
-                showEditor = false
-            },
-        )
-
-        if (shownPickDay >= 0) {
-            TemplatePickDialog(
-                templates = userTemplates,
-                currentId = assignments.getOrNull(shownPickDay),
-                show = pickingDay >= 0,
-                onPick = { id ->
-                    if (shownPickDay < assignments.size) {
-                        assignments = assignments.replacingAt(shownPickDay, id)
-                    }
-                    pickingDay = -1
-                },
-                onDismiss = { pickingDay = -1 },
-            )
+            CreateMethodStep(selected = createMethod, onSelect = { createMethod = it })
         }
     }
 }
@@ -511,400 +177,31 @@ private fun CreateMethodStep(
                             },
                     ),
             ) {
-                Row(
-                    modifier =
-                        Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 18.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(method.titleRes),
-                            style = MiuixTheme.textStyles.main,
-                            fontWeight = FontWeight.SemiBold,
-                            color =
-                                if (isSelected) {
-                                    MiuixTheme.colorScheme.onPrimary
-                                } else {
-                                    MiuixTheme.colorScheme.onSurface
-                                },
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = stringResource(method.summaryRes),
-                            style = MiuixTheme.textStyles.footnote1,
-                            color =
-                                if (isSelected) {
-                                    MiuixTheme.colorScheme.onPrimary
-                                } else {
-                                    MiuixTheme.colorScheme.onSurfaceVariantSummary
-                                },
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun StepIndicator(step: Step) {
-    val steps = listOf(Step.TEMPLATES, Step.CYCLE_ASSIGN, Step.ANCHOR)
-    val index = steps.indexOf(step)
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        steps.forEachIndexed { i, _ ->
-            Box(
-                Modifier.size(width = if (i == index) 28.dp else 12.dp, height = 6.dp)
-                    .squircleBackground(
+                Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 18.dp)) {
+                    Text(
+                        text = stringResource(method.titleRes),
+                        style = MiuixTheme.textStyles.main,
+                        fontWeight = FontWeight.SemiBold,
                         color =
-                            if (i <= index) {
-                                MiuixTheme.colorScheme.primary
+                            if (isSelected) {
+                                MiuixTheme.colorScheme.onPrimary
                             } else {
-                                MiuixTheme.colorScheme.dividerLine
+                                MiuixTheme.colorScheme.onSurface
                             },
-                        cornerRadius = 3.dp,
                     )
-            )
-        }
-        Spacer(Modifier.width(8.dp))
-        Text(
-            stringResource(
-                R.string.step_progress,
-                index + 1,
-                steps.size,
-                stringResource(step.labelRes),
-            ),
-            style = MiuixTheme.textStyles.footnote1,
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-        )
-    }
-}
-
-/**
- * 第 1 步：定义班次模板（名称 + 时间 + 颜色），后续逐日指派时点选复用。方案页复用同一组件。
- *
- * [title] 传 null 就不渲染表头；方案页的加号挪到了右下角 FAB，所以那边 [onAdd] 也传 null。
- */
-@Composable
-internal fun TemplatesStep(
-    templates: ImmutableList<ShiftTemplate>,
-    onAdd: (() -> Unit)?,
-    onEdit: (ShiftTemplate) -> Unit,
-    onDelete: (ShiftTemplate) -> Unit,
-    title: String?,
-    showEditAction: Boolean = true,
-    addHoldDown: Boolean = false,
-    editHoldDown: (ShiftTemplate) -> Boolean = { false },
-    deleteHoldDown: (ShiftTemplate) -> Boolean = { false },
-) {
-    Column(Modifier.fillMaxWidth()) {
-        if (title != null) {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                SmallTitle(text = title, modifier = Modifier.weight(1f))
-                if (onAdd != null) {
-                    IconButton(onClick = onAdd, holdDownState = addHoldDown) {
-                        Icon(
-                            MiuixIcons.Regular.Add,
-                            contentDescription = stringResource(R.string.action_add_shift),
-                        )
-                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = stringResource(method.summaryRes),
+                        style = MiuixTheme.textStyles.footnote1,
+                        color =
+                            if (isSelected) {
+                                MiuixTheme.colorScheme.onPrimary
+                            } else {
+                                MiuixTheme.colorScheme.onSurfaceVariantSummary
+                            },
+                    )
                 }
             }
         }
-        Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
-            if (templates.isEmpty()) {
-                Text(
-                    stringResource(R.string.empty_shifts),
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
-                )
-            }
-            templates.forEach { template ->
-                val editInteractionSource = rememberHoldDownSource(editHoldDown(template))
-                Row(
-                    Modifier.fillMaxWidth()
-                        .let { modifier ->
-                            if (showEditAction) {
-                                modifier
-                            } else {
-                                modifier.clickable(
-                                    interactionSource = editInteractionSource,
-                                    indication = LocalIndication.current,
-                                    onClick = { onEdit(template) },
-                                )
-                            }
-                        }
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(
-                        Modifier.size(14.dp)
-                            .background(ShiftPalette.color(template.colorArgb), CircleShape)
-                    )
-                    Spacer(Modifier.width(10.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(template.name, style = MiuixTheme.textStyles.body1)
-                        Text(
-                            template.localizedTimeRangeText(),
-                            style = MiuixTheme.textStyles.footnote1,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        )
-                    }
-                    if (showEditAction) {
-                        IconButton(
-                            onClick = { onEdit(template) },
-                            holdDownState = editHoldDown(template),
-                        ) {
-                            Icon(
-                                MiuixIcons.Regular.Edit,
-                                contentDescription = stringResource(R.string.action_edit),
-                            )
-                        }
-                    }
-                    IconButton(
-                        onClick = { onDelete(template) },
-                        holdDownState = deleteHoldDown(template),
-                    ) {
-                        Icon(
-                            MiuixIcons.Regular.Delete,
-                            contentDescription = stringResource(R.string.action_delete),
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** 周期里某一天的指派行（向导与方案页共用） */
-@Composable
-internal fun AssignmentRow(
-    day: Int,
-    template: ShiftTemplate?,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    holdDownState: Boolean = false,
-    grouped: Boolean = false,
-) {
-    val interactionSource = rememberHoldDownSource(holdDownState)
-    Row(
-        modifier
-            .fillMaxWidth()
-            // 独立行用 squircle 底色；方案页的多行指派放在同一张 Card 内，沿用卡片底色
-            .let {
-                if (grouped) it
-                else
-                    it.squircleSurface(
-                        color = MiuixTheme.colorScheme.surfaceVariant,
-                        cornerRadius = 12.dp,
-                    )
-            }
-            .clickable(
-                interactionSource = interactionSource,
-                indication = LocalIndication.current,
-                onClick = onClick,
-            )
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            stringResource(R.string.cycle_day, day + 1),
-            style = MiuixTheme.textStyles.body2,
-            color = MiuixTheme.colorScheme.onSurface,
-        )
-        Spacer(Modifier.weight(1f))
-        if (template == null) {
-            Text(
-                stringResource(R.string.tap_to_select),
-                style = MiuixTheme.textStyles.footnote1,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            )
-        } else {
-            Box(
-                Modifier.size(12.dp).background(ShiftPalette.color(template.colorArgb), CircleShape)
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(template.name, style = MiuixTheme.textStyles.body2)
-            Spacer(Modifier.width(6.dp))
-            Text(
-                template.localizedTimeRangeText(),
-                style = MiuixTheme.textStyles.footnote1,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            )
-        }
-    }
-}
-
-/** 第 2 步：输入周期天数，并为周期内每一天点选班次 */
-@Composable
-private fun CycleAssignStep(
-    cycleText: String,
-    onCycleChange: (String) -> Unit,
-    cycleDays: Int?,
-    assignments: ImmutableList<Long?>,
-    templates: ImmutableList<ShiftTemplate>,
-    pickingDay: Int,
-    onPick: (Int) -> Unit,
-    scrollBehavior: ScrollBehavior,
-) {
-    LazyColumn(
-        Modifier.fillMaxWidth()
-            .fillMaxHeight()
-            .scrollEndHaptic()
-            .overScrollVertical()
-            .nestedScroll(scrollBehavior.nestedScrollConnection),
-        // 底部由外层按钮行占据，contentPadding 只留 top
-        contentPadding = PaddingValues(top = 4.dp),
-        overscrollEffect = null,
-    ) {
-        item {
-            TextField(
-                value = cycleText,
-                onValueChange = onCycleChange,
-                label = stringResource(R.string.cycle_days_hint),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier,
-            )
-        }
-        if (cycleDays != null) {
-            item { SmallTitle(text = stringResource(R.string.assign_each_day)) }
-            items(cycleDays) { day ->
-                AssignmentRow(
-                    day = day,
-                    template = templates.firstOrNull { it.id == assignments.getOrNull(day) },
-                    onClick = { onPick(day) },
-                    holdDownState = day == pickingDay,
-                    modifier = Modifier.padding(horizontal = 12.dp).padding(bottom = 12.dp),
-                )
-            }
-        }
-        item {
-            // 这是向导步骤，下方还有按钮行；Scaffold 已按系统栏留白，不再重复算导航栏
-            Spacer(Modifier.height(24.dp))
-        }
-    }
-}
-
-/** 第 3 步：开始日期。和方案页的「排班设置」一样是**点击行 + 月/日 弹窗**， 不再内联年/月/日 三列滚轮。 */
-@Composable
-private fun AnchorPickerStep(
-    anchor: Ymd,
-    holdDown: Boolean,
-    onOpen: () -> Unit,
-) {
-    Column(Modifier.fillMaxWidth()) {
-        Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
-            BasicComponent(
-                title = stringResource(R.string.start_date),
-                summary = stringResource(R.string.cycle_first_day, formatYmd(anchor)),
-                endActions = { Chevron() },
-                holdDownState = holdDown,
-                onClick = onOpen,
-            )
-        }
-        Text(
-            stringResource(R.string.anchor_explanation),
-            style = MiuixTheme.textStyles.footnote1,
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            modifier = Modifier.padding(horizontal = 16.dp),
-        )
-    }
-}
-
-/** 选择某天用哪个班次：单选互斥，用 miuix 的 WindowDropdownDialog（选项列表全出血 + 行内 24dp 内缩） */
-@Composable
-internal fun TemplatePickDialog(
-    templates: ImmutableList<ShiftTemplate>,
-    currentId: Long?,
-    show: Boolean,
-    onPick: (Long) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    if (templates.isEmpty()) {
-        OverlayDialog(
-            cornerRadius = deviceCornerRadius(),
-            show = show,
-            title = stringResource(R.string.select_shift),
-            onDismissRequest = onDismiss,
-        ) {
-            Text(
-                stringResource(R.string.select_shift_empty),
-                style = MiuixTheme.textStyles.body2,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            )
-        }
-        return
-    }
-    val localizedRanges = templates.map { it.localizedTimeRangeText() }
-    val entry =
-        remember(templates, localizedRanges, currentId, onPick) {
-            DropdownEntry(
-                items =
-                    templates.mapIndexed { index, template ->
-                        DropdownItem(
-                            text = template.name,
-                            summary = localizedRanges[index],
-                            selected = template.id == currentId,
-                            onClick = { onPick(template.id) },
-                            icon = { iconModifier ->
-                                // 组件给的 icon 槽是 sizeIn(min 26dp) + 右边距，直接 size 会被它撑成矩形、
-                                // CircleShape 就画成椭圆了——所以外面套一层把圆点居中画
-                                Box(iconModifier, contentAlignment = Alignment.Center) {
-                                    Box(
-                                        Modifier.size(14.dp)
-                                            .background(
-                                                ShiftPalette.color(template.colorArgb),
-                                                CircleShape,
-                                            )
-                                    )
-                                }
-                            },
-                        )
-                    }
-            )
-        }
-    WindowDropdownDialog(
-        entry = entry,
-        title = stringResource(R.string.select_shift),
-        dialogButtonString = stringResource(R.string.action_cancel),
-        show = show,
-        onDismiss = onDismiss,
-        onDismissFinished = {},
-        dropdownColors = DropdownDefaults.dropdownColors(),
-    )
-}
-
-/** 删除班次确认（取消 | 删除，确认按钮用主色文字） */
-@Composable
-internal fun DeleteTemplateDialog(
-    template: ShiftTemplate,
-    inUse: Boolean = false,
-    show: Boolean,
-    onDismiss: () -> Unit,
-    onConfirm: () -> Unit,
-) {
-    OverlayDialog(
-        cornerRadius = deviceCornerRadius(),
-        show = show,
-        title = stringResource(R.string.delete_shift_title, template.name),
-        summary =
-            stringResource(
-                if (inUse) R.string.delete_shift_in_use else R.string.delete_shift_confirm
-            ),
-        onDismissRequest = onDismiss,
-    ) {
-        DialogActions(
-            confirmText = stringResource(R.string.action_delete),
-            destructive = true,
-            onDismiss = onDismiss,
-            onConfirm = onConfirm,
-        )
     }
 }

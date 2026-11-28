@@ -10,13 +10,12 @@ import win.zuoye.dao.data.PlanShare
 import win.zuoye.dao.data.PlanShareCodec
 import win.zuoye.dao.ui.scan.ScanContract
 
-/** 方案导入入口：剪贴板文本与扫码结果共用同一段解码与失败提示。 */
 internal class PlanImportActions(
     val importText: (String?) -> Unit,
     val scan: () -> Unit,
 )
 
-/** 引导页与方案列表页共用：解码分享载荷，失败提示「没识别到方案数据」。 */
+/** 剪贴板文本与扫码结果共用同一套分享载荷解码与失败提示。 */
 @Composable
 internal fun rememberPlanImportActions(onImport: (PlanShare) -> Unit): PlanImportActions {
     val context = LocalContext.current

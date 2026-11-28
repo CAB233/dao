@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -28,6 +29,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,7 +61,7 @@ import win.zuoye.dao.data.toShare
 import win.zuoye.dao.share.ShareUtils
 import win.zuoye.dao.share.encodeQrCode
 
-/** 分享配置（二级页面）：选一个方案 → 亮出二维码给对方扫， 另外保留复制到剪贴板和系统文本分享。 */
+/** 分享配置：选择方案并生成二维码，或通过文本/系统分享导出。 */
 @Composable
 fun SharePlanScreen(
     doc: PlanDocument,
@@ -84,17 +86,27 @@ fun SharePlanScreen(
         }
     }
     val appName = stringResource(R.string.app_name)
-    val shareHeader = stringResource(R.string.share_text_header, appName)
     val copiedMessage = stringResource(R.string.copied_plan)
     val shareSubject = stringResource(R.string.share_subject, appName)
-    var selectedSchemeId by
-        remember(doc) { mutableStateOf(doc.activeSchemeId ?: doc.schemes.firstOrNull()?.id) }
+    var selectedSchemeId by rememberSaveable {
+        mutableStateOf(doc.activeSchemeId ?: doc.schemes.firstOrNull()?.id)
+    }
     val selectedScheme =
-        doc.schemes.firstOrNull { it.id == selectedSchemeId } ?: doc.schemes.firstOrNull()
-    val payload = remember(doc, selectedScheme?.id) { doc.toShare(selectedScheme?.id) }
-    val payloadText = remember(payload) { PlanShareCodec.encodePayload(payload) }
-    val shareText = remember(payloadText, shareHeader) { "$shareHeader\n$payloadText" }
-    val qrCode = remember(payloadText) { encodeQrCode(payloadText) }
+        doc.schemes.firstOrNull { it.id == selectedSchemeId }
+            ?: doc.activeScheme()
+            ?: doc.schemes.firstOrNull()
+    val sortedSchemes = remember(doc.schemes) { doc.schemes.sortedByDescending { it.createdAt } }
+    val payload =
+        remember(doc, selectedScheme?.id) {
+            selectedScheme?.let { scheme -> doc.toShare(scheme.id) }
+        }
+    val payloadText =
+        remember(payload) {
+            payload?.let { runCatching { PlanShareCodec.encodePayload(it) }.getOrNull() }
+        }
+    val shareText =
+        remember(payloadText, shareSubject) { payloadText?.let { "$shareSubject\n$it" } }
+    val qrCode = remember(payloadText) { payloadText?.let(::encodeQrCode) }
     val scrollBehavior = MiuixScrollBehavior()
     Scaffold(
         topBar = {
@@ -116,11 +128,12 @@ fun SharePlanScreen(
     ) { padding ->
         LazyColumn(
             modifier =
-                Modifier.padding(padding)
-                    .fillMaxSize()
+                Modifier.fillMaxSize()
+                    .consumeWindowInsets(padding)
                     .overScrollVertical()
                     .scrollEndHaptic()
                     .nestedScroll(scrollBehavior.nestedScrollConnection),
+            contentPadding = padding,
             overscrollEffect = null,
         ) {
             if (doc.schemes.isEmpty()) {
@@ -139,32 +152,30 @@ fun SharePlanScreen(
                     Card(
                         Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)
                     ) {
-                        doc.schemes
-                            .sortedByDescending { it.createdAt }
-                            .forEach { scheme ->
-                                val selected = scheme.id == selectedScheme?.id
-                                BasicComponent(
-                                    title = scheme.name,
-                                    summary =
-                                        pluralStringResource(
-                                            R.plurals.cycle_summary,
-                                            scheme.cycleDays,
-                                            scheme.cycleDays,
-                                        ),
-                                    endActions = {
-                                        if (selected) {
-                                            Icon(
-                                                imageVector = MiuixIcons.Basic.Check,
-                                                contentDescription =
-                                                    stringResource(R.string.selected_description),
-                                                modifier = Modifier.size(20.dp),
-                                                tint = MiuixTheme.colorScheme.primary,
-                                            )
-                                        }
-                                    },
-                                    onClick = { selectedSchemeId = scheme.id },
-                                )
-                            }
+                        sortedSchemes.forEach { scheme ->
+                            val selected = scheme.id == selectedScheme?.id
+                            BasicComponent(
+                                title = scheme.name,
+                                summary =
+                                    pluralStringResource(
+                                        R.plurals.cycle_summary,
+                                        scheme.cycleDays,
+                                        scheme.cycleDays,
+                                    ),
+                                endActions = {
+                                    if (selected) {
+                                        Icon(
+                                            imageVector = MiuixIcons.Basic.Check,
+                                            contentDescription =
+                                                stringResource(R.string.selected_description),
+                                            modifier = Modifier.size(20.dp),
+                                            tint = MiuixTheme.colorScheme.primary,
+                                        )
+                                    }
+                                },
+                                onClick = { selectedSchemeId = scheme.id },
+                            )
+                        }
                     }
                 }
                 item { SmallTitle(text = stringResource(R.string.share_scan)) }
@@ -176,29 +187,39 @@ fun SharePlanScreen(
                             Modifier.fillMaxWidth().padding(16.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            if (qrCode != null) {
-                                Box(
-                                    Modifier.fillMaxWidth(0.72f)
-                                        .aspectRatio(1f)
-                                        .squircleSurface(
-                                            color = MiuixTheme.colorScheme.surface,
-                                            cornerRadius = 12.dp,
-                                        )
-                                        .padding(8.dp)
-                                ) {
-                                    Image(
-                                        bitmap = qrCode,
-                                        contentDescription =
-                                            stringResource(R.string.qr_description),
-                                        modifier = Modifier.fillMaxSize(),
+                            when {
+                                payloadText == null -> {
+                                    Text(
+                                        stringResource(R.string.share_incomplete),
+                                        style = MiuixTheme.textStyles.footnote1,
+                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                     )
                                 }
-                            } else {
-                                Text(
-                                    stringResource(R.string.qr_too_large),
-                                    style = MiuixTheme.textStyles.footnote1,
-                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                )
+                                qrCode != null -> {
+                                    Box(
+                                        Modifier.fillMaxWidth(0.72f)
+                                            .aspectRatio(1f)
+                                            .squircleSurface(
+                                                color = MiuixTheme.colorScheme.surface,
+                                                cornerRadius = 12.dp,
+                                            )
+                                            .padding(8.dp)
+                                    ) {
+                                        Image(
+                                            bitmap = qrCode,
+                                            contentDescription =
+                                                stringResource(R.string.qr_description),
+                                            modifier = Modifier.fillMaxSize(),
+                                        )
+                                    }
+                                }
+                                else -> {
+                                    Text(
+                                        stringResource(R.string.qr_too_large),
+                                        style = MiuixTheme.textStyles.footnote1,
+                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    )
+                                }
                             }
                         }
                     }
@@ -211,26 +232,29 @@ fun SharePlanScreen(
                         BasicComponent(
                             title = stringResource(R.string.copy_clipboard),
                             summary = stringResource(R.string.copy_clipboard_summary),
+                            enabled = shareText != null,
                             onClick = {
-                                context.copyToClipboard(shareText)
+                                val text = shareText ?: return@BasicComponent
+                                context.copyToClipboard(text)
                                 Toast.makeText(context, copiedMessage, Toast.LENGTH_SHORT).show()
                             },
                         )
                         BasicComponent(
                             title = stringResource(R.string.system_share),
                             summary = stringResource(R.string.system_share_summary),
+                            enabled = shareText != null,
                             onClick = {
+                                val text = shareText ?: return@BasicComponent
                                 ShareUtils.shareText(
                                     context,
                                     shareSubject,
-                                    shareText,
+                                    text,
                                 )
                             },
                         )
                     }
                 }
             }
-            // 二级页面：末尾 Spacer 自己吃掉导航栏内边距（签名里不放 bottomPadding）
             item { Spacer(Modifier.height(24.dp).navigationBarsPadding()) }
         }
     }

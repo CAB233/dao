@@ -6,7 +6,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -33,33 +31,23 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import top.yukonga.miuix.kmp.basic.BasicComponent
+import java.util.Locale
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.ColorPalette
-import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.NumberPicker
-import top.yukonga.miuix.kmp.basic.Switch
-import top.yukonga.miuix.kmp.basic.TabRowDefaults
-import top.yukonga.miuix.kmp.basic.TabRowWithContour
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TextFieldDefaults
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.basic.ArrowRight
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import win.zuoye.dao.R
 import win.zuoye.dao.data.ShiftTemplate
 import win.zuoye.dao.ui.ShiftPalette
 
-internal enum class TemplateTimePickerStyle {
-    Inline,
-    SeparateDialog,
-}
-
-/** 共用模板编辑状态与颜色弹窗，时间选择按所在页面使用内嵌滚轮或独立弹窗。 */
 @Composable
 internal fun TemplateEditorDialog(
     show: Boolean,
@@ -68,39 +56,31 @@ internal fun TemplateEditorDialog(
     onSave:
         (name: String, startMinute: Int, endMinute: Int, colorArgb: Int, isRest: Boolean) -> Unit,
     onDismiss: () -> Unit,
-    timePickerStyle: TemplateTimePickerStyle = TemplateTimePickerStyle.SeparateDialog,
 ) {
-    val inlineTimePicker = timePickerStyle == TemplateTimePickerStyle.Inline
     val defaultRestName = stringResource(R.string.shift_rest)
-    val fieldColors =
-        if (inlineTimePicker) TextFieldDefaults.textFieldColors()
-        else
-            TextFieldDefaults.textFieldColors(
-                backgroundColor = MiuixTheme.colorScheme.surfaceContainer
-            )
-    val cardBackground =
-        if (inlineTimePicker) MiuixTheme.colorScheme.surface
-        else MiuixTheme.colorScheme.surfaceContainer
-    val initialColor =
+    val surfaceContainer = MiuixTheme.colorScheme.surfaceContainer
+
+    fun pickInitialColor(): Int =
         existing?.colorArgb
             ?: ShiftPalette.presets.firstOrNull { it !in usedColors }
             ?: ShiftPalette.presets.first()
+
     var name by remember(existing) { mutableStateOf(existing?.name ?: "") }
     var startMinute by remember(existing) { mutableIntStateOf(existing?.startMinute ?: 8 * 60) }
     var endMinute by remember(existing) { mutableIntStateOf(existing?.endMinute ?: 15 * 60) }
-    var color by remember(existing) { mutableIntStateOf(initialColor) }
+    var color by remember(existing) { mutableIntStateOf(pickInitialColor()) }
     var isRest by remember(existing) { mutableStateOf(existing?.isRest == true) }
     var editingEnd by remember(existing) { mutableStateOf(false) }
     var showTimeDialog by remember(existing) { mutableStateOf(false) }
     var showColorDialog by remember(existing) { mutableStateOf(false) }
 
-    // 常驻组合保留退出动画；每次打开恢复已保存的值，重新新建也从默认值开始。
+    // 常驻组合以保留退出动画；每次打开时按现有值或默认新建态重置草稿
     LaunchedEffect(show, existing) {
         if (show) {
             name = existing?.name ?: ""
             startMinute = existing?.startMinute ?: 8 * 60
             endMinute = existing?.endMinute ?: 15 * 60
-            color = initialColor
+            color = pickInitialColor()
             isRest = existing?.isRest == true
             editingEnd = false
             showTimeDialog = false
@@ -124,7 +104,7 @@ internal fun TemplateEditorDialog(
                     value = name,
                     onValueChange = { name = it },
                     label = stringResource(R.string.shift_name),
-                    colors = fieldColors,
+                    colors = TextFieldDefaults.textFieldColors(backgroundColor = surfaceContainer),
                     trailingIcon = {
                         IconButton(onClick = { showColorDialog = true }) {
                             Box(
@@ -140,96 +120,49 @@ internal fun TemplateEditorDialog(
                     modifier = Modifier.fillMaxWidth(),
                     colors =
                         CardDefaults.defaultColors(
-                            color = cardBackground,
+                            color = surfaceContainer,
                             contentColor = MiuixTheme.colorScheme.onSurface,
                         ),
                 ) {
-                    if (inlineTimePicker) {
-                        Row(
-                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                stringResource(R.string.shift_rest),
-                                style = MiuixTheme.textStyles.body1,
-                                modifier = Modifier.weight(1f),
+                    SwitchPreference(
+                        title = stringResource(R.string.shift_rest),
+                        checked = isRest,
+                        onCheckedChange = { isRest = it },
+                    )
+                    AnimatedVisibility(
+                        visible = !isRest,
+                        enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
+                        exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
+                    ) {
+                        Column {
+                            TemplateTimeRow(
+                                title = stringResource(R.string.shift_start_time),
+                                time = ShiftTemplate.format(startMinute),
+                                enabled = !isRest,
+                                holdDown = showTimeDialog && !editingEnd,
+                                onClick = {
+                                    editingEnd = false
+                                    showTimeDialog = true
+                                },
                             )
-                            Switch(checked = isRest, onCheckedChange = { isRest = it })
-                        }
-                    } else {
-                        BasicComponent(
-                            title = stringResource(R.string.shift_rest),
-                            onClick = { isRest = !isRest },
-                            endActions = {
-                                Switch(checked = isRest, onCheckedChange = { isRest = it })
-                            },
-                        )
-                        AnimatedVisibility(
-                            visible = !isRest,
-                            enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
-                            exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
-                        ) {
-                            Column {
-                                TemplateTimeRow(
-                                    title = stringResource(R.string.shift_start_time),
-                                    time = ShiftTemplate.format(startMinute),
-                                    enabled = !isRest,
-                                    holdDown = showTimeDialog && !editingEnd,
-                                    onClick = {
-                                        editingEnd = false
-                                        showTimeDialog = true
+                            val end = ShiftTemplate.format(endMinute)
+                            TemplateTimeRow(
+                                title = stringResource(R.string.shift_end_time),
+                                time =
+                                    if (endMinute <= startMinute) {
+                                        stringResource(R.string.shift_next_day, end)
+                                    } else {
+                                        end
                                     },
-                                )
-                                val end = ShiftTemplate.format(endMinute)
-                                TemplateTimeRow(
-                                    title = stringResource(R.string.shift_end_time),
-                                    time =
-                                        if (endMinute < startMinute)
-                                            stringResource(R.string.shift_next_day, end)
-                                        else end,
-                                    enabled = !isRest,
-                                    holdDown = showTimeDialog && editingEnd,
-                                    onClick = {
-                                        editingEnd = true
-                                        showTimeDialog = true
-                                    },
-                                )
-                            }
+                                enabled = !isRest,
+                                holdDown = showTimeDialog && editingEnd,
+                                onClick = {
+                                    editingEnd = true
+                                    showTimeDialog = true
+                                },
+                            )
                         }
                     }
-                }
-                if (inlineTimePicker && !isRest) {
-                    Spacer(Modifier.height(12.dp))
-                    TabRowWithContour(
-                        tabs =
-                            listOf(
-                                stringResource(R.string.shift_start),
-                                stringResource(R.string.shift_end),
-                            ),
-                        selectedTabIndex = if (editingEnd) 1 else 0,
-                        onTabSelected = { editingEnd = it == 1 },
-                        modifier = Modifier.fillMaxWidth(),
-                        colors =
-                            TabRowDefaults.tabRowColors(
-                                backgroundColor = MiuixTheme.colorScheme.surfaceContainer,
-                                contentColor = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                selectedBackgroundColor = MiuixTheme.colorScheme.primary,
-                                selectedContentColor = MiuixTheme.colorScheme.onPrimary,
-                            ),
-                        height = 50.dp,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    TimePicker(
-                        currentMinute = if (editingEnd) endMinute else startMinute,
-                        onHourChange = {
-                            if (editingEnd) endMinute = it * 60 + endMinute % 60
-                            else startMinute = it * 60 + startMinute % 60
-                        },
-                        onMinuteChange = {
-                            if (editingEnd) endMinute = endMinute / 60 * 60 + it
-                            else startMinute = startMinute / 60 * 60 + it
-                        },
-                    )
                 }
             }
             Spacer(Modifier.height(16.dp))
@@ -250,21 +183,17 @@ internal fun TemplateEditorDialog(
         }
     }
 
-    if (!inlineTimePicker) {
-        ShiftTimeDialog(
-            show = show && !isRest && showTimeDialog,
-            title =
-                stringResource(
-                    if (editingEnd) R.string.shift_end_time else R.string.shift_start_time
-                ),
-            currentMinute = if (editingEnd) endMinute else startMinute,
-            onDismiss = { showTimeDialog = false },
-            onConfirm = {
-                if (editingEnd) endMinute = it else startMinute = it
-                showTimeDialog = false
-            },
-        )
-    }
+    ShiftTimeDialog(
+        show = show && !isRest && showTimeDialog,
+        title =
+            stringResource(if (editingEnd) R.string.shift_end_time else R.string.shift_start_time),
+        currentMinute = if (editingEnd) endMinute else startMinute,
+        onDismiss = { showTimeDialog = false },
+        onConfirm = {
+            if (editingEnd) endMinute = it else startMinute = it
+            showTimeDialog = false
+        },
+    )
     ColorDialog(
         show = show && showColorDialog,
         current = color,
@@ -284,25 +213,12 @@ private fun TemplateTimeRow(
     holdDown: Boolean,
     onClick: () -> Unit,
 ) {
-    BasicComponent(
+    ArrowPreference(
         title = title,
         enabled = enabled,
         holdDownState = holdDown,
         onClick = onClick,
-        endActions = {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(text = time, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
-                Icon(
-                    imageVector = MiuixIcons.Basic.ArrowRight,
-                    contentDescription = null,
-                    tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-        },
+        endActions = { Text(text = time, color = MiuixTheme.colorScheme.onSurfaceVariantSummary) },
     )
 }
 
@@ -319,7 +235,7 @@ private fun TimePicker(
             onValueChange = onHourChange,
             range = 0..23,
             wrapAround = true,
-            label = { "%02d".format(it) },
+            label = { String.format(Locale.ROOT, "%02d", it) },
             itemHeight = 48.dp,
             modifier = Modifier.weight(1f),
         )
@@ -329,7 +245,7 @@ private fun TimePicker(
             onValueChange = onMinuteChange,
             range = 0..59,
             wrapAround = true,
-            label = { "%02d".format(it) },
+            label = { String.format(Locale.ROOT, "%02d", it) },
             itemHeight = 48.dp,
             modifier = Modifier.weight(1f),
         )
@@ -344,20 +260,20 @@ private fun ShiftTimeDialog(
     onDismiss: () -> Unit,
     onConfirm: (Int) -> Unit,
 ) {
-    var draft by remember { mutableIntStateOf(currentMinute) }
-    LaunchedEffect(show) { if (show) draft = currentMinute }
+    var draft by remember(currentMinute) { mutableIntStateOf(currentMinute) }
+    LaunchedEffect(show, currentMinute) { if (show) draft = currentMinute }
     OverlayDialog(
         cornerRadius = deviceCornerRadius(),
         show = show,
         title = title,
         onDismissRequest = onDismiss,
     ) {
-        Column(Modifier.heightIn(max = 500.dp)) {
+        Column(Modifier.fillMaxWidth()) {
             TimePicker(
                 currentMinute = draft,
                 onHourChange = { draft = it * 60 + draft % 60 },
                 onMinuteChange = { draft = draft / 60 * 60 + it },
-                modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(16.dp))
             DialogActions(
@@ -396,6 +312,7 @@ private fun ColorDialog(
             DialogActions(
                 confirmText = stringResource(R.string.action_confirm),
                 onDismiss = onDismiss,
+                // 班次色画在日历浅底上，收成不透明避免与底色混合失真
                 onConfirm = { onConfirm(draft.copy(alpha = 1f).toArgb()) },
             )
         }

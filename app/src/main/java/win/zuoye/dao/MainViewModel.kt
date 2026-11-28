@@ -7,8 +7,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import kotlinx.collections.immutable.ImmutableList
-import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toPersistentList
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
@@ -18,17 +17,14 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import win.zuoye.dao.data.IdSource
 import win.zuoye.dao.data.PlanDocument
 import win.zuoye.dao.data.PlanRepository
 import win.zuoye.dao.data.PlanShare
 import win.zuoye.dao.data.PlanStore
-import win.zuoye.dao.data.Scheme
-import win.zuoye.dao.data.SchemeGroup
-import win.zuoye.dao.data.ShiftTemplate
-import win.zuoye.dao.data.usedIds
+import win.zuoye.dao.data.withoutSchemes
 import win.zuoye.dao.domain.ImportResult
 import win.zuoye.dao.domain.importPlan
+import win.zuoye.dao.ui.about.appVersionName
 import win.zuoye.dao.update.AppUpdater
 import win.zuoye.dao.update.UpdateChecker
 import win.zuoye.dao.update.UpdateDownloadState
@@ -55,7 +51,7 @@ sealed interface MainEvent {
     data class ImportFinished(val result: ImportResult) : MainEvent
 }
 
-/** 持有应用数据与更新流程。构造函数只依赖小接口，单测可直接注入内存 fake； 单模块当前没有足够复杂的对象图，因此不用 Hilt，避免为两个依赖增加生成代码和启动成本。 */
+/** 持有应用数据与更新流程。 */
 class MainViewModel(
     private val planStore: PlanStore,
     private val updateChecker: UpdateChecker,
@@ -152,48 +148,44 @@ class MainViewModel(
 
     fun skipOnboarding() = mutate { it.copy(onboardingDone = true) }
 
-    fun saveNewScheme(
-        cycleDays: Int,
-        templates: ImmutableList<ShiftTemplate>,
-        dayTemplateIds: ImmutableList<Long>,
-        anchorEpochDay: Long,
-        planName: String,
-        groupName: String,
-    ) {
+    fun setDefaultGroup(schemeId: Long, groupId: Long) {
         mutate { current ->
-            val now = System.currentTimeMillis()
-            // 新班次模板也要计入已用 id，避免方案/班组 id 与它们撞车
-            val newIds = IdSource(current.usedIds() + templates.map { it.id }, now)
-            val schemeId = newIds.nextId()
-            val groupId = newIds.nextId()
+            if (current.activeSchemeId != schemeId) return@mutate current
             current.copy(
-                templates = templates,
                 schemes =
                     current.schemes
-                        .toPersistentList()
-                        .adding(
-                            Scheme(
-                                id = schemeId,
-                                name = planName,
-                                cycleDays = cycleDays,
-                                dayTemplateIds = dayTemplateIds,
-                                createdAt = now,
-                                groups =
-                                    persistentListOf(
-                                        SchemeGroup(
-                                            id = groupId,
-                                            name = groupName,
-                                            anchorEpochDay = anchorEpochDay,
-                                        )
-                                    ),
-                                defaultGroupId = groupId,
-                            )
-                        ),
-                activeSchemeId = schemeId,
-                onboardingDone = true,
+                        .map { scheme ->
+                            if (scheme.id == schemeId && scheme.groups.any { it.id == groupId }) {
+                                scheme.copy(defaultGroupId = groupId)
+                            } else {
+                                scheme
+                            }
+                        }
+                        .toImmutableList()
             )
         }
     }
+
+    fun saveScheme(schemeId: Long, editedDocument: PlanDocument) {
+        val editedScheme = editedDocument.schemes.firstOrNull { it.id == schemeId } ?: return
+        mutate { current ->
+            val exists = current.schemes.any { it.id == editedScheme.id }
+            current.copy(
+                templates = editedDocument.templates,
+                schemes =
+                    if (exists) {
+                        current.schemes
+                            .map { if (it.id == editedScheme.id) editedScheme else it }
+                            .toImmutableList()
+                    } else {
+                        current.schemes.toPersistentList().adding(editedScheme)
+                    },
+                activeSchemeId = if (exists) current.activeSchemeId else editedScheme.id,
+            )
+        }
+    }
+
+    fun deleteScheme(schemeId: Long) = mutate { it.withoutSchemes(setOf(schemeId)) }
 
     fun importPlan(payload: PlanShare, completeOnboarding: Boolean = false) {
         viewModelScope.launch {
@@ -211,10 +203,7 @@ class MainViewModel(
     companion object {
         fun factory(context: Context): ViewModelProvider.Factory {
             val application = context.applicationContext
-            @Suppress("DEPRECATION")
-            val versionName =
-                application.packageManager.getPackageInfo(application.packageName, 0).versionName
-                    ?: "0"
+            val versionName = application.appVersionName().ifEmpty { "0" }
             return viewModelFactory {
                 initializer {
                     MainViewModel(

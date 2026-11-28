@@ -1,7 +1,5 @@
 package win.zuoye.dao.ui.scheme
 
-import androidx.compose.foundation.LocalIndication
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
@@ -11,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,7 +17,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -27,11 +25,16 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableIntState
+import androidx.compose.runtime.MutableLongState
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -48,6 +51,7 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
@@ -73,6 +77,7 @@ import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.NumberPicker
 import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.basic.TabRowDefaults
 import top.yukonga.miuix.kmp.basic.TabRowWithContour
@@ -87,8 +92,11 @@ import top.yukonga.miuix.kmp.icon.extended.Close
 import top.yukonga.miuix.kmp.icon.extended.Ok
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.popup.WindowDropdownDialog
+import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.overScrollVertical
+import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import win.zuoye.dao.R
 import win.zuoye.dao.data.IdSource
 import win.zuoye.dao.data.PlanDocument
@@ -99,19 +107,12 @@ import win.zuoye.dao.data.Ymd
 import win.zuoye.dao.data.defaultGroup
 import win.zuoye.dao.data.primaryAnchorEpochDay
 import win.zuoye.dao.data.usedIds
-import win.zuoye.dao.ui.components.Chevron
 import win.zuoye.dao.ui.components.CornerFab
 import win.zuoye.dao.ui.components.DialogActions
 import win.zuoye.dao.ui.components.TemplateEditorDialog
 import win.zuoye.dao.ui.components.deviceCornerRadius
 import win.zuoye.dao.ui.components.rememberFabVisible
-import win.zuoye.dao.ui.components.rememberHoldDownSource
-import win.zuoye.dao.ui.onboarding.AssignmentRow
-import win.zuoye.dao.ui.onboarding.DeleteTemplateDialog
-import win.zuoye.dao.ui.onboarding.TemplatePickDialog
-import win.zuoye.dao.ui.onboarding.TemplatesStep
 
-/** 日期滚轮的行高（miuix 默认 45dp，这里放开一点，数字别挨得太近） */
 private val PICKER_ITEM_HEIGHT = 48.dp
 
 @Composable
@@ -124,24 +125,48 @@ fun SchemeEditScreen(
     onDelete: () -> Unit,
     onboardingMode: Boolean = false,
 ) {
-    val defaultGroupNames = (1..99).map { stringResource(R.string.default_group_name, it) }
+    val resources = LocalResources.current
     val isNewScheme = remember(scheme.id) { doc.schemes.none { it.id == scheme.id } }
     val initialDraft =
         remember(scheme.id) {
-            if (isNewScheme) {
-                doc.copy(schemes = doc.schemes.toPersistentList().adding(scheme))
-            } else {
-                doc
-            }
+            if (isNewScheme) doc.copy(schemes = doc.schemes.toPersistentList().adding(scheme))
+            else doc
         }
     var draftDocument by remember(scheme.id) { mutableStateOf(initialDraft) }
     val draftScheme = draftDocument.schemes.first { it.id == scheme.id }
 
-    fun requestExit() = onBack()
+    var tabIndex by rememberSaveable(scheme.id) { mutableIntStateOf(0) }
+    NavigationBackHandler(
+        state = rememberNavigationEventState(currentInfo = NavigationEventInfo.None),
+        isBackEnabled = onboardingMode,
+        onBackCompleted = { if (tabIndex > 0) tabIndex-- else onBack() },
+    )
+
+    val dialogState = rememberSchemeEditDialogState(scheme)
+    val nameFocusRequester = remember { FocusRequester() }
+    var nameFieldFocused by remember { mutableStateOf(false) }
+    var nameFieldBounds by remember { mutableStateOf(Rect.Zero) }
+    LaunchedEffect(scheme.id, autoFocusName) {
+        if (autoFocusName) nameFocusRequester.requestFocus()
+    }
+
+    val contentScrollState = rememberScrollState()
+    val fabVisible = rememberFabVisible { contentScrollState.value }
+    val scrollBehavior = MiuixScrollBehavior()
+
+    fun updateScheme(transform: (Scheme) -> Scheme) {
+        draftDocument =
+            draftDocument.copy(
+                schemes =
+                    draftDocument.schemes
+                        .map { if (it.id == draftScheme.id) transform(it) else it }
+                        .toImmutableList()
+            )
+    }
 
     fun saveAndExit() {
-        if (draftScheme.name.isBlank()) return
         val normalizedName = draftScheme.name.trim()
+        if (normalizedName.isEmpty()) return
         val savedDocument =
             if (normalizedName == draftScheme.name) {
                 draftDocument
@@ -158,67 +183,8 @@ fun SchemeEditScreen(
         onSave(savedDocument)
     }
 
-    var tabIndex by rememberSaveable(scheme.id) { mutableIntStateOf(0) }
-    NavigationBackHandler(
-        state = rememberNavigationEventState(currentInfo = NavigationEventInfo.None),
-        isBackEnabled = onboardingMode,
-        onBackCompleted = { if (tabIndex > 0) tabIndex-- else onBack() },
-    )
-    var cycleText by rememberSaveable(scheme.id) { mutableStateOf(scheme.cycleDays.toString()) }
-    var showCycleDialog by remember { mutableStateOf(false) }
-    var cycleDraft by rememberSaveable(scheme.id) { mutableStateOf(scheme.cycleDays.toString()) }
-    var groupCountText by
-        rememberSaveable(scheme.id) { mutableStateOf(scheme.groups.size.toString()) }
-    var showGroupCountDialog by remember { mutableStateOf(false) }
-    var groupCountDraft by
-        rememberSaveable(scheme.id) { mutableStateOf(scheme.groups.size.toString()) }
-    var showDefaultGroupDialog by remember { mutableStateOf(false) }
-    var showGroupEditor by remember { mutableStateOf(false) }
-    var showGroupAnchorDialog by remember { mutableStateOf(false) }
-    var editingGroupIndex by rememberSaveable(scheme.id) { mutableIntStateOf(-1) }
-    var groupNameDraft by rememberSaveable(scheme.id) { mutableStateOf("") }
-    var groupAnchorEpochDay by
-        rememberSaveable(scheme.id) {
-            mutableLongStateOf(scheme.primaryAnchorEpochDay() ?: Ymd.today().epochDay)
-        }
-    var showEditor by remember { mutableStateOf(false) }
-    var editingTemplate by remember { mutableStateOf<ShiftTemplate?>(null) }
-    var deleteTemplate by remember { mutableStateOf<ShiftTemplate?>(null) }
-    var showDeleteScheme by remember { mutableStateOf(false) }
-    var pickingDay by remember { mutableIntStateOf(-1) }
-    // 弹层关闭后还要播退出动画，所以记住最后一次打开的内容，动画期间继续渲染
-    var shownPickDay by remember { mutableIntStateOf(-1) }
-    var shownDeleteTemplate by remember { mutableStateOf<ShiftTemplate?>(null) }
-    LaunchedEffect(pickingDay) { if (pickingDay >= 0) shownPickDay = pickingDay }
-    LaunchedEffect(deleteTemplate) { deleteTemplate?.let { shownDeleteTemplate = it } }
-    // 新建方案时把光标直接放进名字框；打开已有方案保持不高亮
-    val nameFocusRequester = remember { FocusRequester() }
-    val focusManager = LocalFocusManager.current
-    var nameFieldFocused by remember { mutableStateOf(false) }
-    var nameFieldBounds by remember { mutableStateOf(Rect.Zero) }
-    var contentCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    LaunchedEffect(scheme.id, autoFocusName) {
-        if (autoFocusName) nameFocusRequester.requestFocus()
-    }
-    // 页签内容滚动时，右下角的加号收起来
-    val contentScrollState = rememberScrollState()
-    val fabVisible = rememberFabVisible { contentScrollState.value }
-    val groups = draftScheme.groups
-    val defaultGroup = draftScheme.defaultGroup()
-
-    fun updateScheme(transform: (Scheme) -> Scheme) {
-        draftDocument =
-            draftDocument.copy(
-                schemes =
-                    draftDocument.schemes
-                        .map { if (it.id == draftScheme.id) transform(it) else it }
-                        .toImmutableList()
-            )
-    }
-
     fun updateCycle(input: String) {
         val days = input.toIntOrNull()?.takeIf { it in 1..99 } ?: return
-        cycleText = days.toString()
         updateScheme { current ->
             current.copy(
                 cycleDays = days,
@@ -231,7 +197,6 @@ fun SchemeEditScreen(
 
     fun updateGroupCount(input: String) {
         val count = input.toIntOrNull()?.takeIf { it in 1..99 } ?: return
-        groupCountText = count.toString()
         updateScheme { current ->
             val existing = current.groups
             val newIds = IdSource(draftDocument.usedIds())
@@ -240,7 +205,7 @@ fun SchemeEditScreen(
                         existing.getOrNull(index)
                             ?: SchemeGroup(
                                 id = newIds.nextId(),
-                                name = defaultGroupNames[index],
+                                name = resources.getString(R.string.default_group_name, index + 1),
                                 anchorEpochDay =
                                     existing.firstOrNull()?.anchorEpochDay ?: Ymd.today().epochDay,
                             )
@@ -248,40 +213,23 @@ fun SchemeEditScreen(
                     .toImmutableList()
             val defaultGroupId =
                 next.firstOrNull { it.id == current.defaultGroupId }?.id ?: next.first().id
-            current.copy(
-                groups = next,
-                defaultGroupId = defaultGroupId,
-            )
+            current.copy(groups = next, defaultGroupId = defaultGroupId)
         }
-    }
-
-    fun selectDefaultGroup(groupId: Long) {
-        updateScheme { current ->
-            if (current.groups.none { it.id == groupId }) return@updateScheme current
-            current.copy(defaultGroupId = groupId)
-        }
-        showDefaultGroupDialog = false
-    }
-
-    fun openGroup(index: Int) {
-        val group = groups.getOrNull(index) ?: return
-        editingGroupIndex = index
-        groupNameDraft = group.name
-        groupAnchorEpochDay = group.anchorEpochDay
-        showGroupEditor = true
     }
 
     fun saveGroup() {
-        val index = editingGroupIndex
-        val name = groupNameDraft.trim()
+        val index = dialogState.editingGroupIndex
+        val name = dialogState.groupNameDraft.trim()
         if (index < 0 || name.isEmpty()) return
         updateScheme { current ->
-            val existing = current.groups
             val next =
-                existing
+                current.groups
                     .mapIndexed { groupIndex, group ->
                         if (groupIndex == index) {
-                            group.copy(name = name, anchorEpochDay = groupAnchorEpochDay)
+                            group.copy(
+                                name = name,
+                                anchorEpochDay = dialogState.groupAnchorEpochDay,
+                            )
                         } else {
                             group
                         }
@@ -289,12 +237,52 @@ fun SchemeEditScreen(
                     .toImmutableList()
             val defaultGroupId =
                 next.firstOrNull { it.id == current.defaultGroupId }?.id ?: next.first().id
-            current.copy(
-                groups = next,
-                defaultGroupId = defaultGroupId,
-            )
+            current.copy(groups = next, defaultGroupId = defaultGroupId)
         }
-        showGroupEditor = false
+        dialogState.showGroupEditor = false
+    }
+
+    fun saveTemplate(name: String, start: Int, end: Int, color: Int, isRest: Boolean) {
+        val editing = dialogState.editingTemplate
+        draftDocument =
+            if (editing == null) {
+                val newId = IdSource(draftDocument.usedIds()).nextId()
+                draftDocument.copy(
+                    templates =
+                        draftDocument.templates
+                            .toPersistentList()
+                            .adding(
+                                ShiftTemplate(
+                                    id = newId,
+                                    name = name,
+                                    startMinute = start,
+                                    endMinute = end,
+                                    colorArgb = color,
+                                    isRest = isRest,
+                                )
+                            )
+                )
+            } else {
+                draftDocument.copy(
+                    templates =
+                        draftDocument.templates
+                            .map {
+                                if (it.id == editing.id) {
+                                    it.copy(
+                                        name = name,
+                                        startMinute = start,
+                                        endMinute = end,
+                                        colorArgb = color,
+                                        isRest = isRest,
+                                    )
+                                } else {
+                                    it
+                                }
+                            }
+                            .toImmutableList()
+                )
+            }
+        dialogState.showTemplateEditor = false
     }
 
     val canContinueOnboarding =
@@ -312,85 +300,30 @@ fun SchemeEditScreen(
                     draftScheme.defaultGroup() != null
         }
 
-    val scrollBehavior = MiuixScrollBehavior()
-
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
-            if (onboardingMode) {
-                TopAppBar(
-                    title = stringResource(R.string.onboarding_title),
-                    scrollBehavior = scrollBehavior,
-                )
-            } else {
-                SmallTopAppBar(
-                    title = stringResource(R.string.plan_edit_title),
-                    scrollBehavior = scrollBehavior,
-                    navigationIcon = {
-                        IconButton(onClick = ::requestExit) {
-                            Icon(
-                                imageVector = MiuixIcons.Regular.Close,
-                                contentDescription = stringResource(R.string.action_cancel),
-                                tint = MiuixTheme.colorScheme.onSurface,
-                            )
-                        }
-                    },
-                    actions = {
-                        IconButton(
-                            enabled = draftScheme.name.isNotBlank(),
-                            onClick = ::saveAndExit,
-                        ) {
-                            Icon(
-                                imageVector = MiuixIcons.Regular.Ok,
-                                contentDescription = stringResource(R.string.action_save),
-                                tint =
-                                    if (draftScheme.name.isNotBlank())
-                                        MiuixTheme.colorScheme.onSurface
-                                    else MiuixTheme.colorScheme.disabledOnSurface,
-                            )
-                        }
-                    },
-                )
-            }
+            SchemeEditTopBar(
+                onboardingMode = onboardingMode,
+                canSave = draftScheme.name.isNotBlank(),
+                scrollBehavior = scrollBehavior,
+                onBack = onBack,
+                onSave = ::saveAndExit,
+            )
         },
         bottomBar = {
             if (onboardingMode) {
-                Row(
-                    Modifier.fillMaxWidth()
-                        .navigationBarsPadding()
-                        .padding(horizontal = 12.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    TextButton(
-                        text = stringResource(R.string.action_previous),
-                        onClick = { if (tabIndex > 0) tabIndex-- else onBack() },
-                        modifier = Modifier.weight(1f),
-                    )
-                    Button(
-                        onClick = { if (tabIndex < 2) tabIndex++ else saveAndExit() },
-                        enabled = canContinueOnboarding,
-                        colors = ButtonDefaults.buttonColorsPrimary(),
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Text(
-                            stringResource(
-                                if (tabIndex == 2) R.string.action_done else R.string.action_next
-                            )
-                        )
-                    }
-                }
+                SchemeEditOnboardingBar(
+                    tabIndex = tabIndex,
+                    canContinue = canContinueOnboarding,
+                    onPrevious = { if (tabIndex > 0) tabIndex-- else onBack() },
+                    onNext = { if (tabIndex < 2) tabIndex++ else saveAndExit() },
+                )
             }
         },
         floatingActionButton = {
-            // 「班次模板」页签下，加号在右下角；滚动时收起
             if (tabIndex == 0) {
-                CornerFab(
-                    visible = fabVisible,
-                    onClick = {
-                        editingTemplate = null
-                        showEditor = true
-                    },
-                ) {
+                CornerFab(visible = fabVisible, onClick = { dialogState.openTemplateEditor() }) {
                     Icon(
                         imageVector = MiuixIcons.Regular.Add,
                         contentDescription = stringResource(R.string.action_add_shift),
@@ -404,32 +337,19 @@ fun SchemeEditScreen(
     ) { padding ->
         Box(
             Modifier.padding(padding)
+                .consumeWindowInsets(padding)
                 .fillMaxSize()
                 .imePadding()
-                .onGloballyPositioned { contentCoordinates = it }
-                .pointerInput(focusManager) {
-                    awaitEachGesture {
-                        val down =
-                            awaitFirstDown(
-                                requireUnconsumed = false,
-                                pass = PointerEventPass.Initial,
-                            )
-                        val windowPosition = contentCoordinates?.localToWindow(down.position)
-                        if (
-                            nameFieldFocused &&
-                                windowPosition != null &&
-                                !nameFieldBounds.contains(windowPosition)
-                        ) {
-                            focusManager.clearFocus()
-                        }
-                    }
-                }
+                .clearFocusOnOutsideTap(
+                    isFocused = { nameFieldFocused },
+                    targetBounds = { nameFieldBounds },
+                )
         ) {
             Column(Modifier.widthIn(max = 760.dp).fillMaxSize().align(Alignment.TopCenter)) {
-                MiuixHintTextField(
+                LabeledTextField(
                     value = draftScheme.name,
                     onValueChange = { input -> updateScheme { it.copy(name = input) } },
-                    labelText = stringResource(id = R.string.plan_name),
+                    labelText = stringResource(R.string.plan_name),
                     modifier =
                         Modifier.fillMaxWidth()
                             .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 16.dp)
@@ -438,7 +358,6 @@ fun SchemeEditScreen(
                             .onGloballyPositioned { nameFieldBounds = it.boundsInWindow() },
                 )
 
-                // ---- 班次模板 / 排班设置 / 班组设置（位于方案名下面）----
                 if (!onboardingMode) {
                     Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
                         TabRowWithContour(
@@ -458,73 +377,71 @@ fun SchemeEditScreen(
                                     selectedContentColor = MiuixTheme.colorScheme.onPrimary,
                                 ),
                             height = 50.dp,
-                            // 连同灰色轨道一起填满整张卡片
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
                 }
                 Spacer(Modifier.height(16.dp))
-                // 名字行与页签固定，只滚页签内容
+
                 Column(
                     Modifier.weight(1f)
                         .fillMaxWidth()
-                        .verticalScroll(contentScrollState)
+                        .overScrollVertical()
+                        .scrollEndHaptic()
                         .nestedScroll(scrollBehavior.nestedScrollConnection)
+                        .verticalScroll(contentScrollState, overscrollEffect = null)
                 ) {
                     when (tabIndex) {
                         0 ->
                             TemplatesStep(
                                 templates = draftDocument.templates,
-                                // 表头小标题去掉，加号挪到右下角 FAB
                                 onAdd = null,
                                 title = null,
-                                onEdit = {
-                                    editingTemplate = it
-                                    showEditor = true
-                                },
-                                onDelete = { deleteTemplate = it },
+                                onEdit = { dialogState.openTemplateEditor(it) },
+                                onDelete = { dialogState.openDeleteTemplate(it) },
                                 showEditAction = false,
-                                editHoldDown = { showEditor && editingTemplate?.id == it.id },
-                                deleteHoldDown = { deleteTemplate?.id == it.id },
+                                editHoldDown = {
+                                    dialogState.showTemplateEditor &&
+                                        dialogState.editingTemplate?.id == it.id
+                                },
+                                deleteHoldDown = { dialogState.deleteTemplate?.id == it.id },
                             )
                         1 ->
-                            ShiftSettingsTab(
+                            ScheduleSettingsTab(
                                 doc = draftDocument,
                                 scheme = draftScheme,
-                                cycleText = cycleText,
-                                cycleHoldDown = showCycleDialog,
+                                cycleHoldDown = dialogState.showCycleDialog,
                                 onOpenCycle = {
-                                    cycleDraft = cycleText
-                                    showCycleDialog = true
+                                    dialogState.openCycleDialog(draftScheme.cycleDays)
                                 },
-                                onPickDay = { pickingDay = it },
-                                pickingDay = pickingDay,
+                                onPickDay = { dialogState.openPickDay(it) },
+                                pickingDay = dialogState.pickingDay,
                             )
                         else ->
                             GroupSettingsTab(
-                                groups = groups,
-                                groupCountText = groupCountText,
-                                groupCountHoldDown = showGroupCountDialog,
+                                groups = draftScheme.groups,
+                                groupCountHoldDown = dialogState.showGroupCountDialog,
                                 onOpenGroupCount = {
-                                    groupCountDraft = groupCountText
-                                    showGroupCountDialog = true
+                                    dialogState.openGroupCountDialog(draftScheme.groups.size)
                                 },
-                                defaultGroup = defaultGroup,
-                                defaultGroupHoldDown = showDefaultGroupDialog,
-                                onOpenDefaultGroup = { showDefaultGroupDialog = true },
-                                editingGroupIndex = editingGroupIndex,
-                                groupEditorShown = showGroupEditor,
-                                onOpenGroup = ::openGroup,
+                                defaultGroup = draftScheme.defaultGroup(),
+                                defaultGroupHoldDown = dialogState.showDefaultGroupDialog,
+                                onOpenDefaultGroup = { dialogState.showDefaultGroupDialog = true },
+                                editingGroupIndex = dialogState.editingGroupIndex,
+                                groupEditorShown = dialogState.showGroupEditor,
+                                onOpenGroup = { index ->
+                                    draftScheme.groups.getOrNull(index)?.let {
+                                        dialogState.openGroupEditor(index, it)
+                                    }
+                                },
                             )
                     }
 
-                    // ---- 删除方案（方案级操作，不放在页签里）----
                     if (!isNewScheme) {
                         Card(
                             Modifier.fillMaxWidth()
                                 .padding(horizontal = 12.dp)
-                                .padding(top = 4.dp)
-                                .padding(bottom = 12.dp)
+                                .padding(top = 4.dp, bottom = 12.dp)
                         ) {
                             BasicComponent(
                                 title = stringResource(R.string.plan_delete),
@@ -533,8 +450,8 @@ fun SchemeEditScreen(
                                     BasicComponentDefaults.titleColor(
                                         color = MiuixTheme.colorScheme.error
                                     ),
-                                holdDownState = showDeleteScheme,
-                                onClick = { showDeleteScheme = true },
+                                holdDownState = dialogState.showDeleteScheme,
+                                onClick = { dialogState.showDeleteScheme = true },
                             )
                         }
                     }
@@ -543,221 +460,403 @@ fun SchemeEditScreen(
             }
         }
 
-        // ---- 弹层：都在 Scaffold 内部 ----
-        NumberInputDialog(
-            show = showGroupCountDialog,
-            title = stringResource(R.string.group_count),
-            label = stringResource(R.string.group_count_label),
-            value = groupCountDraft,
-            onValueChange = { groupCountDraft = it },
-            onDismiss = { showGroupCountDialog = false },
-            onConfirm = {
-                updateGroupCount(groupCountDraft)
-                showGroupCountDialog = false
+        SchemeEditDialogs(
+            draftDocument = draftDocument,
+            draftScheme = draftScheme,
+            state = dialogState,
+            onUpdateCycle = ::updateCycle,
+            onUpdateGroupCount = ::updateGroupCount,
+            onSelectDefaultGroup = { groupId ->
+                updateScheme { current ->
+                    if (current.groups.none { it.id == groupId }) current
+                    else current.copy(defaultGroupId = groupId)
+                }
+                dialogState.showDefaultGroupDialog = false
             },
-        )
-
-        OverlayDialog(
-            cornerRadius = deviceCornerRadius(),
-            show = showGroupEditor,
-            title = stringResource(R.string.group_edit),
-            onDismissRequest = { showGroupEditor = false },
-        ) {
-            Column(Modifier.fillMaxWidth()) {
-                TextField(
-                    value = groupNameDraft,
-                    onValueChange = { groupNameDraft = it },
-                    label = stringResource(R.string.group_name),
-                    colors =
-                        TextFieldDefaults.textFieldColors(
-                            backgroundColor = MiuixTheme.colorScheme.surfaceContainer
-                        ),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(12.dp))
-                Card(Modifier.fillMaxWidth()) {
-                    BasicComponent(
-                        title = stringResource(R.string.group_anchor),
-                        endActions = {
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text = formatYmd(Ymd.fromEpochDay(groupAnchorEpochDay)),
-                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                )
-                                Chevron()
-                            }
-                        },
-                        holdDownState = showGroupAnchorDialog,
-                        onClick = { showGroupAnchorDialog = true },
+            onSaveGroup = ::saveGroup,
+            onSaveTemplate = ::saveTemplate,
+            onPickDayTemplate = { day, templateId ->
+                updateScheme { current ->
+                    current.copy(
+                        dayTemplateIds =
+                            current.dayTemplateIds
+                                .mapIndexed { index, id -> if (index == day) templateId else id }
+                                .toImmutableList()
                     )
                 }
-                Spacer(Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(
-                        text = stringResource(R.string.action_cancel),
-                        onClick = { showGroupEditor = false },
-                        modifier = Modifier.weight(1f),
+                dialogState.pickingDay = -1
+            },
+            onDeleteTemplate = { template ->
+                draftDocument =
+                    draftDocument.copy(
+                        templates =
+                            draftDocument.templates
+                                .filterNot { it.id == template.id }
+                                .toImmutableList()
                     )
-                    TextButton(
-                        text = stringResource(R.string.action_confirm),
-                        enabled = groupNameDraft.isNotBlank(),
-                        onClick = ::saveGroup,
-                        colors = ButtonDefaults.textButtonColorsPrimary(),
-                        modifier = Modifier.weight(1f),
+                dialogState.deleteTemplate = null
+            },
+            onDeleteScheme = {
+                dialogState.showDeleteScheme = false
+                onDelete()
+            },
+        )
+    }
+}
+
+@Stable
+private class SchemeEditDialogState(
+    cycleDraftState: MutableState<String>,
+    groupCountDraftState: MutableState<String>,
+    editingGroupIndexState: MutableIntState,
+    groupNameDraftState: MutableState<String>,
+    groupAnchorEpochDayState: MutableLongState,
+) {
+    var showCycleDialog by mutableStateOf(false)
+    var cycleDraft by cycleDraftState
+    var showGroupCountDialog by mutableStateOf(false)
+    var groupCountDraft by groupCountDraftState
+    var showDefaultGroupDialog by mutableStateOf(false)
+    var showGroupEditor by mutableStateOf(false)
+    var showGroupAnchorDialog by mutableStateOf(false)
+    var editingGroupIndex by editingGroupIndexState
+    var groupNameDraft by groupNameDraftState
+    var groupAnchorEpochDay by groupAnchorEpochDayState
+    var showTemplateEditor by mutableStateOf(false)
+    var editingTemplate by mutableStateOf<ShiftTemplate?>(null)
+    var deleteTemplate by mutableStateOf<ShiftTemplate?>(null)
+    // 弹层关闭动画期间保留上次打开的数据，避免内容闪空
+    var shownDeleteTemplate by mutableStateOf<ShiftTemplate?>(null)
+    var showDeleteScheme by mutableStateOf(false)
+    var pickingDay by mutableIntStateOf(-1)
+    var shownPickDay by mutableIntStateOf(-1)
+
+    fun openCycleDialog(currentDays: Int) {
+        cycleDraft = currentDays.toString()
+        showCycleDialog = true
+    }
+
+    fun openGroupCountDialog(currentCount: Int) {
+        groupCountDraft = currentCount.toString()
+        showGroupCountDialog = true
+    }
+
+    fun openGroupEditor(index: Int, group: SchemeGroup) {
+        editingGroupIndex = index
+        groupNameDraft = group.name
+        groupAnchorEpochDay = group.anchorEpochDay
+        showGroupEditor = true
+    }
+
+    fun openTemplateEditor(template: ShiftTemplate? = null) {
+        editingTemplate = template
+        showTemplateEditor = true
+    }
+
+    fun openPickDay(day: Int) {
+        shownPickDay = day
+        pickingDay = day
+    }
+
+    fun openDeleteTemplate(template: ShiftTemplate) {
+        shownDeleteTemplate = template
+        deleteTemplate = template
+    }
+}
+
+@Composable
+private fun rememberSchemeEditDialogState(scheme: Scheme): SchemeEditDialogState {
+    val cycleDraftState =
+        rememberSaveable(scheme.id) { mutableStateOf(scheme.cycleDays.toString()) }
+    val groupCountDraftState =
+        rememberSaveable(scheme.id) { mutableStateOf(scheme.groups.size.toString()) }
+    val editingGroupIndexState = rememberSaveable(scheme.id) { mutableIntStateOf(-1) }
+    val groupNameDraftState = rememberSaveable(scheme.id) { mutableStateOf("") }
+    val groupAnchorEpochDayState =
+        rememberSaveable(scheme.id) {
+            mutableLongStateOf(scheme.primaryAnchorEpochDay() ?: Ymd.today().epochDay)
+        }
+    return remember(scheme.id) {
+        SchemeEditDialogState(
+            cycleDraftState = cycleDraftState,
+            groupCountDraftState = groupCountDraftState,
+            editingGroupIndexState = editingGroupIndexState,
+            groupNameDraftState = groupNameDraftState,
+            groupAnchorEpochDayState = groupAnchorEpochDayState,
+        )
+    }
+}
+
+@Composable
+private fun Modifier.clearFocusOnOutsideTap(
+    isFocused: () -> Boolean,
+    targetBounds: () -> Rect,
+): Modifier {
+    val focusManager = LocalFocusManager.current
+    var containerCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val currentIsFocused by rememberUpdatedState(isFocused)
+    val currentTargetBounds by rememberUpdatedState(targetBounds)
+    return onGloballyPositioned { containerCoordinates = it }
+        .pointerInput(focusManager) {
+            awaitEachGesture {
+                val down =
+                    awaitFirstDown(
+                        requireUnconsumed = false,
+                        pass = PointerEventPass.Initial,
                     )
+                val windowPosition = containerCoordinates?.localToWindow(down.position)
+                if (
+                    currentIsFocused() &&
+                        windowPosition != null &&
+                        !currentTargetBounds().contains(windowPosition)
+                ) {
+                    focusManager.clearFocus()
                 }
             }
         }
+}
 
-        DefaultGroupDialog(
-            groups = groups,
-            currentId = defaultGroup?.id,
-            show = showDefaultGroupDialog,
-            onSelect = ::selectDefaultGroup,
-            onDismiss = { showDefaultGroupDialog = false },
+@Composable
+private fun SchemeEditTopBar(
+    onboardingMode: Boolean,
+    canSave: Boolean,
+    scrollBehavior: ScrollBehavior,
+    onBack: () -> Unit,
+    onSave: () -> Unit,
+) {
+    if (onboardingMode) {
+        TopAppBar(
+            title = stringResource(R.string.onboarding_title),
+            scrollBehavior = scrollBehavior,
         )
-
-        AnchorDialog(
-            anchor = Ymd.fromEpochDay(groupAnchorEpochDay),
-            title = stringResource(R.string.group_anchor),
-            show = showGroupAnchorDialog,
-            onDismiss = { showGroupAnchorDialog = false },
-            onConfirm = { date ->
-                groupAnchorEpochDay = date.epochDay
-                showGroupAnchorDialog = false
+    } else {
+        SmallTopAppBar(
+            title = stringResource(R.string.plan_edit_title),
+            scrollBehavior = scrollBehavior,
+            navigationIcon = {
+                IconButton(onClick = onBack) {
+                    Icon(
+                        imageVector = MiuixIcons.Regular.Close,
+                        contentDescription = stringResource(R.string.action_cancel),
+                        tint = MiuixTheme.colorScheme.onSurface,
+                    )
+                }
+            },
+            actions = {
+                IconButton(enabled = canSave, onClick = onSave) {
+                    Icon(
+                        imageVector = MiuixIcons.Regular.Ok,
+                        contentDescription = stringResource(R.string.action_save),
+                        tint =
+                            if (canSave) MiuixTheme.colorScheme.onSurface
+                            else MiuixTheme.colorScheme.disabledOnSurface,
+                    )
+                }
             },
         )
+    }
+}
 
-        NumberInputDialog(
-            show = showCycleDialog,
-            title = stringResource(R.string.cycle_days),
-            label = stringResource(R.string.cycle_days_label),
-            value = cycleDraft,
-            onValueChange = { cycleDraft = it },
-            onDismiss = { showCycleDialog = false },
-            onConfirm = {
-                updateCycle(cycleDraft)
-                showCycleDialog = false
-            },
+@Composable
+private fun SchemeEditOnboardingBar(
+    tabIndex: Int,
+    canContinue: Boolean,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 12.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        TextButton(
+            text = stringResource(R.string.action_previous),
+            onClick = onPrevious,
+            modifier = Modifier.weight(1f),
         )
-
-        TemplateEditorDialog(
-            show = showEditor,
-            existing = editingTemplate,
-            usedColors = draftDocument.templates.map { it.colorArgb },
-            onDismiss = { showEditor = false },
-            onSave = { name, start, end, color, isRest ->
-                val editing = editingTemplate
-                draftDocument =
-                    if (editing == null) {
-                        val newId = IdSource(draftDocument.usedIds()).nextId()
-                        draftDocument.copy(
-                            templates =
-                                draftDocument.templates
-                                    .toPersistentList()
-                                    .adding(
-                                        ShiftTemplate(
-                                            id = newId,
-                                            name = name,
-                                            startMinute = start,
-                                            endMinute = end,
-                                            colorArgb = color,
-                                            isRest = isRest,
-                                        )
-                                    )
-                        )
-                    } else {
-                        draftDocument.copy(
-                            templates =
-                                draftDocument.templates
-                                    .map {
-                                        if (it.id == editing.id) {
-                                            it.copy(
-                                                name = name,
-                                                startMinute = start,
-                                                endMinute = end,
-                                                colorArgb = color,
-                                                isRest = isRest,
-                                            )
-                                        } else {
-                                            it
-                                        }
-                                    }
-                                    .toImmutableList()
-                        )
-                    }
-                showEditor = false
-            },
-        )
-
-        if (shownPickDay >= 0) {
-            val day = shownPickDay
-            TemplatePickDialog(
-                templates = draftDocument.templates,
-                currentId = draftScheme.dayTemplateIds.getOrNull(day),
-                show = pickingDay >= 0,
-                onPick = { templateId ->
-                    updateScheme { current ->
-                        current.copy(
-                            dayTemplateIds =
-                                current.dayTemplateIds
-                                    .mapIndexed { index, id ->
-                                        if (index == day) templateId else id
-                                    }
-                                    .toImmutableList()
-                        )
-                    }
-                    pickingDay = -1
-                },
-                onDismiss = { pickingDay = -1 },
-            )
-        }
-
-        shownDeleteTemplate?.let { template ->
-            DeleteTemplateDialog(
-                template = template,
-                inUse = draftDocument.schemes.any { template.id in it.dayTemplateIds },
-                show = deleteTemplate != null,
-                onDismiss = { deleteTemplate = null },
-                onConfirm = {
-                    draftDocument =
-                        draftDocument.copy(
-                            templates =
-                                draftDocument.templates
-                                    .filterNot { it.id == template.id }
-                                    .toImmutableList()
-                        )
-                    deleteTemplate = null
-                },
-            )
-        }
-
-        OverlayDialog(
-            cornerRadius = deviceCornerRadius(),
-            show = showDeleteScheme,
-            title = stringResource(R.string.delete_plan_title, draftScheme.name),
-            summary = stringResource(R.string.delete_irreversible_period),
-            onDismissRequest = { showDeleteScheme = false },
+        Button(
+            onClick = onNext,
+            enabled = canContinue,
+            colors = ButtonDefaults.buttonColorsPrimary(),
+            modifier = Modifier.weight(1f),
         ) {
+            Text(stringResource(if (tabIndex == 2) R.string.action_done else R.string.action_next))
+        }
+    }
+}
+
+@Composable
+private fun SchemeEditDialogs(
+    draftDocument: PlanDocument,
+    draftScheme: Scheme,
+    state: SchemeEditDialogState,
+    onUpdateCycle: (String) -> Unit,
+    onUpdateGroupCount: (String) -> Unit,
+    onSelectDefaultGroup: (Long) -> Unit,
+    onSaveGroup: () -> Unit,
+    onSaveTemplate:
+        (name: String, startMinute: Int, endMinute: Int, colorArgb: Int, isRest: Boolean) -> Unit,
+    onPickDayTemplate: (day: Int, templateId: Long) -> Unit,
+    onDeleteTemplate: (ShiftTemplate) -> Unit,
+    onDeleteScheme: () -> Unit,
+) {
+    NumberInputDialog(
+        show = state.showGroupCountDialog,
+        title = stringResource(R.string.group_count),
+        label = stringResource(R.string.group_count_label),
+        value = state.groupCountDraft,
+        onValueChange = { state.groupCountDraft = it },
+        onDismiss = { state.showGroupCountDialog = false },
+        onConfirm = {
+            onUpdateGroupCount(state.groupCountDraft)
+            state.showGroupCountDialog = false
+        },
+    )
+
+    GroupEditorDialog(
+        show = state.showGroupEditor,
+        name = state.groupNameDraft,
+        onNameChange = { state.groupNameDraft = it },
+        anchorEpochDay = state.groupAnchorEpochDay,
+        anchorHoldDown = state.showGroupAnchorDialog,
+        onOpenAnchor = { state.showGroupAnchorDialog = true },
+        onDismiss = { state.showGroupEditor = false },
+        onConfirm = onSaveGroup,
+    )
+
+    DefaultGroupDialog(
+        groups = draftScheme.groups,
+        currentId = draftScheme.defaultGroup()?.id,
+        show = state.showDefaultGroupDialog,
+        onSelect = onSelectDefaultGroup,
+        onDismiss = { state.showDefaultGroupDialog = false },
+    )
+
+    AnchorDialog(
+        anchor = Ymd.fromEpochDay(state.groupAnchorEpochDay),
+        title = stringResource(R.string.group_anchor),
+        show = state.showGroupAnchorDialog,
+        onDismiss = { state.showGroupAnchorDialog = false },
+        onConfirm = { date ->
+            state.groupAnchorEpochDay = date.epochDay
+            state.showGroupAnchorDialog = false
+        },
+    )
+
+    NumberInputDialog(
+        show = state.showCycleDialog,
+        title = stringResource(R.string.cycle_days),
+        label = stringResource(R.string.cycle_days_label),
+        value = state.cycleDraft,
+        onValueChange = { state.cycleDraft = it },
+        onDismiss = { state.showCycleDialog = false },
+        onConfirm = {
+            onUpdateCycle(state.cycleDraft)
+            state.showCycleDialog = false
+        },
+    )
+
+    TemplateEditorDialog(
+        show = state.showTemplateEditor,
+        existing = state.editingTemplate,
+        usedColors = draftDocument.templates.map { it.colorArgb },
+        onDismiss = { state.showTemplateEditor = false },
+        onSave = onSaveTemplate,
+    )
+
+    if (state.shownPickDay >= 0) {
+        val day = state.shownPickDay
+        TemplatePickDialog(
+            templates = draftDocument.templates,
+            currentId = draftScheme.dayTemplateIds.getOrNull(day),
+            show = state.pickingDay >= 0,
+            onPick = { templateId -> onPickDayTemplate(day, templateId) },
+            onDismiss = { state.pickingDay = -1 },
+        )
+    }
+
+    state.shownDeleteTemplate?.let { template ->
+        DeleteTemplateDialog(
+            template = template,
+            inUse = draftDocument.schemes.any { template.id in it.dayTemplateIds },
+            show = state.deleteTemplate != null,
+            onDismiss = { state.deleteTemplate = null },
+            onConfirm = { onDeleteTemplate(template) },
+        )
+    }
+
+    OverlayDialog(
+        cornerRadius = deviceCornerRadius(),
+        show = state.showDeleteScheme,
+        title = stringResource(R.string.delete_plan_title, draftScheme.name),
+        summary = stringResource(R.string.delete_irreversible),
+        onDismissRequest = { state.showDeleteScheme = false },
+    ) {
+        DialogActions(
+            confirmText = stringResource(R.string.action_delete),
+            destructive = true,
+            onDismiss = { state.showDeleteScheme = false },
+            onConfirm = onDeleteScheme,
+        )
+    }
+}
+
+@Composable
+private fun GroupEditorDialog(
+    show: Boolean,
+    name: String,
+    onNameChange: (String) -> Unit,
+    anchorEpochDay: Long,
+    anchorHoldDown: Boolean,
+    onOpenAnchor: () -> Unit,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    OverlayDialog(
+        cornerRadius = deviceCornerRadius(),
+        show = show,
+        title = stringResource(R.string.group_edit),
+        onDismissRequest = onDismiss,
+    ) {
+        Column(Modifier.fillMaxWidth()) {
+            TextField(
+                value = name,
+                onValueChange = onNameChange,
+                label = stringResource(R.string.group_name),
+                colors =
+                    TextFieldDefaults.textFieldColors(
+                        backgroundColor = MiuixTheme.colorScheme.surfaceContainer
+                    ),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(12.dp))
+            Card(Modifier.fillMaxWidth()) {
+                ArrowPreference(
+                    title = stringResource(R.string.group_anchor),
+                    endActions = {
+                        Text(
+                            text = formatYmd(Ymd.fromEpochDay(anchorEpochDay)),
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        )
+                    },
+                    holdDownState = anchorHoldDown,
+                    onClick = onOpenAnchor,
+                )
+            }
+            Spacer(Modifier.height(12.dp))
             DialogActions(
-                confirmText = stringResource(R.string.action_delete),
-                destructive = true,
-                onDismiss = { showDeleteScheme = false },
-                onConfirm = {
-                    showDeleteScheme = false
-                    onDelete()
-                },
+                confirmText = stringResource(R.string.action_confirm),
+                enabled = name.isNotBlank(),
+                onDismiss = onDismiss,
+                onConfirm = onConfirm,
             )
         }
     }
 }
 
-/** 固定左侧标签，输入区域占满剩余宽度并右对齐。 */
 @Composable
-private fun MiuixHintTextField(
+private fun LabeledTextField(
     value: String,
     onValueChange: (String) -> Unit,
     labelText: String,
@@ -800,35 +899,30 @@ private fun MiuixHintTextField(
     )
 }
 
-/** 排班设置：周期天数 → 逐日指派 */
 @Composable
-private fun ShiftSettingsTab(
+private fun ScheduleSettingsTab(
     doc: PlanDocument,
     scheme: Scheme,
-    cycleText: String,
     cycleHoldDown: Boolean,
     onOpenCycle: () -> Unit,
     onPickDay: (Int) -> Unit,
     pickingDay: Int,
 ) {
+    val templatesById = remember(doc.templates) { doc.templates.associateBy { it.id } }
     Column(Modifier.fillMaxWidth()) {
         Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
-            BasicComponent(
+            ArrowPreference(
                 title = stringResource(R.string.cycle_days),
                 endActions = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text =
-                                cycleText
-                                    .toIntOrNull()
-                                    ?.takeIf { it in 1..99 }
-                                    ?.let { pluralStringResource(R.plurals.days_count, it, it) }
-                                    ?: stringResource(R.string.status_not_set),
-                            style = MiuixTheme.textStyles.body2,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        )
-                        Chevron(Modifier.padding(start = 8.dp))
-                    }
+                    Text(
+                        text =
+                            scheme.cycleDays
+                                .takeIf { it in 1..99 }
+                                ?.let { pluralStringResource(R.plurals.days_count, it, it) }
+                                ?: stringResource(R.string.status_not_set),
+                        style = MiuixTheme.textStyles.body2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
                 },
                 holdDownState = cycleHoldDown,
                 onClick = onOpenCycle,
@@ -840,10 +934,9 @@ private fun ShiftSettingsTab(
                 scheme.dayTemplateIds.forEachIndexed { day, templateId ->
                     AssignmentRow(
                         day = day,
-                        template = doc.templates.firstOrNull { it.id == templateId },
+                        template = templatesById[templateId],
                         onClick = { onPickDay(day) },
                         holdDownState = pickingDay == day,
-                        grouped = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -852,11 +945,9 @@ private fun ShiftSettingsTab(
     }
 }
 
-/** 班组设置：班组数量 → 各班组名称与基准日期。 */
 @Composable
 private fun GroupSettingsTab(
     groups: ImmutableList<SchemeGroup>,
-    groupCountText: String,
     groupCountHoldDown: Boolean,
     onOpenGroupCount: () -> Unit,
     defaultGroup: SchemeGroup?,
@@ -868,37 +959,30 @@ private fun GroupSettingsTab(
 ) {
     Column(Modifier.fillMaxWidth()) {
         Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
-            BasicComponent(
+            ArrowPreference(
                 title = stringResource(R.string.group_count),
                 endActions = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text =
-                                groupCountText
-                                    .toIntOrNull()
-                                    ?.takeIf { it in 1..99 }
-                                    ?.let { pluralStringResource(R.plurals.groups_count, it, it) }
-                                    ?: stringResource(R.string.status_not_set),
-                            style = MiuixTheme.textStyles.body2,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        )
-                        Chevron(Modifier.padding(start = 8.dp))
-                    }
+                    Text(
+                        text =
+                            groups.size
+                                .takeIf { it in 1..99 }
+                                ?.let { pluralStringResource(R.plurals.groups_count, it, it) }
+                                ?: stringResource(R.string.status_not_set),
+                        style = MiuixTheme.textStyles.body2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
                 },
                 holdDownState = groupCountHoldDown,
                 onClick = onOpenGroupCount,
             )
-            BasicComponent(
+            ArrowPreference(
                 title = stringResource(R.string.default_group),
                 endActions = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = defaultGroup?.name ?: stringResource(R.string.status_not_set),
-                            style = MiuixTheme.textStyles.body2,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        )
-                        Chevron(Modifier.padding(start = 8.dp))
-                    }
+                    Text(
+                        text = defaultGroup?.name ?: stringResource(R.string.status_not_set),
+                        style = MiuixTheme.textStyles.body2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
                 },
                 holdDownState = defaultGroupHoldDown,
                 onClick = onOpenDefaultGroup,
@@ -907,35 +991,23 @@ private fun GroupSettingsTab(
 
         Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
             groups.forEachIndexed { index, group ->
-                val holdDownState = groupEditorShown && editingGroupIndex == index
-                val interactionSource = rememberHoldDownSource(holdDownState)
-                Row(
-                    Modifier.fillMaxWidth()
-                        .clickable(
-                            interactionSource = interactionSource,
-                            indication = LocalIndication.current,
-                            onClick = { onOpenGroup(index) },
-                        )
-                        .padding(horizontal = 14.dp, vertical = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(text = group.name, style = MiuixTheme.textStyles.body1)
-                    Spacer(Modifier.weight(1f))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                ArrowPreference(
+                    title = group.name,
+                    endActions = {
                         Text(
                             text = formatYmd(Ymd.fromEpochDay(group.anchorEpochDay)),
                             style = MiuixTheme.textStyles.body2,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         )
-                        Chevron(Modifier.padding(start = 8.dp))
-                    }
-                }
+                    },
+                    holdDownState = groupEditorShown && editingGroupIndex == index,
+                    onClick = { onOpenGroup(index) },
+                )
             }
         }
     }
 }
 
-/** 默认班组单选弹窗：只按班组名称选择。 */
 @Composable
 internal fun DefaultGroupDialog(
     groups: ImmutableList<SchemeGroup>,
@@ -968,7 +1040,7 @@ internal fun DefaultGroupDialog(
     )
 }
 
-/** 日期弹窗：只滚「月 / 日」，年沿用当前基准日期的年份。 「月」「日」作为固定表头写在滚轮上方，不跟着数字滚动。 */
+/** 仅滚动月/日，年份沿用当前基准日期。 */
 @Composable
 internal fun AnchorDialog(
     anchor: Ymd,
@@ -977,7 +1049,6 @@ internal fun AnchorDialog(
     onDismiss: () -> Unit,
     onConfirm: (Ymd) -> Unit,
 ) {
-    // 每次打开都从当前锚点重新开始（弹窗常驻组合，不能只靠 remember 的 key）
     var month by remember(anchor) { mutableIntStateOf(anchor.month) }
     var day by remember(anchor) { mutableIntStateOf(anchor.day) }
     LaunchedEffect(show, anchor) {
@@ -1041,7 +1112,6 @@ internal fun AnchorDialog(
     }
 }
 
-/** 「班组数量 / 周期天数」共用的数字输入弹窗：只收 1–99，按钮行走统一的 [DialogActions]。 */
 @Composable
 private fun NumberInputDialog(
     show: Boolean,

@@ -1,5 +1,6 @@
 package win.zuoye.dao.ui.components
 
+// miuix-lint:allow HoldDownInteraction 仍在 miuix 0.9.4 公开提供，用于自定义 clickable 行的按住高亮
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -8,11 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import top.yukonga.miuix.kmp.interfaces.HoldDownInteraction
 
-/**
- * miuix 组件（BasicComponent / IconButton …）自带 `holdDownState` 参数，直接用那个即可； 自绘的 `clickable` 行走这里——把状态作为
- * [HoldDownInteraction] 注入 interactionSource， 再交给 `Modifier.clickable(interactionSource = …,
- * indication = LocalIndication.current, …)`， 主题里的 MiuixIndication 会据此画出按住高亮（并在状态解除后释放）。
- */
+/** 为自定义 clickable 行同步 Miuix 按住高亮态；自带 holdDownState 参数的组件直接传参即可。 */
 @Composable
 internal fun rememberHoldDownSource(holdDownState: Boolean): MutableInteractionSource {
     val interactionSource = remember { MutableInteractionSource() }
@@ -35,7 +32,7 @@ internal fun rememberHoldDownSource(holdDownState: Boolean): MutableInteractionS
         }
     }
 
-    // 行被移出组合（例如弹层关掉后整行消失）时也要释放，别把高亮留在 source 里
+    // 节点离屏时释放未结束的按住态，避免高亮残留
     DisposableEffect(interactionSource) {
         onDispose {
             active.value?.let { current ->

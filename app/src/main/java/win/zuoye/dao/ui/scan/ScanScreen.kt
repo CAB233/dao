@@ -54,7 +54,7 @@ fun ScanScreen(
         ) {
             Icon(
                 imageVector = MiuixIcons.Regular.Back,
-                contentDescription = stringResource(R.string.scan_back),
+                contentDescription = stringResource(R.string.action_back),
                 tint = overlayContentColor,
             )
         }

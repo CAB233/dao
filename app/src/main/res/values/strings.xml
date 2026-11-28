@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <resources>
-    <string name="plan_data_recovered">排班数据文件已损坏，应用已恢复为空白配置。</string>
-    <string name="plan_data_recovered_with_backup">排班数据文件已损坏，原文件已备份为 %1$s，应用已恢复为空白配置。</string>
+  <string name="plan_data_recovered">排班数据损坏，已重置为空白</string>
+  <string name="plan_data_recovered_with_backup">排班数据损坏，已备份为 %1$s 并重置</string>
   <string name="app_name">倒班表</string>
   <string name="action_back">返回</string>
   <string name="action_cancel">取消</string>
@@ -15,51 +15,51 @@
   <string name="action_next">下一步</string>
   <string name="action_previous">上一步</string>
   <string name="action_done">完成</string>
-  <string name="action_skip_configuration">跳过配置</string>
+  <string name="action_skip_configuration">暂不设置</string>
   <string name="action_add_shift">新增班次</string>
   <string name="action_add_plan">添加方案</string>
-  <string name="empty_plans">暂无倒班方案，点击右下角添加</string>
+  <string name="empty_plans">暂无倒班方案，点击右下角 + 添加</string>
   <string name="action_close_selection">取消选择</string>
   <string name="status_not_set">未设置</string>
-  <string name="status_no_config">当前无配置</string>
-  <string name="status_no_config_hint">请先添加一个配置</string>
+  <string name="status_no_config">暂无倒班方案</string>
+  <string name="status_no_config_hint">点击添加或启用方案</string>
   <string name="nav_home">主页</string>
-  <string name="nav_config">配置</string>
+  <string name="nav_config">方案</string>
   <string name="nav_settings">设置</string>
   <string name="settings_section_appearance">个性化</string>
   <string name="settings_section_update">更新</string>
   <string name="settings_section_other">其他</string>
   <string name="about_title">关于</string>
   <string name="settings_theme_mode">主题模式</string>
-  <string name="settings_theme_mode_summary">选择应用的浅色或深色外观</string>
+  <string name="settings_theme_mode_summary">设置界面深浅外观</string>
   <string-array name="theme_mode_options">
-    <item>浅色主题</item>
-    <item>深色主题</item>
-    <item>跟随系统主题</item>
+    <item>浅色</item>
+    <item>深色</item>
+    <item>跟随系统</item>
   </string-array>
-  <string name="settings_week_start">一周开始日</string>
-  <string name="settings_week_start_summary">选择每周的起始星期</string>
-  <string name="settings_calendar_view">节假日与农历视图</string>
-  <string name="settings_calendar_view_summary">配置节假日与农历的可见性</string>
+  <string name="settings_week_start">每周起始日</string>
+  <string name="settings_week_start_summary">设置日历每周第一天</string>
+  <string name="settings_calendar_view">节假日与农历</string>
+  <string name="settings_calendar_view_summary">是否在日历中显示</string>
   <string-array name="calendar_view_options">
-    <item>仅显示节假日</item>
-    <item>仅显示农历</item>
-    <item>都不显示</item>
+    <item>仅节假日</item>
+    <item>仅农历</item>
+    <item>均不显示</item>
     <item>全部显示</item>
   </string-array>
   <string name="settings_plans">倒班方案</string>
-  <string name="settings_check_updates">检查更新</string>
-  <string name="settings_check_updates_summary">启动应用后检查并获取最新版</string>
+  <string name="settings_check_updates">自动检查更新</string>
+  <string name="settings_check_updates_summary">启动时自动检查新版本</string>
   <string name="settings_update_channel">更新渠道</string>
-  <string name="settings_update_channel_summary">根据自身网络情况选择更新渠道</string>
+  <string name="settings_update_channel_summary">选择下载源</string>
   <string-array name="update_channel_options">
     <item>GitHub</item>
     <item>镜像源</item>
   </string-array>
   <string name="settings_about">关于</string>
-  <string name="settings_update_available_summary">新版本 v%1$s 已可下载</string>
-  <string name="update_available_title">检测到新版本</string>
-  <string name="update_available_message">发现新版本 v%1$s，是否下载安装？</string>
+  <string name="settings_update_available_summary">新版本 v%1$s 可下载</string>
+  <string name="update_available_title">发现新版本</string>
+  <string name="update_available_message">v%1$s 已发布，是否下载更新？</string>
   <string name="update_notification_channel_download">更新下载</string>
   <string name="update_notification_channel_result">更新结果</string>
   <string name="update_notification_downloading_title">正在下载更新</string>
@@ -67,16 +67,16 @@
   <string name="update_notification_downloading_progress">已下载 %1$d%%</string>
   <string name="update_notification_short_progress">%1$d%%</string>
   <string name="update_notification_complete_title">更新已下载</string>
-  <string name="update_notification_complete">版本 v%1$s 准备就绪，点击以安装</string>
+  <string name="update_notification_complete">v%1$s 已下载，点击安装</string>
   <string name="update_notification_failed_title">更新下载失败</string>
-  <string name="update_notification_permission_required">后台下载完成后打开应用即可安装更新</string>
+  <string name="update_notification_permission_required">未开通知权限，后台下载完重开应用即可安装</string>
   <string name="update_install_action">点击安装</string>
   <string name="update_install_confirm_title">安装更新</string>
-  <string name="update_install_confirm_message">安装包已下载完成，是否现在安装？</string>
-  <string name="update_check_failed">检查更新失败，请检查网络或更换更新渠道</string>
-  <string name="update_download_failed">下载安装包失败，请稍后重试</string>
-  <string name="update_install_failed">无法打开系统安装界面</string>
-  <string name="update_install_permission_required">需要允许倒班表安装未知应用后才能继续</string>
+  <string name="update_install_confirm_message">新版本已下载，现在安装吗？</string>
+  <string name="update_check_failed">检查更新失败，请确认网络或切换渠道</string>
+  <string name="update_download_failed">下载失败，请重试</string>
+  <string name="update_install_failed">无法启动安装程序</string>
+  <string name="update_install_permission_required">请允许“倒班表”安装未知应用</string>
   <string-array name="weekday_short">
     <item>一</item>
     <item>二</item>
@@ -143,9 +143,9 @@
   </string-array>
   <string name="default_plan_name">方案 %1$d</string>
   <string name="default_group_name">班组 %1$d</string>
-  <string name="import_unrecognized">没识别到方案数据</string>
-  <string name="import_duplicate_only">这些方案本机已经有了，没有重复导入</string>
-  <string name="import_nothing">没识别到可导入的内容</string>
+  <string name="import_unrecognized">未识别到有效的倒班方案</string>
+  <string name="import_duplicate_only">方案已存在，未重复导入</string>
+  <string name="import_nothing">没有可导入的新内容</string>
   <string name="import_success">已导入 %1$s、%2$s</string>
   <string name="import_success_skipped">已导入 %1$s、%2$s，跳过 %3$s</string>
   <plurals name="shift_count">
@@ -157,45 +157,32 @@
   <plurals name="duplicate_plan_count">
     <item quantity="other">%1$d 个重复方案</item>
   </plurals>
-  <string name="import_switch_hint">；可在“设置”里点“启用”切换</string>
+  <string name="import_switch_hint">，可在“方案”中切换</string>
   <string name="shift_add_title">新增班次</string>
   <string name="shift_edit_title">编辑班次</string>
-  <string name="shift_editor_summary">非工作日则打开“休班”开关</string>
+  <string name="shift_editor_summary">休息日可开启“休班”</string>
   <string name="shift_name">班次名称</string>
   <string name="shift_rest">休班</string>
   <string name="shift_rest_time">休息</string>
-  <string name="shift_start">开始</string>
   <string name="shift_start_time">开始时间</string>
   <string name="shift_end_time">结束时间</string>
-  <string name="shift_end">结束</string>
   <string name="shift_next_day">次日%1$s</string>
   <string name="color_select">选择颜色</string>
-  <string name="onboarding_title">引导页面</string>
-  <string name="onboarding_edit_title">修改方案</string>
-  <string name="onboarding_method_title">创建方式</string>
-  <string name="onboarding_templates_title">班次模板</string>
-  <string name="onboarding_cycle_title">周期与指派</string>
-  <string name="onboarding_anchor_title">开始日期</string>
-  <string name="step_progress">%1$d/%2$d %3$s</string>
-  <string name="create_method_prompt">选择创建倒班方案方式</string>
+  <string name="onboarding_title">新建倒班方案</string>
+  <string name="create_method_prompt">选择添加方式</string>
   <string name="create_manual">手动添加</string>
-  <string name="create_manual_summary">自己设置班次模板、周期与班组</string>
+  <string name="create_manual_summary">自定义班次、周期与班组</string>
   <string name="create_clipboard">从剪贴板导入</string>
-  <string name="create_clipboard_summary">读取已经复制的倒班方案</string>
+  <string name="create_clipboard_summary">导入已复制的方案文本</string>
   <string name="create_qr">扫描二维码导入</string>
-  <string name="create_qr_summary">扫描他人分享的方案二维码</string>
-  <string name="empty_shifts">还没有班次，点击右下角添加</string>
+  <string name="create_qr_summary">扫描分享的方案二维码</string>
+  <string name="empty_shifts">暂无班次模板，点击右下角 + 添加</string>
   <string name="cycle_day">第 %1$d 天</string>
   <string name="tap_to_select">点击选择</string>
-  <string name="cycle_days_hint">1–99 天，如 4</string>
-  <string name="assign_each_day">为周期内每天选择班次</string>
-  <string name="cycle_first_day">周期第 1 天：%1$s</string>
-  <string name="anchor_explanation">周期第 1 天对应这一天，日历会按周期自动推导其它日期的班次。</string>
   <string name="select_shift">选择班次</string>
-  <string name="select_shift_empty">请先在第一步添加班次。</string>
+  <string name="select_shift_empty">请先添加班次模板</string>
   <string name="delete_shift_title">删除班次“%1$s”？</string>
-  <string name="delete_shift_in_use">该班次正被方案使用，删除后相关日期会显示“未排班”。</string>
-  <string name="delete_shift_confirm">确定删除该班次吗？</string>
+  <string name="delete_shift_in_use">已有方案使用该班次，删除后对应日期将清空排班。</string>
   <string name="plan_edit_title">编辑方案</string>
   <string name="plan_name">方案名称</string>
   <string name="plan_tab_templates">班次模板</string>
@@ -203,7 +190,6 @@
   <string name="plan_tab_groups">班组设置</string>
   <string name="plan_delete">删除方案</string>
   <string name="delete_irreversible">删除后无法恢复</string>
-  <string name="delete_irreversible_period">删除后无法恢复。</string>
   <string name="group_count">班组数量</string>
   <string name="group_count_label">班组数量（1–99）</string>
   <string name="group_edit">编辑班组</string>
@@ -212,7 +198,7 @@
   <string name="cycle_days">周期天数</string>
   <string name="cycle_days_label">周期天数（1–99）</string>
   <string name="delete_plan_title">删除“%1$s”？</string>
-  <string name="cycle_progress">进度：%1$d / %2$d 天</string>
+  <string name="cycle_progress">周期第 %1$d / %2$d 天</string>
   <plurals name="days_count">
     <item quantity="other">%1$d 天</item>
   </plurals>
@@ -228,14 +214,14 @@
   <plurals name="plans_selected">
     <item quantity="other">已选 %1$d 个</item>
   </plurals>
-  <string name="active_plan_required">至少保留一个使用中的方案</string>
-  <string name="plan_copy_suffix"> 副本</string>
+  <string name="active_plan_required">至少保持一个方案启用</string>
+  <string name="plan_copy_suffix">" 副本"</string>
   <string name="add_plan_title">添加倒班方案</string>
   <plurals name="delete_selected_plans_title">
     <item quantity="other">删除选中的 %1$d 个方案？</item>
   </plurals>
   <string name="plan_active">使用中</string>
-  <string name="share_plan_description">分享排班方案</string>
+  <string name="share_plan_description">分享配置</string>
   <string name="today_short">今</string>
   <string name="month_title">%1$d月</string>
   <string name="month_title_year">%1$d年%2$d月</string>
@@ -243,7 +229,7 @@
   <string name="no_plan">暂无倒班方案</string>
   <string name="no_group">暂无班组</string>
   <string name="no_schedule">暂无排班</string>
-  <string name="unassigned_shift">未指派班次</string>
+  <string name="unassigned_shift">未设置班次</string>
   <string name="on_rest">休班中</string>
   <string name="on_shift">倒班中</string>
   <string name="off_work">休息中</string>
@@ -279,38 +265,38 @@
   <string name="holiday_fathers_day">父亲节</string>
   <string name="holiday_thanksgiving">感恩节</string>
   <string name="share_title">分享配置</string>
-  <string name="share_empty">还没有排班方案，先去设置里新建一个吧。</string>
+  <string name="share_empty">暂无倒班方案，请先在“方案”中新建</string>
   <string name="share_select_plan">选择要分享的方案</string>
   <plurals name="cycle_summary">
     <item quantity="other">%1$d 天周期</item>
   </plurals>
   <string name="selected_description">已选择</string>
-  <string name="share_scan">扫码分享</string>
+  <string name="share_scan">二维码分享</string>
   <string name="qr_description">排班方案二维码</string>
-  <string name="qr_too_large">方案太大，二维码装不下，请改用下面的复制或系统分享。</string>
+  <string name="qr_too_large">方案内容过多，无法生成二维码，请改用下方方式分享</string>
+  <string name="share_incomplete">请先为周期内每天设置班次后再分享</string>
   <string name="share_other_methods">其它方式</string>
   <string name="copy_clipboard">复制到剪贴板</string>
-  <string name="copy_clipboard_summary">复制方案配置文本</string>
-  <string name="copied_plan">已复制方案配置</string>
+  <string name="copy_clipboard_summary">复制为分享文本</string>
+  <string name="copied_plan">已复制方案</string>
   <string name="system_share">系统分享</string>
-  <string name="system_share_summary">调起系统分享面板发送文本</string>
+  <string name="system_share_summary">通过其他应用发送</string>
   <string name="share_subject">【%1$s】排班方案</string>
-  <string name="share_clip_label">倒班方案配置</string>
-  <string name="share_text_header">【%1$s】排班方案</string>
+  <string name="share_clip_label">倒班方案</string>
   <string name="share_chooser_title">分享排班方案</string>
-  <string name="about_check_update">获取更新</string>
-  <string name="about_check_update_summary">手动检查软件更新并获取新版本</string>
+  <string name="about_check_update">检查更新</string>
+  <string name="about_check_update_summary">检查是否有新版本</string>
   <string name="about_check_update_checking">正在检查…</string>
   <string name="about_check_update_latest">已是最新版本</string>
   <string name="about_check_update_available">发现新版本 v%1$s</string>
   <string name="about_source">查看源代码</string>
-  <string name="about_source_summary">在 GitHub 上查看项目源码</string>
+  <string name="about_source_summary">前往 GitHub 仓库</string>
   <string name="about_licenses">开放源代码许可</string>
-  <string name="about_licenses_summary">查看项目使用的开源组件及许可证</string>
+  <string name="about_licenses_summary">第三方开源组件许可</string>
+  <string name="unknown_license">未知许可证</string>
   <string name="version_text">v%1$s</string>
-  <string name="open_repository">打开项目仓库</string>
-  <string name="not_implemented">“%1$s”暂未实现</string>
-  <string name="scan_back">返回</string>
-  <string name="scan_permission_denied">请允许使用相机以扫码导入方案</string>
-  <string name="scan_camera_unavailable">相机暂时无法使用，请稍后重试</string>
+  <string name="open_repository">项目仓库</string>
+  <string name="not_implemented">无法打开“%1$s”</string>
+  <string name="scan_permission_denied">请开启相机权限以扫码导入</string>
+  <string name="scan_camera_unavailable">无法打开相机，请稍后重试</string>
 </resources>

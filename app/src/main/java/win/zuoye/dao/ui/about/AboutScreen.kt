@@ -31,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -49,7 +50,8 @@ import androidx.core.net.toUri
 import com.mikepenz.aboutlibraries.Libs
 import com.mikepenz.aboutlibraries.entity.Library
 import com.mikepenz.aboutlibraries.util.withJson
-import top.yukonga.miuix.kmp.basic.BasicComponent
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
@@ -60,12 +62,15 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Back
+import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import win.zuoye.dao.R
-import win.zuoye.dao.ui.components.Chevron
 import win.zuoye.dao.update.UpdateInfo
+
+private const val REPOSITORY_URL = "https://github.com/CAB233/dao"
+private val AboutHeroHeight = 300.dp
 
 @Composable
 fun AboutScreen(
@@ -77,30 +82,7 @@ fun AboutScreen(
     onCheckForUpdate: () -> Unit,
 ) {
     val context = LocalContext.current
-    val app = remember(context) { context.loadAppInfo() }
-    AboutHomeContent(
-        app = app,
-        context = context,
-        onBack = onBack,
-        onOpenLicenses = onOpenLicenses,
-        updateInfo = updateInfo,
-        updateCheckInProgress = updateCheckInProgress,
-        updateChecked = updateChecked,
-        onCheckForUpdate = onCheckForUpdate,
-    )
-}
-
-@Composable
-private fun AboutHomeContent(
-    app: AppInfo,
-    context: Context,
-    onBack: () -> Unit,
-    onOpenLicenses: () -> Unit,
-    updateInfo: UpdateInfo?,
-    updateCheckInProgress: Boolean,
-    updateChecked: Boolean,
-    onCheckForUpdate: () -> Unit,
-) {
+    val versionName = remember(context) { context.appVersionName() }
     val scrollBehavior = MiuixScrollBehavior()
     val listState = rememberLazyListState()
     var heroHeightPx by remember { mutableIntStateOf(0) }
@@ -141,7 +123,7 @@ private fun AboutHomeContent(
     ) { padding ->
         Box(Modifier.fillMaxSize()) {
             AboutHero(
-                app = app,
+                versionName = versionName,
                 scrollProgress = { scrollProgress },
                 modifier =
                     Modifier.widthIn(max = 720.dp)
@@ -170,27 +152,24 @@ private fun AboutHomeContent(
                     )
                 }
                 item(key = "about_content") {
-                    Column(
-                        Modifier.fillParentMaxHeight()
-                            .padding(bottom = padding.calculateBottomPadding())
-                    ) {
+                    Column(Modifier.fillParentMaxHeight().navigationBarsPadding()) {
                         Card(
                             modifier =
                                 Modifier.fillMaxWidth()
                                     .padding(horizontal = 12.dp)
                                     .padding(top = 12.dp, bottom = 12.dp)
                         ) {
-                            AboutEntry(
+                            ArrowPreference(
                                 title = stringResource(R.string.about_source),
                                 summary = stringResource(R.string.about_source_summary),
                                 onClick = { context.openRepository() },
                             )
-                            AboutEntry(
+                            ArrowPreference(
                                 title = stringResource(R.string.about_licenses),
                                 summary = stringResource(R.string.about_licenses_summary),
                                 onClick = onOpenLicenses,
                             )
-                            AboutEntry(
+                            ArrowPreference(
                                 title = stringResource(R.string.about_check_update),
                                 summary =
                                     when {
@@ -215,16 +194,12 @@ private fun AboutHomeContent(
     }
 }
 
-private val AboutHeroHeight = 300.dp
-
 @Composable
 private fun AboutHero(
-    app: AppInfo,
+    versionName: String,
     scrollProgress: () -> Float,
     modifier: Modifier = Modifier,
 ) {
-    val colors = MiuixTheme.colorScheme
-
     Column(
         modifier = modifier.height(AboutHeroHeight),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -256,9 +231,9 @@ private fun AboutHero(
         )
         Spacer(Modifier.height(5.dp))
         Text(
-            text = stringResource(R.string.version_text, app.versionName),
+            text = stringResource(R.string.version_text, versionName),
             style = MiuixTheme.textStyles.body2,
-            color = colors.onSurfaceVariantSummary,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             textAlign = TextAlign.Center,
             modifier =
                 Modifier.fillMaxWidth().graphicsLayer {
@@ -271,22 +246,6 @@ private fun AboutHero(
     }
 }
 
-@Composable
-private fun AboutEntry(
-    title: String,
-    summary: String,
-    onClick: () -> Unit,
-) {
-    BasicComponent(
-        title = title,
-        summary = summary,
-        endActions = { Chevron() },
-        onClick = onClick,
-    )
-}
-
-private const val repositoryUrl = "https://github.com/CAB233/dao"
-
 private fun Context.openUrl(url: String, failureName: String) {
     val intent =
         Intent(Intent.ACTION_VIEW, url.toUri()).apply {
@@ -294,22 +253,27 @@ private fun Context.openUrl(url: String, failureName: String) {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
         }
-    runCatching { startActivity(intent) }.onFailure { notImplemented(failureName) }
+    runCatching { startActivity(intent) }.onFailure { showOpenUrlFailed(failureName) }
 }
 
-private fun Context.openRepository() = openUrl(repositoryUrl, getString(R.string.open_repository))
+private fun Context.openRepository() = openUrl(REPOSITORY_URL, getString(R.string.open_repository))
 
-private fun Context.notImplemented(name: String) {
+private fun Context.showOpenUrlFailed(name: String) {
     Toast.makeText(this, getString(R.string.not_implemented, name), Toast.LENGTH_SHORT).show()
 }
 
 @Composable
 internal fun OpenSourceLicensesScreen(onBack: () -> Unit) {
     val context = LocalContext.current
-    val libraries =
-        remember(context) {
-            runCatching { Libs.Builder().withJson(context, R.raw.aboutlibraries).build().libraries }
-                .getOrDefault(emptyList())
+    val libraries by
+        produceState<List<Library>>(initialValue = emptyList(), context) {
+            value =
+                withContext(Dispatchers.IO) {
+                    runCatching {
+                            Libs.Builder().withJson(context, R.raw.aboutlibraries).build().libraries
+                        }
+                        .getOrDefault(emptyList())
+                }
         }
     val scrollBehavior = MiuixScrollBehavior()
     val listState = rememberLazyListState()
@@ -393,7 +357,7 @@ private fun LicenseCardContent(library: Library) {
             overflow = TextOverflow.Ellipsis,
         )
         Text(
-            text = library.licenseNames(),
+            text = library.licenseNames().ifBlank { stringResource(R.string.unknown_license) },
             style = MiuixTheme.textStyles.body2,
             color = summaryColor,
             maxLines = 2,
@@ -416,35 +380,17 @@ private fun Library.licenseNames(): String =
         .filter { it.isNotBlank() }
         .distinct()
         .joinToString(", ")
-        .ifBlank { "Unknown license" }
 
-private class AppInfo(
-    val versionName: String,
-    val versionCode: Long,
-)
-
-private fun Context.loadAppInfo(): AppInfo {
-    val pm = packageManager
-    val packageInfo = runCatching {
-        val info =
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                pm.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(0))
-            } else {
-                @Suppress("DEPRECATION") pm.getPackageInfo(packageName, 0)
-            }
-        info
-    }
-        .getOrNull()
-    val versionName = packageInfo?.versionName.orEmpty()
-    val versionCode =
-        packageInfo?.let {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                it.longVersionCode
-            } else {
-                @Suppress("DEPRECATION") it.versionCode.toLong()
-            }
-        } ?: 0L
-    return AppInfo(versionName, versionCode)
+fun Context.appVersionName(): String = runCatching {
+    val packageInfo =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            packageManager.getPackageInfo(
+                packageName,
+                PackageManager.PackageInfoFlags.of(0),
+            )
+        } else {
+            @Suppress("DEPRECATION") packageManager.getPackageInfo(packageName, 0)
+        }
+    packageInfo.versionName.orEmpty()
 }
-
-fun Context.appVersionName(): String = loadAppInfo().versionName
+    .getOrDefault("")

@@ -21,7 +21,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -37,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
+import java.util.Locale
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import top.yukonga.miuix.kmp.basic.Button
@@ -78,13 +81,38 @@ import win.zuoye.dao.ui.components.deviceCornerRadius
 import win.zuoye.dao.ui.components.rememberFabVisible
 import win.zuoye.dao.ui.components.rememberPlanImportActions
 
-/** 未指派时用的占位模板 id（模型里没有 null，指向不存在的模板即可显示「点击选择」） */
+/** 未指派班次占位 id（Scheme.dayTemplateIds 不含 null）。 */
 internal const val UNASSIGNED = 0L
 
 internal fun formatYmd(ymd: Ymd): String =
-    "${ymd.year}-${"%02d".format(ymd.month)}-${"%02d".format(ymd.day)}"
+    String.format(Locale.ROOT, "%d-%02d-%02d", ymd.year, ymd.month, ymd.day)
 
-/** 倒班方案：整页是方案列表，点某张卡片时编辑页从底部以卡片形式滑入。 编辑卡片由外层主界面覆盖显示，使底栏与列表始终保留在卡片下方。 */
+internal fun PlanDocument.createDefaultScheme(
+    planName: String,
+    groupName: String,
+): Scheme {
+    val now = System.currentTimeMillis()
+    val newIds = IdSource(usedIds(), now)
+    val schemeId = newIds.nextId()
+    val groupId = newIds.nextId()
+    return Scheme(
+        id = schemeId,
+        name = planName,
+        cycleDays = 1,
+        dayTemplateIds = persistentListOf(templates.firstOrNull()?.id ?: UNASSIGNED),
+        createdAt = now,
+        groups =
+            persistentListOf(
+                SchemeGroup(
+                    id = groupId,
+                    name = groupName,
+                    anchorEpochDay = Ymd.today().epochDay,
+                )
+            ),
+        defaultGroupId = groupId,
+    )
+}
+
 @Composable
 fun PlanEditScreen(
     doc: PlanDocument,
@@ -96,32 +124,6 @@ fun PlanEditScreen(
     onSelectionChange: (Boolean) -> Unit = {},
     onEditScheme: (scheme: Scheme, autoFocusName: Boolean) -> Unit,
 ) {
-    SchemeListScreen(
-        doc = doc,
-        onBack = onBack,
-        showBackButton = showBackButton,
-        backEnabled = backEnabled,
-        onSelectionChange = onSelectionChange,
-        onMutate = onMutate,
-        onImportPlan = onImportPlan,
-        onEnter = { onEditScheme(it, false) },
-        onCreate = { onEditScheme(it, true) },
-    )
-}
-
-/** 方案列表（像闹钟列表）：一张卡片一个方案，右侧是「使用中」开关，点卡片进入编辑页， 右下角加号可手动新建或导入方案；长按可多选，顶栏提供复制与删除操作。 */
-@Composable
-private fun SchemeListScreen(
-    doc: PlanDocument,
-    onBack: () -> Unit,
-    showBackButton: Boolean,
-    backEnabled: Boolean,
-    onSelectionChange: (Boolean) -> Unit,
-    onMutate: (transform: (PlanDocument) -> PlanDocument) -> Unit,
-    onImportPlan: (PlanShare) -> Unit,
-    onEnter: (Scheme) -> Unit,
-    onCreate: (Scheme) -> Unit,
-) {
     val context = LocalContext.current
     val defaultPlanName = stringResource(R.string.default_plan_name, doc.schemes.size + 1)
     val defaultGroupName = stringResource(R.string.default_group_name, 1)
@@ -130,13 +132,16 @@ private fun SchemeListScreen(
     var selecting by remember { mutableStateOf(false) }
     var selectedIds by remember { mutableStateOf(emptySet<Long>()) }
     var showDeleteSelected by remember { mutableStateOf(false) }
+    var shownDeleteCount by remember { mutableIntStateOf(0) }
     var showAddMenu by remember { mutableStateOf(false) }
     val scrollBehavior = MiuixScrollBehavior()
     val listState = rememberLazyListState()
-    // 滚动时右下角的加号收起来（往下滚藏起来，往回滚或到顶再露出来）
     val fabVisible = rememberFabVisible {
         listState.firstVisibleItemIndex * 1_000_000 + listState.firstVisibleItemScrollOffset
     }
+    val sortedSchemes = remember(doc.schemes) { doc.schemes.sortedByDescending { it.createdAt } }
+
+    DisposableEffect(Unit) { onDispose { onSelectionChange(false) } }
 
     fun exitSelection() {
         selecting = false
@@ -146,32 +151,6 @@ private fun SchemeListScreen(
 
     fun toggleSelection(id: Long) {
         selectedIds = if (id in selectedIds) selectedIds - id else selectedIds + id
-    }
-
-    fun createScheme() {
-        val now = System.currentTimeMillis()
-        val newIds = IdSource(doc.usedIds(), now)
-        val schemeId = newIds.nextId()
-        val groupId = newIds.nextId()
-        val today = Ymd.today()
-        val scheme =
-            Scheme(
-                id = schemeId,
-                name = defaultPlanName,
-                cycleDays = 1,
-                dayTemplateIds = persistentListOf(doc.templates.firstOrNull()?.id ?: UNASSIGNED),
-                createdAt = now,
-                groups =
-                    persistentListOf(
-                        SchemeGroup(
-                            id = groupId,
-                            name = defaultGroupName,
-                            anchorEpochDay = today.epochDay,
-                        )
-                    ),
-                defaultGroupId = groupId,
-            )
-        onCreate(scheme)
     }
 
     val planImport = rememberPlanImportActions { payload ->
@@ -201,7 +180,7 @@ private fun SchemeListScreen(
                 scrollBehavior = scrollBehavior,
                 navigationIcon = {
                     if (selecting) {
-                        IconButton(onClick = { exitSelection() }) {
+                        IconButton(onClick = ::exitSelection) {
                             Icon(
                                 MiuixIcons.Basic.Close,
                                 contentDescription =
@@ -222,34 +201,7 @@ private fun SchemeListScreen(
                         IconButton(
                             onClick = {
                                 val ids = selectedIds
-                                onMutate { plan ->
-                                    val newIds = IdSource(plan.usedIds())
-                                    val copies =
-                                        plan.schemes
-                                            .filter { it.id in ids }
-                                            .map { source ->
-                                                val groupIds =
-                                                    source.groups.associate {
-                                                        it.id to newIds.nextId()
-                                                    }
-                                                source.copy(
-                                                    id = newIds.nextId(),
-                                                    name = source.name + copySuffix,
-                                                    createdAt = newIds.nextId(),
-                                                    groups =
-                                                        source.groups
-                                                            .map { group ->
-                                                                group.copy(
-                                                                    id = groupIds.getValue(group.id)
-                                                                )
-                                                            }
-                                                            .toImmutableList(),
-                                                    defaultGroupId =
-                                                        groupIds.getValue(source.defaultGroupId),
-                                                )
-                                            }
-                                    plan.copy(schemes = (plan.schemes + copies).toImmutableList())
-                                }
+                                onMutate { plan -> plan.duplicateSchemes(ids, copySuffix) }
                                 exitSelection()
                             },
                             enabled = selectedIds.isNotEmpty(),
@@ -260,7 +212,10 @@ private fun SchemeListScreen(
                             )
                         }
                         IconButton(
-                            onClick = { showDeleteSelected = true },
+                            onClick = {
+                                shownDeleteCount = selectedIds.size
+                                showDeleteSelected = true
+                            },
                             enabled = selectedIds.isNotEmpty(),
                         ) {
                             Icon(
@@ -274,7 +229,6 @@ private fun SchemeListScreen(
             )
         },
         floatingActionButton = {
-            // 和主页「今」按钮同一套做法
             if (!selecting) {
                 CornerFab(visible = fabVisible, onClick = { showAddMenu = true }) {
                     Icon(
@@ -291,15 +245,15 @@ private fun SchemeListScreen(
         LazyColumn(
             Modifier.fillMaxSize()
                 .consumeWindowInsets(padding)
-                .scrollEndHaptic()
                 .overScrollVertical()
+                .scrollEndHaptic()
                 .nestedScroll(scrollBehavior.nestedScrollConnection),
             state = listState,
             contentPadding = padding,
             overscrollEffect = null,
         ) {
             item { Spacer(Modifier.height(12.dp)) }
-            if (doc.schemes.isEmpty()) {
+            if (sortedSchemes.isEmpty()) {
                 item {
                     Box(
                         modifier = Modifier.fillParentMaxHeight(0.8f).fillMaxWidth(),
@@ -312,13 +266,15 @@ private fun SchemeListScreen(
                     }
                 }
             }
-            items(doc.schemes.sortedByDescending { it.createdAt }, key = { it.id }) { scheme ->
+            items(sortedSchemes, key = { it.id }) { scheme ->
                 SchemeCard(
                     scheme = scheme,
                     active = scheme.id == doc.activeSchemeId,
                     selecting = selecting,
                     selected = scheme.id in selectedIds,
-                    onEnter = { if (selecting) toggleSelection(scheme.id) else onEnter(scheme) },
+                    onEnter = {
+                        if (selecting) toggleSelection(scheme.id) else onEditScheme(scheme, false)
+                    },
                     onToggleSelection = { toggleSelection(scheme.id) },
                     onLongPress = {
                         selecting = true
@@ -327,10 +283,8 @@ private fun SchemeListScreen(
                     },
                     onToggleActive = { checked ->
                         if (checked) {
-                            // 开另一个 = 前一个自动关闭（使用中同一时刻只有一个）
                             onMutate { plan -> plan.copy(activeSchemeId = scheme.id) }
                         } else {
-                            // 不能全关，至少留一个
                             Toast.makeText(context, activePlanRequired, Toast.LENGTH_SHORT).show()
                         }
                     },
@@ -353,7 +307,10 @@ private fun SchemeListScreen(
                     text = stringResource(R.string.create_manual),
                     onClick = {
                         showAddMenu = false
-                        createScheme()
+                        onEditScheme(
+                            doc.createDefaultScheme(defaultPlanName, defaultGroupName),
+                            true,
+                        )
                     },
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -377,17 +334,16 @@ private fun SchemeListScreen(
             }
         }
 
-        // 弹层必须在 Scaffold 的 content 里（宿主由 Scaffold 提供，放外面点不动）
         OverlayDialog(
             cornerRadius = deviceCornerRadius(),
             show = showDeleteSelected,
             title =
                 pluralStringResource(
                     R.plurals.delete_selected_plans_title,
-                    selectedIds.size,
-                    selectedIds.size,
+                    shownDeleteCount,
+                    shownDeleteCount,
                 ),
-            summary = stringResource(R.string.delete_irreversible_period),
+            summary = stringResource(R.string.delete_irreversible),
             onDismissRequest = { showDeleteSelected = false },
         ) {
             DialogActions(
@@ -395,7 +351,7 @@ private fun SchemeListScreen(
                 destructive = true,
                 onDismiss = { showDeleteSelected = false },
                 onConfirm = {
-                    // 先抓一份选中集合：onMutate 交给协程稍后执行，exitSelection() 会先把它清空
+                    // 先捕获选中集合，避免 exitSelection 清空后异步更新读空
                     val ids = selectedIds
                     showDeleteSelected = false
                     onMutate { plan -> plan.withoutSchemes(ids) }
@@ -406,7 +362,28 @@ private fun SchemeListScreen(
     }
 }
 
-/** 一个方案卡片（尺寸对齐系统闹钟列表）：标题（+「使用中」小字）， 右侧是使用中开关；关闭的方案整体变灰；多选模式下右侧用复选框替换开关。 */
+private fun PlanDocument.duplicateSchemes(ids: Set<Long>, copySuffix: String): PlanDocument {
+    val newIds = IdSource(usedIds())
+    val copies =
+        schemes
+            .filter { it.id in ids }
+            .map { source ->
+                val groupIds = source.groups.associate { it.id to newIds.nextId() }
+                source.copy(
+                    id = newIds.nextId(),
+                    name = source.name + copySuffix,
+                    // 连续复制多个方案时用递增时间戳拉开排序顺序
+                    createdAt = newIds.nextId(),
+                    groups =
+                        source.groups
+                            .map { group -> group.copy(id = groupIds.getValue(group.id)) }
+                            .toImmutableList(),
+                    defaultGroupId = groupIds[source.defaultGroupId] ?: source.defaultGroupId,
+                )
+            }
+    return copy(schemes = (schemes + copies).toImmutableList())
+}
+
 @Composable
 private fun SchemeCard(
     scheme: Scheme,
@@ -418,7 +395,6 @@ private fun SchemeCard(
     onLongPress: () -> Unit,
     onToggleActive: (Boolean) -> Unit,
 ) {
-    // 关闭的方案整体灰掉
     val nameColor =
         if (active) MiuixTheme.colorScheme.onSurface else MiuixTheme.colorScheme.disabledOnSurface
     val summaryColor =

@@ -4,9 +4,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -34,9 +36,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.navigationevent.NavigationEventInfo
-import androidx.navigationevent.compose.NavigationBackHandler
-import androidx.navigationevent.compose.rememberNavigationEventState
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
@@ -44,10 +43,11 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTitle
-import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
+import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
@@ -57,7 +57,6 @@ import win.zuoye.dao.data.PlanDocument
 import win.zuoye.dao.data.ThemeMode
 import win.zuoye.dao.data.UpdateChannel
 import win.zuoye.dao.ui.about.appVersionName
-import win.zuoye.dao.ui.components.Chevron
 import win.zuoye.dao.update.UpdateDownloadState
 import win.zuoye.dao.update.UpdateInfo
 
@@ -71,15 +70,12 @@ private fun SettingsIcon(imageVector: ImageVector) {
     )
 }
 
-/** 设置：外观、更新与关于。 */
 @Composable
 fun SettingsScreen(
     doc: PlanDocument,
     updateInfo: UpdateInfo?,
     download: UpdateDownloadState,
     onInstallDownloaded: (String) -> Unit,
-    onBack: () -> Unit,
-    backEnabled: Boolean = true,
     onOpenAbout: () -> Unit,
     onDownloadUpdate: () -> Unit,
     onThemeModeChange: (ThemeMode) -> Unit,
@@ -88,12 +84,6 @@ fun SettingsScreen(
     onCheckUpdatesOnLaunchChange: (Boolean) -> Unit,
     onUpdateChannelChange: (UpdateChannel) -> Unit,
 ) {
-    NavigationBackHandler(
-        state = rememberNavigationEventState(currentInfo = NavigationEventInfo.None),
-        isBackEnabled = backEnabled,
-        onBackCompleted = onBack,
-    )
-
     val context = LocalContext.current
     val versionName = remember(context) { context.appVersionName() }
     val themeModeOptions = stringArrayResource(R.array.theme_mode_options)
@@ -117,15 +107,17 @@ fun SettingsScreen(
         contentWindowInsets =
             WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
     ) { padding ->
-        Box(Modifier.padding(padding).fillMaxSize()) {
+        Box(Modifier.fillMaxSize()) {
             LazyColumn(
                 modifier =
                     Modifier.widthIn(max = 720.dp)
                         .fillMaxSize()
                         .align(Alignment.TopCenter)
+                        .consumeWindowInsets(padding)
                         .overScrollVertical()
                         .scrollEndHaptic()
                         .nestedScroll(scrollBehavior.nestedScrollConnection),
+                contentPadding = padding,
                 overscrollEffect = null,
             ) {
                 item { Spacer(Modifier.height(12.dp)) }
@@ -198,25 +190,23 @@ fun SettingsScreen(
                                         startAction = { SettingsIcon(Icons.Rounded.Downloading) },
                                     )
                                 is UpdateDownloadState.Succeeded ->
-                                    BasicComponent(
+                                    ArrowPreference(
                                         title =
                                             stringResource(
                                                 R.string.update_notification_complete_title
                                             ),
                                         summary = stringResource(R.string.update_install_action),
                                         startAction = { SettingsIcon(Icons.Rounded.DownloadDone) },
-                                        endActions = { Chevron() },
                                         onClick = { onInstallDownloaded(download.apkPath) },
                                     )
                                 UpdateDownloadState.Failed ->
-                                    BasicComponent(
+                                    ArrowPreference(
                                         title =
                                             stringResource(
                                                 R.string.update_notification_failed_title
                                             ),
                                         summary = stringResource(R.string.update_download_failed),
                                         startAction = { SettingsIcon(Icons.Rounded.Refresh) },
-                                        endActions = { Chevron() },
                                         onClick = onDownloadUpdate,
                                     )
                                 UpdateDownloadState.Idle -> {}
@@ -254,17 +244,12 @@ fun SettingsScreen(
                     Card(
                         Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)
                     ) {
-                        BasicComponent(
+                        SwitchPreference(
+                            checked = doc.checkUpdatesOnLaunch,
+                            onCheckedChange = onCheckUpdatesOnLaunchChange,
                             title = stringResource(R.string.settings_check_updates),
                             summary = stringResource(R.string.settings_check_updates_summary),
                             startAction = { SettingsIcon(Icons.Rounded.Autorenew) },
-                            endActions = {
-                                Switch(
-                                    checked = doc.checkUpdatesOnLaunch,
-                                    onCheckedChange = onCheckUpdatesOnLaunchChange,
-                                )
-                            },
-                            onClick = { onCheckUpdatesOnLaunchChange(!doc.checkUpdatesOnLaunch) },
                         )
                         OverlayDropdownPreference(
                             title = stringResource(R.string.settings_update_channel),
@@ -285,17 +270,16 @@ fun SettingsScreen(
                     Card(
                         Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)
                     ) {
-                        BasicComponent(
+                        ArrowPreference(
                             title = stringResource(R.string.settings_about),
                             summary = stringResource(R.string.version_text, versionName),
                             startAction = { SettingsIcon(Icons.Rounded.Info) },
-                            endActions = { Chevron() },
                             onClick = onOpenAbout,
                         )
                     }
                 }
 
-                item { Spacer(Modifier.height(24.dp)) }
+                item { Spacer(Modifier.height(24.dp).navigationBarsPadding()) }
             }
         }
     }

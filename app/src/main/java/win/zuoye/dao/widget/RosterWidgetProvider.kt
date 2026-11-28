@@ -33,6 +33,7 @@ abstract class RosterWidgetProvider(private val kind: RosterWidgetKind) : AppWid
                         AppWidgetManager.EXTRA_APPWIDGET_ID,
                         AppWidgetManager.INVALID_APPWIDGET_ID,
                     )
+                if (id == AppWidgetManager.INVALID_APPWIDGET_ID) return
                 val manager = AppWidgetManager.getInstance(context)
                 if (manager.getAppWidgetInfo(id)?.provider != ComponentName(context, javaClass))
                     return
@@ -100,7 +101,7 @@ abstract class RosterWidgetProvider(private val kind: RosterWidgetKind) : AppWid
     }
 
     private fun updateAsync(block: suspend () -> Unit) {
-        val result = goAsync()
+        val result = goAsync() ?: return
         scope.launch {
             try {
                 withTimeout(9_000L) { block() }
@@ -162,7 +163,7 @@ internal fun midnightWidgetAlarm(context: Context): PendingIntent =
     )
 
 internal fun setWidgetDayAlarm(context: Context, enabled: Boolean) {
-    val alarm = context.getSystemService(AlarmManager::class.java)
+    val alarm = context.getSystemService(AlarmManager::class.java) ?: return
     val intent = midnightWidgetAlarm(context)
     if (enabled) alarm.set(AlarmManager.RTC, nextWidgetDayMillis(), intent)
     else alarm.cancel(intent)

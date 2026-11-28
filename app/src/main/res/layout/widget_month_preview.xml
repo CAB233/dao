@@ -7,8 +7,8 @@
     <LinearLayout android:layout_width="match_parent" android:layout_height="40dp" android:gravity="center_vertical" android:orientation="horizontal">
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/widget_preview_date" android:textColor="@color/widget_on_surface" android:textSize="18sp" android:textStyle="bold" />
         <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:text="@string/widget_preview_time" android:textColor="@color/widget_summary" android:textSize="11sp" />
-        <TextView android:layout_width="40dp" android:layout_height="40dp" android:gravity="center" android:text="‹" android:contentDescription="@string/widget_previous_month" android:textColor="@color/widget_on_surface" android:textSize="28sp" />
-        <TextView android:layout_width="40dp" android:layout_height="40dp" android:gravity="center" android:text="›" android:contentDescription="@string/widget_next_month" android:textColor="@color/widget_on_surface" android:textSize="28sp" />
+        <TextView android:layout_width="40dp" android:layout_height="40dp" android:gravity="center" android:text="@string/widget_previous_symbol" android:contentDescription="@string/widget_previous_month" android:textColor="@color/widget_on_surface" android:textSize="28sp" />
+        <TextView android:layout_width="40dp" android:layout_height="40dp" android:gravity="center" android:text="@string/widget_next_symbol" android:contentDescription="@string/widget_next_month" android:textColor="@color/widget_on_surface" android:textSize="28sp" />
     </LinearLayout>
     <TextView android:layout_width="match_parent" android:layout_height="24dp" android:gravity="center" android:text="@string/widget_preview_month" android:textColor="@color/widget_summary" android:textSize="13sp" />
     <TextView android:layout_width="match_parent" android:layout_height="24dp" android:gravity="center" android:text="@string/widget_preview_weekdays" android:textColor="@color/widget_summary" android:textSize="13sp" />

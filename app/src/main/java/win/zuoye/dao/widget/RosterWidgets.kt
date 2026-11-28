@@ -5,7 +5,9 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.os.Build
+import android.os.Bundle
 import android.util.SizeF
 import android.view.View
 import android.widget.RemoteViews
@@ -29,7 +31,7 @@ object RosterWidgets {
     private val mutex = Mutex()
     private const val PREFERENCES = "roster_widgets"
 
-    /** 排班、主题和日历设置保存后，通知已有小组件重新读取同一个 DataStore。 */
+    /** 通知已有小组件刷新。 */
     fun requestRefresh(context: Context) {
         if (widgetIds(context).values.all { it.isEmpty() }) return
         context.sendBroadcast(
@@ -41,15 +43,34 @@ object RosterWidgets {
         val ids = widgetIds(context)
         if (ids.values.any { it.isNotEmpty() }) {
             val document = PlanRepository.get(context).document.first()
-            ids.forEach { (kind, values) -> updateViews(context, document, kind, values) }
+            val today = Ymd.today()
+            val inputs = WidgetRenderInputs.of(context, document, today)
+            val openApp = openAppPendingIntent(context)
+            ids.forEach { (kind, values) ->
+                if (values.isNotEmpty()) {
+                    updateViews(context, document, kind, values, today, inputs, openApp)
+                }
+            }
         }
         scheduleNextDay(context)
     }
 
     internal suspend fun update(context: Context, kind: RosterWidgetKind, ids: IntArray) =
         mutex.withLock {
-            if (ids.isNotEmpty())
-                updateViews(context, PlanRepository.get(context).document.first(), kind, ids)
+            if (ids.isNotEmpty()) {
+                val document = PlanRepository.get(context).document.first()
+                val today = Ymd.today()
+                val inputs = WidgetRenderInputs.of(context, document, today)
+                updateViews(
+                    context,
+                    document,
+                    kind,
+                    ids,
+                    today,
+                    inputs,
+                    openAppPendingIntent(context),
+                )
+            }
             scheduleNextDay(context)
         }
 
@@ -64,50 +85,60 @@ object RosterWidgets {
         val document = PlanRepository.get(context).document.first()
         val preferences = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
         if (navigationKind == RosterWidgetKind.WEEK) {
-            val key = "week_$id"
-            val currentWeek = widgetWeekStart(today, document.weekStartDay)
-            val displayedWeek =
-                widgetWeekStart(
-                    Ymd.fromEpochDay(preferences.getLong(key, currentWeek)),
+            val key = weekKey(id)
+            val currentWeek = currentWidgetWeek(today, document.weekStartDay)
+            val week =
+                moveWidgetWeek(
+                    displayedWeek(preferences, key, currentWeek, document.weekStartDay),
+                    delta,
                     document.weekStartDay,
                 )
-            val week = moveWidgetWeek(displayedWeek, delta, document.weekStartDay)
             preferences.edit { if (week == currentWeek) remove(key) else putLong(key, week) }
         } else {
-            val key = "month_$id"
-            val month = moveWidgetMonth(preferences.getInt(key, today.widgetMonth()), delta)
-            preferences.edit {
-                if (month == today.widgetMonth()) remove(key) else putInt(key, month)
-            }
+            val key = monthKey(id)
+            val currentMonth = today.widgetMonth().coerceIn(FIRST_WIDGET_MONTH, LAST_WIDGET_MONTH)
+            val month = moveWidgetMonth(preferences.getInt(key, currentMonth), delta)
+            preferences.edit { if (month == currentMonth) remove(key) else putInt(key, month) }
         }
-        updateViews(context, document, kind, intArrayOf(id))
+        val inputs = WidgetRenderInputs.of(context, document, today)
+        updateViews(
+            context,
+            document,
+            kind,
+            intArrayOf(id),
+            today,
+            inputs,
+            openAppPendingIntent(context),
+        )
     }
 
     internal fun remove(context: Context, ids: IntArray) {
         context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit {
             ids.forEach {
-                remove("month_$it")
-                remove("week_$it")
+                remove(monthKey(it))
+                remove(weekKey(it))
             }
         }
     }
 
     internal fun restore(context: Context, oldIds: IntArray, newIds: IntArray) {
         val preferences = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
-        val values = oldIds.map { id ->
-            preferences.takeIf { it.contains("month_$id") }?.getInt("month_$id", 0)
+        val months = oldIds.map { id ->
+            val key = monthKey(id)
+            if (preferences.contains(key)) preferences.getInt(key, 0) else null
         }
         val weeks = oldIds.map { id ->
-            preferences.takeIf { it.contains("week_$id") }?.getLong("week_$id", 0)
+            val key = weekKey(id)
+            if (preferences.contains(key)) preferences.getLong(key, 0) else null
         }
         preferences.edit {
             oldIds.forEach {
-                remove("month_$it")
-                remove("week_$it")
+                remove(monthKey(it))
+                remove(weekKey(it))
             }
             newIds.forEachIndexed { index, id ->
-                values.getOrNull(index)?.let { putInt("month_$id", it) }
-                weeks.getOrNull(index)?.let { putLong("week_$id", it) }
+                months.getOrNull(index)?.let { putInt(monthKey(id), it) }
+                weeks.getOrNull(index)?.let { putLong(weekKey(id), it) }
             }
         }
     }
@@ -135,60 +166,51 @@ object RosterWidgets {
         document: PlanDocument,
         kind: RosterWidgetKind,
         ids: IntArray,
+        today: Ymd,
+        inputs: WidgetRenderInputs,
+        openApp: PendingIntent,
     ) {
         val manager = AppWidgetManager.getInstance(context)
-        val today = Ymd.today()
-        val currentWeek = widgetWeekStart(today, document.weekStartDay)
+        val currentMonth = today.widgetMonth().coerceIn(FIRST_WIDGET_MONTH, LAST_WIDGET_MONTH)
+        val currentWeek = currentWidgetWeek(today, document.weekStartDay)
         val preferences = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
         ids.forEach { id ->
+            val mKey = monthKey(id)
             val month =
                 preferences
-                    .getInt("month_$id", today.widgetMonth())
+                    .getInt(mKey, currentMonth)
                     .coerceIn(FIRST_WIDGET_MONTH, LAST_WIDGET_MONTH)
-            val weekKey = "week_$id"
-            val week =
-                Ymd.fromEpochDay(
-                    moveWidgetWeek(
-                        widgetWeekStart(
-                            Ymd.fromEpochDay(preferences.getLong(weekKey, currentWeek)),
-                            document.weekStartDay,
-                        ),
-                        0,
-                        document.weekStartDay,
-                    )
-                )
-            if (week.epochDay == currentWeek && preferences.contains(weekKey)) {
-                preferences.edit { remove(weekKey) }
+            val wKey = weekKey(id)
+            val weekEpochDay = displayedWeek(preferences, wKey, currentWeek, document.weekStartDay)
+            val week = Ymd.fromEpochDay(weekEpochDay)
+            val clearMonth = month == currentMonth && preferences.contains(mKey)
+            val clearWeek = weekEpochDay == currentWeek && preferences.contains(wKey)
+            if (clearMonth || clearWeek) {
+                preferences.edit {
+                    if (clearMonth) remove(mKey)
+                    if (clearWeek) remove(wKey)
+                }
             }
             val options = manager.getAppWidgetOptions(id)
             val fallbackHeight = if (kind == RosterWidgetKind.WEEK) 90f else 320f
             val portrait =
                 SizeF(
-                    options
-                        .getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 300)
-                        .takeIf { it > 0 }
-                        ?.toFloat() ?: 300f,
-                    options
-                        .getInt(
-                            AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT,
-                            fallbackHeight.toInt(),
-                        )
-                        .takeIf { it > 0 }
-                        ?.toFloat() ?: fallbackHeight,
+                    options.positiveFloat(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 300f),
+                    options.positiveFloat(
+                        AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT,
+                        fallbackHeight,
+                    ),
                 )
             val landscape =
                 SizeF(
-                    options
-                        .getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, portrait.width.toInt())
-                        .takeIf { it > 0 }
-                        ?.toFloat() ?: portrait.width,
-                    options
-                        .getInt(
-                            AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,
-                            fallbackHeight.toInt(),
-                        )
-                        .takeIf { it > 0 }
-                        ?.toFloat() ?: fallbackHeight,
+                    options.positiveFloat(
+                        AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH,
+                        portrait.width,
+                    ),
+                    options.positiveFloat(
+                        AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,
+                        fallbackHeight,
+                    ),
                 )
             val exactSizes =
                 if (Build.VERSION.SDK_INT >= 31)
@@ -203,17 +225,26 @@ object RosterWidgets {
                         .orEmpty()
                 else emptyList()
             val sizes = exactSizes.ifEmpty { listOf(portrait, landscape).distinct() }
-            // 整个更新的位图合计最多约 2MB，控制 Binder 与桌面缓存占用。
+            // 单次更新的位图总像素上限约为 50 万像素（约 2MB ARGB_8888），控制 Binder 与桌面缓存占用。
             val scale =
                 minOf(
                     context.resources.displayMetrics.density,
                     2f,
                     sqrt(500_000f / sizes.sumOf { (it.width * it.height).toDouble() }.toFloat()),
                 )
-            // 与尺寸无关的部分（排班索引、农历/节日文案、今日班组排班）整个更新只算一次
-            val inputs = WidgetRenderInputs.of(context, document, today)
             val views = sizes.associateWith { size ->
-                createViews(context, document, kind, id, today, month, week, size, scale, inputs)
+                createViews(
+                    context,
+                    kind,
+                    id,
+                    today,
+                    month,
+                    week,
+                    size,
+                    scale,
+                    inputs,
+                    openApp,
+                )
             }
             val remoteViews =
                 if (Build.VERSION.SDK_INT >= 31 && exactSizes.isNotEmpty()) RemoteViews(views)
@@ -225,7 +256,6 @@ object RosterWidgets {
 
     private fun createViews(
         context: Context,
-        document: PlanDocument,
         kind: RosterWidgetKind,
         id: Int,
         today: Ymd,
@@ -234,22 +264,14 @@ object RosterWidgets {
         size: SizeF,
         scale: Float,
         inputs: WidgetRenderInputs,
+        openApp: PendingIntent,
     ): RemoteViews {
         val layout = widgetLayout(size.height)
-        val rendering =
-            renderRosterWidget(context, document, today, month, week, size, scale, layout, inputs)
+        val rendering = renderRosterWidget(context, today, month, week, size, scale, layout, inputs)
         return RemoteViews(context.packageName, R.layout.roster_widget).apply {
             setImageViewBitmap(R.id.widget_calendar, rendering.bitmap)
             setViewVisibility(R.id.widget_loading, View.GONE)
             setContentDescription(R.id.widget_calendar, rendering.description)
-            val openApp =
-                PendingIntent.getActivity(
-                    context,
-                    0,
-                    Intent(context, MainActivity::class.java)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-                )
             setOnClickPendingIntent(R.id.widget_calendar, openApp)
             setViewVisibility(
                 R.id.widget_month_controls,
@@ -274,13 +296,13 @@ object RosterWidgets {
                 R.id.widget_previous,
                 "setEnabled",
                 if (monthly) month > FIRST_WIDGET_MONTH
-                else moveWidgetWeek(week.epochDay, -1, document.weekStartDay) < week.epochDay,
+                else moveWidgetWeek(week.epochDay, -1, inputs.weekStartDay) < week.epochDay,
             )
             setBoolean(
                 R.id.widget_next,
                 "setEnabled",
                 if (monthly) month < LAST_WIDGET_MONTH
-                else moveWidgetWeek(week.epochDay, 1, document.weekStartDay) > week.epochDay,
+                else moveWidgetWeek(week.epochDay, 1, inputs.weekStartDay) > week.epochDay,
             )
             setOnClickPendingIntent(
                 R.id.widget_previous,
@@ -292,4 +314,37 @@ object RosterWidgets {
             )
         }
     }
+
+    private fun openAppPendingIntent(context: Context): PendingIntent =
+        PendingIntent.getActivity(
+            context,
+            0,
+            Intent(context, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
+    private fun currentWidgetWeek(today: Ymd, weekStartDay: Int): Long =
+        moveWidgetWeek(widgetWeekStart(today, weekStartDay), 0, weekStartDay)
+
+    private fun displayedWeek(
+        preferences: SharedPreferences,
+        key: String,
+        currentWeek: Long,
+        weekStartDay: Int,
+    ): Long {
+        val stored = preferences.getLong(key, currentWeek)
+        return moveWidgetWeek(
+            widgetWeekStart(Ymd.fromEpochDay(stored), weekStartDay),
+            0,
+            weekStartDay,
+        )
+    }
+
+    private fun Bundle.positiveFloat(key: String, fallback: Float): Float =
+        getInt(key, fallback.toInt()).takeIf { it > 0 }?.toFloat() ?: fallback
+
+    private fun monthKey(id: Int): String = "month_$id"
+
+    private fun weekKey(id: Int): String = "week_$id"
 }

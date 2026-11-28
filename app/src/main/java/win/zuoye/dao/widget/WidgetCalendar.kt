@@ -24,7 +24,7 @@ internal enum class WidgetLayout(
     MONTH_WITH_GROUPS(RosterWidgetKind.MONTH, hasGroups = true),
 }
 
-/** 桌面提供实际 dp 尺寸；分档兼容原有 130dp 周头部和 250dp 月历最小高度。 */
+/** 按桌面分配高度（dp）选择布局档位。 */
 internal fun widgetLayout(height: Float): WidgetLayout =
     when {
         height < 130f -> WidgetLayout.COMPACT_WEEK
@@ -56,7 +56,7 @@ internal fun moveWidgetWeek(week: Long, delta: Int, weekStartDay: Int): Long =
         widgetWeekStart(Ymd(2100, 12, 31), weekStartDay),
     )
 
-/** 周视图沿用用户的一周起始日；月视图补齐首尾周，保留主页的相邻月份日期。 */
+/** 生成网格日期列表；周视图按起始日对齐，月视图补齐首尾完整周。 */
 internal fun widgetDates(
     kind: RosterWidgetKind,
     today: Ymd,
@@ -76,7 +76,7 @@ internal fun widgetDates(
 
 internal data class WidgetGroupShift(val group: SchemeGroup, val template: ShiftTemplate?)
 
-/** 全部班组使用各自的锚点推导当天排班，顺序沿用方案设置。 */
+/** 按方案顺序与各班组锚点计算当日排班。 */
 internal fun widgetGroupShifts(
     document: PlanDocument,
     date: Ymd,

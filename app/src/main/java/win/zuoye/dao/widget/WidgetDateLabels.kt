@@ -9,29 +9,51 @@ import win.zuoye.dao.data.holidayNameRes
 import win.zuoye.dao.data.lunarDate
 import win.zuoye.dao.data.lunarLabel
 
-/** 与主页一致的农历和节日名称；资源每次绘制只读一份。 */
+internal data class WidgetDayLabels(
+    val holiday: LegalHolidays.HolidayDay?,
+    val detail: String?,
+)
+
+/** 缓存单次小组件更新内的节日与农历标签。 */
 internal class WidgetDateLabels(
     private val context: Context,
     private val showHolidays: Boolean,
     private val showLunar: Boolean,
 ) {
-    private val strings =
-        LunarStrings(
-            months = context.resources.getStringArray(R.array.lunar_month_names).toList(),
-            days = context.resources.getStringArray(R.array.lunar_day_names).toList(),
-            leap = context.getString(R.string.lunar_leap),
-            format = context.getString(R.string.lunar_date, "%1\$s", "%2\$s", "%3\$s"),
-        )
-
-    /** [holiday] 由调用方传入，避免一天重复查两次节假日表。 */
-    fun label(date: Ymd, holiday: LegalHolidays.HolidayDay?): String? {
-        if (!showHolidays && !showLunar) return null
-        val lunar = lunarDate(date)
-        if (showHolidays) {
-            holidayNameRes(date, lunar, holiday)?.let {
-                return context.getString(it)
-            }
+    private val strings by
+        lazy(LazyThreadSafetyMode.NONE) {
+            LunarStrings(
+                months = context.resources.getStringArray(R.array.lunar_month_names).toList(),
+                days = context.resources.getStringArray(R.array.lunar_day_names).toList(),
+                leap = context.getString(R.string.lunar_leap),
+                format = context.getString(R.string.lunar_date, "%1\$s", "%2\$s", "%3\$s"),
+            )
         }
-        return if (showLunar) lunarLabel(lunar, strings) else null
+
+    private val holidayNames = HashMap<Int, String>()
+    private val cache = HashMap<Long, WidgetDayLabels>()
+
+    fun resolve(date: Ymd): WidgetDayLabels {
+        if (!showHolidays && !showLunar) return EMPTY
+        return cache.getOrPut(date.epochDay) { compute(date) }
+    }
+
+    private fun compute(date: Ymd): WidgetDayLabels {
+        val holiday = if (showHolidays) LegalHolidays.of(date.epochDay) else null
+        val lunar = lunarDate(date)
+        val holidayName =
+            if (showHolidays) {
+                holidayNameRes(date, lunar, holiday)?.let { resId ->
+                    holidayNames.getOrPut(resId) { context.getString(resId) }
+                }
+            } else {
+                null
+            }
+        val detail = holidayName ?: if (showLunar) lunarLabel(lunar, strings) else null
+        return WidgetDayLabels(holiday = holiday, detail = detail)
+    }
+
+    private companion object {
+        val EMPTY = WidgetDayLabels(holiday = null, detail = null)
     }
 }

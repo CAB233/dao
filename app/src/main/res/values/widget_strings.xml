@@ -2,9 +2,9 @@
 <resources>
     <string name="widget_week_name">本周排班</string>
     <string name="widget_month_name">排班月历</string>
-    <string name="widget_week_description">显示本周七天的日期与排班</string>
+    <string name="widget_week_description">查看本周排班</string>
     <string name="widget_groups_today">今日班组排班</string>
-    <string name="widget_month_description">完整排班月历，可切换月份</string>
+    <string name="widget_month_description">查看整月排班，支持切换月份</string>
     <string name="widget_today_date">%1$d月%2$d日</string>
     <string name="widget_month_title">%1$d年%2$d月</string>
     <string name="widget_previous_month">上个月</string>

@@ -59,7 +59,7 @@ class UpdateDownloadWorker(
     override suspend fun doWork(): Result {
         val version = inputData.getString(KEY_VERSION) ?: return Result.failure()
         val url = inputData.getString(KEY_URL) ?: return Result.failure()
-        setForeground(downloadForegroundInfo(progress = null))
+        UpdateDownloadStore.clear(applicationContext)
         UpdateDownloadStore.running(progress = null)
         val update =
             UpdateInfo(
@@ -69,7 +69,8 @@ class UpdateDownloadWorker(
                 sha256 = inputData.getString(KEY_SHA256),
             )
         return try {
-            // 每 1% 都写一次 WorkManager DB 并重建前台通知太浪费，按 5% 节流（首帧与完成仍会上报）
+            trySetForeground(progress = null)
+            // 按 5% 节流（首帧与 100% 除外），减少通知与 WorkManager DB 写入。
             var lastReported = -1
             val apk =
                 AppUpdater.downloadApk(applicationContext, update) { progress ->
@@ -77,7 +78,7 @@ class UpdateDownloadWorker(
                     if (value < 0 || value == 100 || value - lastReported >= 5) {
                         lastReported = value
                         setProgress(workDataOf(KEY_PROGRESS to value))
-                        setForeground(downloadForegroundInfo(progress))
+                        trySetForeground(progress)
                         UpdateDownloadStore.running(progress)
                     }
                 }
@@ -86,15 +87,27 @@ class UpdateDownloadWorker(
             Result.success(workDataOf(KEY_OUTPUT_PATH to apk.absolutePath))
         } catch (error: CancellationException) {
             throw error
-        } catch (_: Throwable) {
+        } catch (_: Exception) {
             if (runAttemptCount < 2) {
-                UpdateDownloadStore.failed()
+                UpdateDownloadStore.running(progress = null)
                 Result.retry()
             } else {
                 showDownloadFailed()
                 UpdateDownloadStore.failed()
                 Result.failure()
             }
+        }
+    }
+
+    private suspend fun trySetForeground(progress: Int?) {
+        try {
+            setForeground(downloadForegroundInfo(progress))
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: IllegalStateException) {
+            // Android 12+ 后台重试或受限环境下无法拉起前台服务时降级为普通后台任务。
+        } catch (_: SecurityException) {
+            // 权限受限时降级为普通后台任务。
         }
     }
 
@@ -158,8 +171,8 @@ class UpdateDownloadWorker(
                 installIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
-        notificationManager.notify(
-            NOTIFICATION_ID_COMPLETE,
+        notificationManager?.notify(
+            NOTIFICATION_ID_RESULT,
             NotificationCompat.Builder(applicationContext, CHANNEL_RESULT)
                 .setSmallIcon(R.drawable.ic_launcher_monochrome)
                 .setContentTitle(
@@ -177,7 +190,7 @@ class UpdateDownloadWorker(
 
     private fun showDownloadFailed() {
         ensureNotificationChannels()
-        notificationManager.notify(
+        notificationManager?.notify(
             NOTIFICATION_ID_RESULT,
             NotificationCompat.Builder(applicationContext, CHANNEL_RESULT)
                 .setSmallIcon(R.drawable.ic_launcher_monochrome)
@@ -191,15 +204,14 @@ class UpdateDownloadWorker(
         )
     }
 
-    private val notificationManager: NotificationManager
+    private val notificationManager: NotificationManager?
         get() = applicationContext.getSystemService(NotificationManager::class.java)
 
-    /** 通知渠道只需建一次，但进度回调每次都经过 [downloadForegroundInfo]。 */
     @Volatile private var channelsReady = false
 
     private fun ensureNotificationChannels() {
         if (channelsReady || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-        notificationManager.createNotificationChannels(
+        notificationManager?.createNotificationChannels(
             listOf(
                 NotificationChannel(
                     CHANNEL_DOWNLOAD,
@@ -229,8 +241,7 @@ class UpdateDownloadWorker(
         private const val CHANNEL_DOWNLOAD = "update_download"
         private const val CHANNEL_RESULT = "update_result"
         private const val NOTIFICATION_ID_PROGRESS = 10_001
-        private const val NOTIFICATION_ID_COMPLETE = 10_002
-        private const val NOTIFICATION_ID_RESULT = 10_003
+        private const val NOTIFICATION_ID_RESULT = 10_002
         private const val REQUEST_INSTALL = 20_001
     }
 }

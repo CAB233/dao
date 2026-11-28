@@ -10,7 +10,10 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -79,9 +82,16 @@ object AppUpdater : UpdateChecker {
     ): File =
         withContext(Dispatchers.IO) {
             val directory = File(context.cacheDir, "updates").apply { mkdirs() }
+            val canonicalDirectory = directory.canonicalFile
             val target = File(directory, "Dao-${update.versionName}.apk")
             val temporary = File(directory, "Dao-${update.versionName}.download")
-            val connection = openConnection(update.downloadUrl)
+            if (
+                target.canonicalFile.parentFile != canonicalDirectory ||
+                    temporary.canonicalFile.parentFile != canonicalDirectory
+            ) {
+                throw IOException("Invalid update version name")
+            }
+            val connection = openConnection(update.downloadUrl, isGitHubApi = false)
             try {
                 val totalBytes = connection.contentLengthLong.takeIf { it > 0L }
                 val digest = MessageDigest.getInstance("SHA-256")
@@ -91,6 +101,7 @@ object AppUpdater : UpdateChecker {
                     FileOutputStream(temporary).buffered().use { output ->
                         val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
                         while (true) {
+                            currentCoroutineContext().ensureActive()
                             val count = input.read(buffer)
                             if (count < 0) break
                             output.write(buffer, 0, count)
@@ -101,12 +112,13 @@ object AppUpdater : UpdateChecker {
                             }
                             if (progress != lastProgress) {
                                 lastProgress = progress
-                                withContext(Dispatchers.Main.immediate) { onProgress(progress) }
+                                onProgress(progress)
                             }
                         }
                     }
                 }
-                val actualSha256 = digest.digest().joinToString("") { "%02x".format(it) }
+                val actualSha256 =
+                    digest.digest().joinToString("") { String.format(Locale.ROOT, "%02x", it) }
                 if (
                     update.sha256 != null && !actualSha256.equals(update.sha256, ignoreCase = true)
                 ) {
@@ -145,7 +157,7 @@ object AppUpdater : UpdateChecker {
     }
 
     private fun requestText(url: String): String {
-        val connection = openConnection(url)
+        val connection = openConnection(url, isGitHubApi = true)
         return try {
             connection.inputStream.bufferedReader().use { it.readText() }
         } finally {
@@ -153,21 +165,28 @@ object AppUpdater : UpdateChecker {
         }
     }
 
-    private fun openConnection(url: String): HttpURLConnection =
-        (URL(url).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 15_000
-            readTimeout = 30_000
-            instanceFollowRedirects = true
-            setRequestProperty("Accept", "application/vnd.github+json")
-            setRequestProperty("User-Agent", "Dao-Android")
-            setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
-            connect()
-            val statusCode = responseCode
+    private fun openConnection(url: String, isGitHubApi: Boolean): HttpURLConnection {
+        val connection = URL(url).openConnection() as HttpURLConnection
+        try {
+            connection.connectTimeout = 15_000
+            connection.readTimeout = 30_000
+            connection.instanceFollowRedirects = true
+            connection.setRequestProperty("User-Agent", "Dao-Android")
+            if (isGitHubApi) {
+                connection.setRequestProperty("Accept", "application/vnd.github+json")
+                connection.setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
+            }
+            connection.connect()
+            val statusCode = connection.responseCode
             if (statusCode !in 200..299) {
-                disconnect()
                 throw IOException("Update server returned HTTP $statusCode")
             }
+            return connection
+        } catch (error: Throwable) {
+            connection.disconnect()
+            throw error
         }
+    }
 }
 
 internal fun isNewerVersion(candidate: String, current: String): Boolean {

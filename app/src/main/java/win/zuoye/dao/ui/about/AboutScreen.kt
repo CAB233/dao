@@ -67,10 +67,12 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import win.zuoye.dao.R
+import win.zuoye.dao.data.UiStyle
+import win.zuoye.dao.ui.theme.LocalUiStyle
 import win.zuoye.dao.update.UpdateInfo
 
 private const val REPOSITORY_URL = "https://github.com/CAB233/dao"
-private val AboutHeroHeight = 300.dp
+internal val AboutHeroHeight = 300.dp
 
 @Composable
 fun AboutScreen(
@@ -81,6 +83,17 @@ fun AboutScreen(
     updateChecked: Boolean,
     onCheckForUpdate: () -> Unit,
 ) {
+    if (LocalUiStyle.current == UiStyle.COUI) {
+        CouiAboutScreen(
+            onBack = onBack,
+            onOpenLicenses = onOpenLicenses,
+            updateInfo = updateInfo,
+            updateCheckInProgress = updateCheckInProgress,
+            updateChecked = updateChecked,
+            onCheckForUpdate = onCheckForUpdate,
+        )
+        return
+    }
     val context = LocalContext.current
     val versionName = remember(context) { context.appVersionName() }
     val scrollBehavior = MiuixScrollBehavior()
@@ -256,24 +269,33 @@ private fun Context.openUrl(url: String, failureName: String) {
     runCatching { startActivity(intent) }.onFailure { showOpenUrlFailed(failureName) }
 }
 
-private fun Context.openRepository() = openUrl(REPOSITORY_URL, getString(R.string.open_repository))
+internal fun Context.openRepository() = openUrl(REPOSITORY_URL, getString(R.string.open_repository))
 
 private fun Context.showOpenUrlFailed(name: String) {
     Toast.makeText(this, getString(R.string.not_implemented, name), Toast.LENGTH_SHORT).show()
 }
 
+internal suspend fun Context.loadOpenSourceLibraries(): List<Library> =
+    withContext(Dispatchers.IO) {
+        runCatching {
+                Libs.Builder()
+                    .withJson(this@loadOpenSourceLibraries, R.raw.aboutlibraries)
+                    .build()
+                    .libraries
+            }
+            .getOrDefault(emptyList())
+    }
+
 @Composable
 internal fun OpenSourceLicensesScreen(onBack: () -> Unit) {
+    if (LocalUiStyle.current == UiStyle.COUI) {
+        CouiOpenSourceLicensesScreen(onBack = onBack)
+        return
+    }
     val context = LocalContext.current
     val libraries by
         produceState<List<Library>>(initialValue = emptyList(), context) {
-            value =
-                withContext(Dispatchers.IO) {
-                    runCatching {
-                            Libs.Builder().withJson(context, R.raw.aboutlibraries).build().libraries
-                        }
-                        .getOrDefault(emptyList())
-                }
+            value = context.loadOpenSourceLibraries()
         }
     val scrollBehavior = MiuixScrollBehavior()
     val listState = rememberLazyListState()
@@ -366,7 +388,7 @@ private fun LicenseCardContent(library: Library) {
     }
 }
 
-private fun Library.authorSummary(): String =
+internal fun Library.authorSummary(): String =
     developers
         .mapNotNull { developer -> developer.name }
         .filter { it.isNotBlank() }
@@ -374,7 +396,7 @@ private fun Library.authorSummary(): String =
         .joinToString(", ")
         .ifBlank { organization?.name?.takeIf { it.isNotBlank() } ?: uniqueId.substringBefore(':') }
 
-private fun Library.licenseNames(): String =
+internal fun Library.licenseNames(): String =
     licenses
         .map { license -> license.name.ifBlank { license.spdxId.orEmpty() } }
         .filter { it.isNotBlank() }

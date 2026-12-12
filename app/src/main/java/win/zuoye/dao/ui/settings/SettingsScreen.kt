@@ -25,6 +25,7 @@ import androidx.compose.material.icons.rounded.Downloading
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Style
 import androidx.compose.material.icons.rounded.Update
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -55,8 +56,11 @@ import win.zuoye.dao.R
 import win.zuoye.dao.data.CalendarViewMode
 import win.zuoye.dao.data.PlanDocument
 import win.zuoye.dao.data.ThemeMode
+import win.zuoye.dao.data.UiStyle
 import win.zuoye.dao.data.UpdateChannel
 import win.zuoye.dao.ui.about.appVersionName
+import win.zuoye.dao.ui.theme.LocalUiStyle
+import win.zuoye.dao.ui.theme.isCouiSupported
 import win.zuoye.dao.update.UpdateDownloadState
 import win.zuoye.dao.update.UpdateInfo
 
@@ -79,15 +83,37 @@ fun SettingsScreen(
     onOpenAbout: () -> Unit,
     onDownloadUpdate: () -> Unit,
     onThemeModeChange: (ThemeMode) -> Unit,
+    onUiStyleChange: (UiStyle) -> Unit = {},
     onWeekStartDayChange: (Int) -> Unit,
     onCalendarViewModeChange: (CalendarViewMode) -> Unit,
     onCheckUpdatesOnLaunchChange: (Boolean) -> Unit,
     onUpdateChannelChange: (UpdateChannel) -> Unit,
 ) {
+    if (LocalUiStyle.current == UiStyle.COUI) {
+        CouiSettingsScreen(
+            doc = doc,
+            updateInfo = updateInfo,
+            download = download,
+            onInstallDownloaded = onInstallDownloaded,
+            onOpenAbout = onOpenAbout,
+            onDownloadUpdate = onDownloadUpdate,
+            onThemeModeChange = onThemeModeChange,
+            onUiStyleChange = onUiStyleChange,
+            onWeekStartDayChange = onWeekStartDayChange,
+            onCalendarViewModeChange = onCalendarViewModeChange,
+            onCheckUpdatesOnLaunchChange = onCheckUpdatesOnLaunchChange,
+            onUpdateChannelChange = onUpdateChannelChange,
+        )
+        return
+    }
+
     val context = LocalContext.current
     val versionName = remember(context) { context.appVersionName() }
+    val showUiStyle = remember { isCouiSupported() }
     val themeModeOptions = stringArrayResource(R.array.theme_mode_options)
     val themeModes = ThemeMode.entries
+    val uiStyleOptions = stringArrayResource(R.array.ui_style_options)
+    val uiStyles = UiStyle.entries
     val weekdays = stringArrayResource(R.array.weekday_full)
     val weekStartDay = doc.weekStartDay.coerceIn(0, weekdays.lastIndex)
     val calendarViewOptions = stringArrayResource(R.array.calendar_view_options)
@@ -132,12 +158,25 @@ fun SettingsScreen(
                             summary = stringResource(R.string.settings_theme_mode_summary),
                             startAction = { SettingsIcon(Icons.Rounded.Palette) },
                             items = themeModeOptions.toList(),
-                            selectedIndex = themeModes.indexOf(doc.themeMode),
+                            selectedIndex = themeModes.indexOf(doc.themeMode).coerceAtLeast(0),
                             onSelectedIndexChange = { index ->
                                 themeModes.getOrNull(index)?.let(onThemeModeChange)
                             },
                             modifier = Modifier.fillMaxWidth(),
                         )
+                        if (showUiStyle) {
+                            OverlayDropdownPreference(
+                                title = stringResource(R.string.settings_ui_style),
+                                summary = stringResource(R.string.settings_ui_style_summary),
+                                startAction = { SettingsIcon(Icons.Rounded.Style) },
+                                items = uiStyleOptions.toList(),
+                                selectedIndex = uiStyles.indexOf(doc.uiStyle).coerceAtLeast(0),
+                                onSelectedIndexChange = { index ->
+                                    uiStyles.getOrNull(index)?.let(onUiStyleChange)
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
                         OverlayDropdownPreference(
                             title = stringResource(R.string.settings_week_start),
                             summary = stringResource(R.string.settings_week_start_summary),

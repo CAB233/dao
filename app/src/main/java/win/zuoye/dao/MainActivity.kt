@@ -50,6 +50,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
+import com.itos.coui.layout.CouiPageDefaults
 import java.io.File
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
@@ -77,9 +78,11 @@ import win.zuoye.dao.data.PlanDocument
 import win.zuoye.dao.data.PlanShare
 import win.zuoye.dao.data.Scheme
 import win.zuoye.dao.data.ThemeMode
+import win.zuoye.dao.data.UiStyle
 import win.zuoye.dao.domain.ImportResult
 import win.zuoye.dao.ui.about.AboutScreen
 import win.zuoye.dao.ui.about.OpenSourceLicensesScreen
+import win.zuoye.dao.ui.coui.CouiMainTabsShell
 import win.zuoye.dao.ui.home.HomeScreen
 import win.zuoye.dao.ui.onboarding.OnboardingScreen
 import win.zuoye.dao.ui.scheme.PlanEditScreen
@@ -87,6 +90,7 @@ import win.zuoye.dao.ui.scheme.SchemeEditScreen
 import win.zuoye.dao.ui.settings.SettingsScreen
 import win.zuoye.dao.ui.share.SharePlanScreen
 import win.zuoye.dao.ui.theme.AppTheme
+import win.zuoye.dao.ui.theme.LocalUiStyle
 import win.zuoye.dao.ui.update.UpdateDialog
 import win.zuoye.dao.ui.update.UpdateInstallDialog
 import win.zuoye.dao.update.AppUpdater
@@ -134,6 +138,7 @@ class MainActivity : ComponentActivity() {
                 viewModel(factory = MainViewModel.factory(applicationContext))
             val uiState by mainViewModel.uiState.collectAsStateWithLifecycle()
             val themeMode = uiState.document?.themeMode ?: ThemeMode.SYSTEM
+            val uiStyle = uiState.document?.uiStyle ?: UiStyle.MIUIX
             val darkTheme =
                 when (themeMode) {
                     ThemeMode.LIGHT -> false
@@ -146,7 +151,7 @@ class MainActivity : ComponentActivity() {
                     isAppearanceLightNavigationBars = !darkTheme
                 }
             }
-            AppTheme(themeMode = themeMode) {
+            AppTheme(themeMode = themeMode, uiStyle = uiStyle) {
                 DaoApp(
                     mainViewModel = mainViewModel,
                     uiState = uiState,
@@ -243,8 +248,7 @@ private fun DaoApp(
         while (navBackStack.size > 1) navBackStack.removeLastOrNull()
     }
 
-    // 根 Scaffold 为更新安装确认提供常驻弹层宿主，覆盖首次引导和主界面两种状态。
-    Scaffold(contentWindowInsets = WindowInsets(0, 0, 0, 0)) { _ ->
+    val rootContent: @Composable () -> Unit = {
         when {
             doc == null -> Box(Modifier.fillMaxSize())
             doc.activeScheme() == null && !doc.onboardingDone ->
@@ -266,6 +270,7 @@ private fun DaoApp(
                             onOpenAbout = { navigateTo(AppRoute.About) },
                             onImportPlan = { mainViewModel.importPlan(it) },
                             onMutate = mainViewModel::mutate,
+                            onUiStyleChange = mainViewModel::setUiStyle,
                             onDefaultGroupChange = mainViewModel::setDefaultGroup,
                             onSaveScheme = mainViewModel::saveScheme,
                             onDeleteScheme = mainViewModel::deleteScheme,
@@ -311,6 +316,13 @@ private fun DaoApp(
             requestedInstallApk = requestedInstallApk,
             onRequestInstallApk = onRequestInstallApk,
         )
+    }
+
+    if (LocalUiStyle.current == UiStyle.COUI) {
+        Box(Modifier.fillMaxSize()) { rootContent() }
+    } else {
+        // Miuix 模式下根 Scaffold 为更新安装确认提供常驻弹层宿主，覆盖首次引导和主界面两种状态。
+        Scaffold(contentWindowInsets = WindowInsets(0, 0, 0, 0)) { _ -> rootContent() }
     }
 }
 
@@ -449,6 +461,7 @@ private fun MainTabs(
     onOpenAbout: () -> Unit,
     onImportPlan: (PlanShare) -> Unit,
     onMutate: (transform: (PlanDocument) -> PlanDocument) -> Unit,
+    onUiStyleChange: (UiStyle) -> Unit,
     onDefaultGroupChange: (schemeId: Long, groupId: Long) -> Unit,
     onSaveScheme: (schemeId: Long, editedDocument: PlanDocument) -> Unit,
     onDeleteScheme: (schemeId: Long) -> Unit,
@@ -494,106 +507,125 @@ private fun MainTabs(
 
     PageCardStack(backStack = editorStack) {
         entry<EditorRoute.Tabs> {
-            BoxWithConstraints(Modifier.fillMaxSize()) {
-                val useNavigationRail = maxWidth >= 600.dp
-                Scaffold(
-                    bottomBar = {
-                        if (!useNavigationRail) {
-                            MainBottomBar(
-                                selected = current,
-                                onSelect = onSelectTab,
-                                enabled = !planSelectionActive,
+            val pagerContent: @Composable (Modifier) -> Unit = { pagerModifier ->
+                HorizontalPager(
+                    state = pagerState,
+                    modifier = pagerModifier,
+                    // 保持全部页签组合状态，避免切去设置页后日历位置重置
+                    beyondViewportPageCount = tabs.size - 1,
+                    overscrollEffect = null,
+                    userScrollEnabled = editorStack.size == 1 && !planSelectionActive,
+                ) { page ->
+                    when (tabs[page]) {
+                        MainTab.Home ->
+                            HomeScreen(
+                                doc = doc,
+                                onSharePlan = onSharePlan,
+                                onOpenPlan = {
+                                    val activeScheme = doc.activeScheme()
+                                    if (activeScheme == null) {
+                                        onSelectTab(MainTab.Config)
+                                    } else {
+                                        openSchemeEditor(activeScheme, false)
+                                    }
+                                },
+                                onDefaultGroupChange = onDefaultGroupChange,
                             )
-                        }
-                    },
-                    contentWindowInsets = WindowInsets(0, 0, 0, 0),
-                ) { padding ->
-                    Row(
-                        modifier =
-                            Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize()
-                    ) {
-                        if (useNavigationRail) {
-                            MainNavigationRail(
-                                selected = current,
-                                onSelect = onSelectTab,
-                                enabled = !planSelectionActive,
+                        MainTab.Config ->
+                            PlanEditScreen(
+                                doc = doc,
+                                onBack = { onSelectTab(MainTab.Home) },
+                                onImportPlan = onImportPlan,
+                                onMutate = onMutate,
+                                showBackButton = false,
+                                backEnabled =
+                                    isTopRoute &&
+                                        editorStack.size == 1 &&
+                                        pagerState.settledPage == page &&
+                                        planSelectionActive,
+                                onSelectionChange = { planSelectionActive = it },
+                                onEditScheme = ::openSchemeEditor,
                             )
-                        }
-                        HorizontalPager(
-                            state = pagerState,
-                            modifier = Modifier.weight(1f).fillMaxHeight(),
-                            // 保持全部页签组合状态，避免切去设置页后日历位置重置
-                            beyondViewportPageCount = tabs.size - 1,
-                            overscrollEffect = null,
-                            userScrollEnabled = editorStack.size == 1 && !planSelectionActive,
-                        ) { page ->
-                            when (tabs[page]) {
-                                MainTab.Home ->
-                                    HomeScreen(
-                                        doc = doc,
-                                        onSharePlan = onSharePlan,
-                                        onOpenPlan = {
-                                            val activeScheme = doc.activeScheme()
-                                            if (activeScheme == null) {
-                                                onSelectTab(MainTab.Config)
-                                            } else {
-                                                openSchemeEditor(activeScheme, false)
-                                            }
-                                        },
-                                        onDefaultGroupChange = onDefaultGroupChange,
-                                    )
-                                MainTab.Config ->
-                                    PlanEditScreen(
-                                        doc = doc,
-                                        onBack = { onSelectTab(MainTab.Home) },
-                                        onImportPlan = onImportPlan,
-                                        onMutate = onMutate,
-                                        showBackButton = false,
-                                        backEnabled =
-                                            isTopRoute &&
-                                                editorStack.size == 1 &&
-                                                pagerState.settledPage == page &&
-                                                planSelectionActive,
-                                        onSelectionChange = { planSelectionActive = it },
-                                        onEditScheme = ::openSchemeEditor,
-                                    )
-                                MainTab.Settings ->
-                                    SettingsScreen(
-                                        doc = doc,
-                                        updateInfo = updateInfo.takeIf { showUpdateInSettings },
-                                        download = download,
-                                        onInstallDownloaded = onInstallDownloaded,
-                                        onOpenAbout = onOpenAbout,
-                                        onDownloadUpdate = onStartUpdate,
-                                        onThemeModeChange = { themeMode ->
-                                            onMutate { plan -> plan.copy(themeMode = themeMode) }
-                                        },
-                                        onWeekStartDayChange = { weekStartDay ->
-                                            onMutate { plan ->
-                                                plan.copy(weekStartDay = weekStartDay)
-                                            }
-                                        },
-                                        onCalendarViewModeChange = { mode ->
-                                            onMutate { plan -> plan.copy(calendarViewMode = mode) }
-                                        },
-                                        onCheckUpdatesOnLaunchChange = { enabled ->
-                                            onMutate { plan ->
-                                                plan.copy(checkUpdatesOnLaunch = enabled)
-                                            }
-                                        },
-                                        onUpdateChannelChange = { channel ->
-                                            onMutate { plan -> plan.copy(updateChannel = channel) }
-                                        },
-                                    )
-                            }
-                        }
+                        MainTab.Settings ->
+                            SettingsScreen(
+                                doc = doc,
+                                updateInfo = updateInfo.takeIf { showUpdateInSettings },
+                                download = download,
+                                onInstallDownloaded = onInstallDownloaded,
+                                onOpenAbout = onOpenAbout,
+                                onDownloadUpdate = onStartUpdate,
+                                onThemeModeChange = { themeMode ->
+                                    onMutate { plan -> plan.copy(themeMode = themeMode) }
+                                },
+                                onUiStyleChange = onUiStyleChange,
+                                onWeekStartDayChange = { weekStartDay ->
+                                    onMutate { plan -> plan.copy(weekStartDay = weekStartDay) }
+                                },
+                                onCalendarViewModeChange = { mode ->
+                                    onMutate { plan -> plan.copy(calendarViewMode = mode) }
+                                },
+                                onCheckUpdatesOnLaunchChange = { enabled ->
+                                    onMutate { plan -> plan.copy(checkUpdatesOnLaunch = enabled) }
+                                },
+                                onUpdateChannelChange = { channel ->
+                                    onMutate { plan -> plan.copy(updateChannel = channel) }
+                                },
+                            )
                     }
-                    UpdateDialog(
-                        show = showUpdateDialog,
-                        update = updateInfo,
-                        onDismiss = onDismissUpdate,
-                        onUpdate = onStartUpdate,
-                    )
+                }
+            }
+
+            if (LocalUiStyle.current == UiStyle.COUI) {
+                CouiMainTabsShell(
+                    selectedIndex = current.ordinal,
+                    selectionActive = planSelectionActive,
+                    onSelectIndex = { index -> tabs.getOrNull(index)?.let(onSelectTab) },
+                    overlayContent = {
+                        UpdateDialog(
+                            show = showUpdateDialog,
+                            update = updateInfo,
+                            onDismiss = onDismissUpdate,
+                            onUpdate = onStartUpdate,
+                        )
+                    },
+                ) {
+                    pagerContent(Modifier.fillMaxSize())
+                }
+            } else {
+                BoxWithConstraints(Modifier.fillMaxSize()) {
+                    val useNavigationRail = maxWidth >= 600.dp
+                    Scaffold(
+                        bottomBar = {
+                            if (!useNavigationRail) {
+                                MainBottomBar(
+                                    selected = current,
+                                    onSelect = onSelectTab,
+                                    enabled = !planSelectionActive,
+                                )
+                            }
+                        },
+                        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                    ) { padding ->
+                        Row(
+                            modifier =
+                                Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize()
+                        ) {
+                            if (useNavigationRail) {
+                                MainNavigationRail(
+                                    selected = current,
+                                    onSelect = onSelectTab,
+                                    enabled = !planSelectionActive,
+                                )
+                            }
+                            pagerContent(Modifier.weight(1f).fillMaxHeight())
+                        }
+                        UpdateDialog(
+                            show = showUpdateDialog,
+                            update = updateInfo,
+                            onDismiss = onDismissUpdate,
+                            onUpdate = onStartUpdate,
+                        )
+                    }
                 }
             }
         }
@@ -682,15 +714,21 @@ private fun PageCardStack(
     modifier: Modifier = Modifier,
     entries: NavEntryBuilder.() -> Unit,
 ) {
+    val backgroundColor =
+        if (LocalUiStyle.current == UiStyle.COUI) {
+            CouiPageDefaults.themeColors().background
+        } else {
+            MiuixTheme.colorScheme.surface
+        }
     NavDisplay(
         backStack = backStack,
-        modifier = modifier.fillMaxSize().background(MiuixTheme.colorScheme.surface),
+        modifier = modifier.fillMaxSize().background(backgroundColor),
         onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },
         transition = CardTransition,
         effects =
             NavDisplayEffects(
                 cornerClipRadius = rememberNavSystemCornerRadius(),
-                backdropColor = MiuixTheme.colorScheme.surface,
+                backdropColor = backgroundColor,
             ),
         content = entries,
     )

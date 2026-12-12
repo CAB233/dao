@@ -36,11 +36,13 @@ import top.yukonga.miuix.kmp.popup.WindowDropdownDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import win.zuoye.dao.R
 import win.zuoye.dao.data.ShiftTemplate
+import win.zuoye.dao.data.UiStyle
 import win.zuoye.dao.ui.ShiftPalette
 import win.zuoye.dao.ui.components.DialogActions
 import win.zuoye.dao.ui.components.deviceCornerRadius
 import win.zuoye.dao.ui.components.localizedTimeRangeText
 import win.zuoye.dao.ui.components.rememberHoldDownSource
+import win.zuoye.dao.ui.theme.LocalUiStyle
 
 @Composable
 internal fun TemplatesStep(
@@ -54,6 +56,20 @@ internal fun TemplatesStep(
     editHoldDown: (ShiftTemplate) -> Boolean = { false },
     deleteHoldDown: (ShiftTemplate) -> Boolean = { false },
 ) {
+    if (LocalUiStyle.current == UiStyle.COUI) {
+        CouiTemplatesStep(
+            templates = templates,
+            onAdd = onAdd,
+            onEdit = onEdit,
+            onDelete = onDelete,
+            title = title,
+            showEditAction = showEditAction,
+            addHoldDown = addHoldDown,
+            editHoldDown = editHoldDown,
+            deleteHoldDown = deleteHoldDown,
+        )
+        return
+    }
     Column(Modifier.fillMaxWidth()) {
         if (title != null) {
             Row(
@@ -145,6 +161,16 @@ internal fun AssignmentRow(
     modifier: Modifier = Modifier,
     holdDownState: Boolean = false,
 ) {
+    if (LocalUiStyle.current == UiStyle.COUI) {
+        CouiAssignmentRow(
+            day = day,
+            template = template,
+            onClick = onClick,
+            modifier = modifier,
+            holdDownState = holdDownState,
+        )
+        return
+    }
     val interactionSource = rememberHoldDownSource(holdDownState)
     Row(
         modifier
@@ -193,6 +219,16 @@ internal fun TemplatePickDialog(
     onPick: (Long) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    if (LocalUiStyle.current == UiStyle.COUI) {
+        CouiTemplatePickDialog(
+            templates = templates,
+            currentId = currentId,
+            show = show,
+            onPick = onPick,
+            onDismiss = onDismiss,
+        )
+        return
+    }
     if (templates.isEmpty()) {
         OverlayDialog(
             cornerRadius = deviceCornerRadius(),
@@ -254,6 +290,16 @@ internal fun DeleteTemplateDialog(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
 ) {
+    if (LocalUiStyle.current == UiStyle.COUI) {
+        CouiDeleteTemplateDialog(
+            template = template,
+            inUse = inUse,
+            show = show,
+            onDismiss = onDismiss,
+            onConfirm = onConfirm,
+        )
+        return
+    }
     OverlayDialog(
         cornerRadius = deviceCornerRadius(),
         show = show,

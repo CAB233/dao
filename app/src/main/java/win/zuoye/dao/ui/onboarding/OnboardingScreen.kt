@@ -36,12 +36,14 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import win.zuoye.dao.R
 import win.zuoye.dao.data.PlanDocument
 import win.zuoye.dao.data.PlanShare
+import win.zuoye.dao.data.UiStyle
 import win.zuoye.dao.share.clipboardText
 import win.zuoye.dao.ui.components.rememberPlanImportActions
 import win.zuoye.dao.ui.scheme.SchemeEditScreen
 import win.zuoye.dao.ui.scheme.createDefaultScheme
+import win.zuoye.dao.ui.theme.LocalUiStyle
 
-private enum class CreateMethod(val titleRes: Int, val summaryRes: Int) {
+internal enum class CreateMethod(val titleRes: Int, val summaryRes: Int) {
     MANUAL(R.string.create_manual, R.string.create_manual_summary),
     CLIPBOARD(R.string.create_clipboard, R.string.create_clipboard_summary),
     QR_CODE(R.string.create_qr, R.string.create_qr_summary),
@@ -54,6 +56,15 @@ fun OnboardingScreen(
     onSaveDocument: (PlanDocument) -> Unit,
     onSkip: (() -> Unit)?,
 ) {
+    if (LocalUiStyle.current == UiStyle.COUI) {
+        CouiOnboardingScreen(
+            doc = doc,
+            onImportPlan = onImportPlan,
+            onSaveDocument = onSaveDocument,
+            onSkip = onSkip,
+        )
+        return
+    }
     val context = LocalContext.current
     val defaultPlanName = stringResource(R.string.default_plan_name, doc.schemes.size + 1)
     val defaultGroupName = stringResource(R.string.default_group_name, 1)

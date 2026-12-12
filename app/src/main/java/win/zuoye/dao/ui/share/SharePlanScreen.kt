@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,6 +34,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
@@ -57,16 +59,24 @@ import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import win.zuoye.dao.R
 import win.zuoye.dao.data.PlanDocument
 import win.zuoye.dao.data.PlanShareCodec
+import win.zuoye.dao.data.Scheme
+import win.zuoye.dao.data.UiStyle
 import win.zuoye.dao.data.toShare
 import win.zuoye.dao.share.ShareUtils
 import win.zuoye.dao.share.encodeQrCode
+import win.zuoye.dao.ui.theme.LocalUiStyle
 
-/** 分享配置：选择方案并生成二维码，或通过文本/系统分享导出。 */
+@Immutable
+internal data class SharePlanState(
+    val sortedSchemes: List<Scheme>,
+    val selectedScheme: Scheme?,
+    val payloadText: String?,
+    val shareText: String?,
+    val qrCode: ImageBitmap?,
+)
+
 @Composable
-fun SharePlanScreen(
-    doc: PlanDocument,
-    onBack: () -> Unit,
-) {
+internal fun KeepFullScreenBrightness() {
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
     DisposableEffect(activity) {
@@ -85,12 +95,14 @@ fun SharePlanScreen(
             }
         }
     }
-    val appName = stringResource(R.string.app_name)
-    val copiedMessage = stringResource(R.string.copied_plan)
-    val shareSubject = stringResource(R.string.share_subject, appName)
-    var selectedSchemeId by rememberSaveable {
-        mutableStateOf(doc.activeSchemeId ?: doc.schemes.firstOrNull()?.id)
-    }
+}
+
+@Composable
+internal fun rememberSharePlanState(
+    doc: PlanDocument,
+    selectedSchemeId: Long?,
+    shareSubject: String,
+): SharePlanState {
     val selectedScheme =
         doc.schemes.firstOrNull { it.id == selectedSchemeId }
             ?: doc.activeScheme()
@@ -107,6 +119,42 @@ fun SharePlanScreen(
     val shareText =
         remember(payloadText, shareSubject) { payloadText?.let { "$shareSubject\n$it" } }
     val qrCode = remember(payloadText) { payloadText?.let(::encodeQrCode) }
+    return remember(sortedSchemes, selectedScheme, payloadText, shareText, qrCode) {
+        SharePlanState(
+            sortedSchemes = sortedSchemes,
+            selectedScheme = selectedScheme,
+            payloadText = payloadText,
+            shareText = shareText,
+            qrCode = qrCode,
+        )
+    }
+}
+
+/** 分享配置：选择方案并生成二维码，或通过文本/系统分享导出。 */
+@Composable
+fun SharePlanScreen(
+    doc: PlanDocument,
+    onBack: () -> Unit,
+) {
+    if (LocalUiStyle.current == UiStyle.COUI) {
+        CouiSharePlanScreen(doc = doc, onBack = onBack)
+        return
+    }
+
+    val context = LocalContext.current
+    KeepFullScreenBrightness()
+    val appName = stringResource(R.string.app_name)
+    val copiedMessage = stringResource(R.string.copied_plan)
+    val shareSubject = stringResource(R.string.share_subject, appName)
+    var selectedSchemeId by rememberSaveable {
+        mutableStateOf(doc.activeSchemeId ?: doc.schemes.firstOrNull()?.id)
+    }
+    val state = rememberSharePlanState(doc, selectedSchemeId, shareSubject)
+    val selectedScheme = state.selectedScheme
+    val sortedSchemes = state.sortedSchemes
+    val payloadText = state.payloadText
+    val shareText = state.shareText
+    val qrCode = state.qrCode
     val scrollBehavior = MiuixScrollBehavior()
     Scaffold(
         topBar = {
@@ -260,7 +308,7 @@ fun SharePlanScreen(
     }
 }
 
-private fun Context.copyToClipboard(text: String) {
+internal fun Context.copyToClipboard(text: String) {
     val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
     clipboard.setPrimaryClip(ClipData.newPlainText(getString(R.string.share_clip_label), text))
 }

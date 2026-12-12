@@ -37,6 +37,12 @@
     <item>深色</item>
     <item>跟随系统</item>
   </string-array>
+  <string name="settings_ui_style">界面样式</string>
+  <string name="settings_ui_style_summary">切换应用界面设计风格</string>
+  <string-array name="ui_style_options">
+    <item>Miuix</item>
+    <item>COUI</item>
+  </string-array>
   <string name="settings_week_start">每周起始日</string>
   <string name="settings_week_start_summary">设置日历每周第一天</string>
   <string name="settings_calendar_view">节假日与农历</string>
@@ -168,6 +174,14 @@
   <string name="shift_end_time">结束时间</string>
   <string name="shift_next_day">次日%1$s</string>
   <string name="color_select">选择颜色</string>
+  <string name="color_presets">预设颜色</string>
+  <string name="color_hue">色相</string>
+  <string name="color_saturation">饱和度</string>
+  <string name="color_brightness">明度</string>
+  <string name="color_selected">已选颜色</string>
+  <string name="hour_label">时</string>
+  <string name="minute_label">分</string>
+  <string name="action_clear">清除</string>
   <string name="onboarding_title">新建倒班方案</string>
   <string name="create_method_prompt">选择添加方式</string>
   <string name="create_manual">手动添加</string>

@@ -103,6 +103,7 @@ import win.zuoye.dao.data.PlanDocument
 import win.zuoye.dao.data.Scheme
 import win.zuoye.dao.data.SchemeGroup
 import win.zuoye.dao.data.ShiftTemplate
+import win.zuoye.dao.data.UiStyle
 import win.zuoye.dao.data.Ymd
 import win.zuoye.dao.data.defaultGroup
 import win.zuoye.dao.data.primaryAnchorEpochDay
@@ -112,6 +113,7 @@ import win.zuoye.dao.ui.components.DialogActions
 import win.zuoye.dao.ui.components.TemplateEditorDialog
 import win.zuoye.dao.ui.components.deviceCornerRadius
 import win.zuoye.dao.ui.components.rememberFabVisible
+import win.zuoye.dao.ui.theme.LocalUiStyle
 
 private val PICKER_ITEM_HEIGHT = 48.dp
 
@@ -125,6 +127,18 @@ fun SchemeEditScreen(
     onDelete: () -> Unit,
     onboardingMode: Boolean = false,
 ) {
+    if (LocalUiStyle.current == UiStyle.COUI) {
+        CouiSchemeEditScreen(
+            doc = doc,
+            scheme = scheme,
+            autoFocusName = autoFocusName,
+            onBack = onBack,
+            onSave = onSave,
+            onDelete = onDelete,
+            onboardingMode = onboardingMode,
+        )
+        return
+    }
     val resources = LocalResources.current
     val isNewScheme = remember(scheme.id) { doc.schemes.none { it.id == scheme.id } }
     val initialDraft =
@@ -505,7 +519,7 @@ fun SchemeEditScreen(
 }
 
 @Stable
-private class SchemeEditDialogState(
+internal class SchemeEditDialogState(
     cycleDraftState: MutableState<String>,
     groupCountDraftState: MutableState<String>,
     editingGroupIndexState: MutableIntState,
@@ -565,7 +579,7 @@ private class SchemeEditDialogState(
 }
 
 @Composable
-private fun rememberSchemeEditDialogState(scheme: Scheme): SchemeEditDialogState {
+internal fun rememberSchemeEditDialogState(scheme: Scheme): SchemeEditDialogState {
     val cycleDraftState =
         rememberSaveable(scheme.id) { mutableStateOf(scheme.cycleDays.toString()) }
     val groupCountDraftState =
@@ -588,7 +602,7 @@ private fun rememberSchemeEditDialogState(scheme: Scheme): SchemeEditDialogState
 }
 
 @Composable
-private fun Modifier.clearFocusOnOutsideTap(
+internal fun Modifier.clearFocusOnOutsideTap(
     isFocused: () -> Boolean,
     targetBounds: () -> Rect,
 ): Modifier {
@@ -1016,6 +1030,16 @@ internal fun DefaultGroupDialog(
     onSelect: (Long) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    if (LocalUiStyle.current == UiStyle.COUI) {
+        CouiDefaultGroupDialog(
+            groups = groups,
+            currentId = currentId,
+            show = show,
+            onSelect = onSelect,
+            onDismiss = onDismiss,
+        )
+        return
+    }
     val entry =
         remember(groups, currentId, onSelect) {
             DropdownEntry(
@@ -1049,6 +1073,16 @@ internal fun AnchorDialog(
     onDismiss: () -> Unit,
     onConfirm: (Ymd) -> Unit,
 ) {
+    if (LocalUiStyle.current == UiStyle.COUI) {
+        CouiAnchorDialog(
+            anchor = anchor,
+            title = title,
+            show = show,
+            onDismiss = onDismiss,
+            onConfirm = onConfirm,
+        )
+        return
+    }
     var month by remember(anchor) { mutableIntStateOf(anchor.month) }
     var day by remember(anchor) { mutableIntStateOf(anchor.day) }
     LaunchedEffect(show, anchor) {

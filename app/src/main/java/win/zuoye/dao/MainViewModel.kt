@@ -21,6 +21,7 @@ import win.zuoye.dao.data.PlanDocument
 import win.zuoye.dao.data.PlanRepository
 import win.zuoye.dao.data.PlanShare
 import win.zuoye.dao.data.PlanStore
+import win.zuoye.dao.data.UiStyle
 import win.zuoye.dao.data.withoutSchemes
 import win.zuoye.dao.domain.ImportResult
 import win.zuoye.dao.domain.importPlan
@@ -147,6 +148,8 @@ class MainViewModel(
     fun saveDocument(document: PlanDocument) = mutate { document }
 
     fun skipOnboarding() = mutate { it.copy(onboardingDone = true) }
+
+    fun setUiStyle(style: UiStyle) = mutate { it.copy(uiStyle = style) }
 
     fun setDefaultGroup(schemeId: Long, groupId: Long) {
         mutate { current ->

@@ -72,6 +72,12 @@ enum class ThemeMode {
 }
 
 @Serializable
+enum class UiStyle {
+    MIUIX,
+    COUI,
+}
+
+@Serializable
 enum class UpdateChannel(val urlPrefix: String) {
     GITHUB(urlPrefix = ""),
     MIRROR(urlPrefix = "https://gh-proxy.com/"),
@@ -96,6 +102,7 @@ data class PlanDocument(
     val checkUpdatesOnLaunch: Boolean = true,
     val updateChannel: UpdateChannel = UpdateChannel.MIRROR,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val uiStyle: UiStyle = UiStyle.MIUIX,
 ) {
     fun activeScheme(): Scheme? = schemes.firstOrNull { it.id == activeSchemeId }
 

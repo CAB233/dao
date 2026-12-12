@@ -70,6 +70,7 @@ import win.zuoye.dao.data.PlanDocument
 import win.zuoye.dao.data.PlanShare
 import win.zuoye.dao.data.Scheme
 import win.zuoye.dao.data.SchemeGroup
+import win.zuoye.dao.data.UiStyle
 import win.zuoye.dao.data.Ymd
 import win.zuoye.dao.data.defaultGroup
 import win.zuoye.dao.data.usedIds
@@ -80,6 +81,7 @@ import win.zuoye.dao.ui.components.DialogActions
 import win.zuoye.dao.ui.components.deviceCornerRadius
 import win.zuoye.dao.ui.components.rememberFabVisible
 import win.zuoye.dao.ui.components.rememberPlanImportActions
+import win.zuoye.dao.ui.theme.LocalUiStyle
 
 /** 未指派班次占位 id（Scheme.dayTemplateIds 不含 null）。 */
 internal const val UNASSIGNED = 0L
@@ -124,6 +126,19 @@ fun PlanEditScreen(
     onSelectionChange: (Boolean) -> Unit = {},
     onEditScheme: (scheme: Scheme, autoFocusName: Boolean) -> Unit,
 ) {
+    if (LocalUiStyle.current == UiStyle.COUI) {
+        CouiPlanEditScreen(
+            doc = doc,
+            onBack = onBack,
+            onMutate = onMutate,
+            onImportPlan = onImportPlan,
+            showBackButton = showBackButton,
+            backEnabled = backEnabled,
+            onSelectionChange = onSelectionChange,
+            onEditScheme = onEditScheme,
+        )
+        return
+    }
     val context = LocalContext.current
     val defaultPlanName = stringResource(R.string.default_plan_name, doc.schemes.size + 1)
     val defaultGroupName = stringResource(R.string.default_group_name, 1)
@@ -362,7 +377,7 @@ fun PlanEditScreen(
     }
 }
 
-private fun PlanDocument.duplicateSchemes(ids: Set<Long>, copySuffix: String): PlanDocument {
+internal fun PlanDocument.duplicateSchemes(ids: Set<Long>, copySuffix: String): PlanDocument {
     val newIds = IdSource(usedIds())
     val copies =
         schemes

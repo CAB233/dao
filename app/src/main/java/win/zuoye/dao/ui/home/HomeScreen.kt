@@ -24,6 +24,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircleOutline
@@ -48,12 +49,14 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Calendar
@@ -87,12 +90,14 @@ import win.zuoye.dao.data.LunarStrings
 import win.zuoye.dao.data.PlanDocument
 import win.zuoye.dao.data.Scheme
 import win.zuoye.dao.data.ShiftTemplate
+import win.zuoye.dao.data.UiStyle
 import win.zuoye.dao.data.Ymd
 import win.zuoye.dao.data.defaultGroup
 import win.zuoye.dao.data.holidayNameRes
 import win.zuoye.dao.data.lunarDate
 import win.zuoye.dao.data.lunarLabel
 import win.zuoye.dao.data.stringRes
+import win.zuoye.dao.domain.ResolvedShift
 import win.zuoye.dao.domain.Roster
 import win.zuoye.dao.ui.HolidayPalette
 import win.zuoye.dao.ui.ShiftPalette
@@ -102,11 +107,12 @@ import win.zuoye.dao.ui.components.localizedTimeRangeText
 import win.zuoye.dao.ui.components.rememberHoldDownSource
 import win.zuoye.dao.ui.faded
 import win.zuoye.dao.ui.scheme.DefaultGroupDialog
+import win.zuoye.dao.ui.theme.LocalUiStyle
 
 /** 可浏览的月份范围：2000-01 .. 2100-12 */
-private const val BASE_YEAR = 2000
-private const val MONTH_COUNT = 101 * 12
-private const val OUT_OF_MONTH_FADE = 0.35f
+internal const val BASE_YEAR = 2000
+internal const val MONTH_COUNT = 101 * 12
+internal const val OUT_OF_MONTH_FADE = 0.35f
 
 @Composable
 fun HomeScreen(
@@ -115,15 +121,16 @@ fun HomeScreen(
     onOpenPlan: () -> Unit,
     onDefaultGroupChange: (Long, Long) -> Unit,
 ) {
-    var today by remember { mutableStateOf(Ymd.today()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            val current = Ymd.today()
-            if (current != today) today = current
-            val now = System.currentTimeMillis()
-            delay(60_000L - now % 60_000L + 50L)
-        }
+    if (LocalUiStyle.current == UiStyle.COUI) {
+        CouiHomeScreen(
+            doc = doc,
+            onSharePlan = onSharePlan,
+            onOpenPlan = onOpenPlan,
+            onDefaultGroupChange = onDefaultGroupChange,
+        )
+        return
     }
+    val today = rememberToday()
     val initialPage = (today.year - BASE_YEAR) * 12 + today.month - 1
     val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { MONTH_COUNT })
     val coroutineScope = rememberCoroutineScope()
@@ -138,23 +145,7 @@ fun HomeScreen(
     val isCurrentMonth = viewYear == today.year && viewMonth == today.month
     val showHolidays = doc.calendarViewMode.showHolidays
     val showLunar = doc.calendarViewMode.showLunar
-    val resources = LocalResources.current
-    val calendarStrings =
-        remember(resources) {
-            CalendarStrings(
-                weekdays = resources.getStringArray(R.array.weekday_short).toImmutableList(),
-                lunar =
-                    LunarStrings(
-                        months = resources.getStringArray(R.array.lunar_month_names).toList(),
-                        days = resources.getStringArray(R.array.lunar_day_names).toList(),
-                        leap = resources.getString(R.string.lunar_leap),
-                        format =
-                            resources.getString(R.string.lunar_date, "%1\$s", "%2\$s", "%3\$s"),
-                    ),
-                holidayNames =
-                    HOLIDAY_NAME_IDS.associateWith { resources.getString(it) }.toImmutableMap(),
-            )
-        }
+    val calendarStrings = rememberCalendarStrings()
     val weekStartDay = doc.weekStartDay.coerceIn(0, calendarStrings.weekdays.lastIndex)
 
     val roster = remember(doc) { Roster.of(doc) }
@@ -307,16 +298,13 @@ private fun HomeCalendarPane(
             val page = pagerState.currentPage
             val year = BASE_YEAR + page / 12
             val month = page % 12 + 1
-            val rowCount = monthRowCount(year, month, weekStartDay)
-            val cellWidth = ((maxWidth - 24.dp) / 7f).coerceAtLeast(0.dp)
-            val cellHeight = ((cellWidth - 3.dp) / 0.82f) + 3.dp
-            val pagerHeight = 24.dp + cellHeight * rowCount + 3.dp
+            val pagerHeight = monthPagerHeight(maxWidth, year, month, weekStartDay)
             HorizontalPager(
                 state = pagerState,
                 modifier = Modifier.fillMaxWidth().height(pagerHeight),
                 beyondViewportPageCount = 1,
             ) { pageIndex ->
-                MonthGrid(
+                MiuixMonthGrid(
                     roster = roster,
                     measurer = textMeasurer,
                     year = BASE_YEAR + pageIndex / 12,
@@ -378,28 +366,14 @@ private fun GroupsScheduleCard(
     ) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
             Text(
-                text =
-                    if (date == today) {
-                        stringResource(R.string.today_schedule)
-                    } else {
-                        stringResource(
-                            R.string.date_schedule,
-                            date.year,
-                            date.month,
-                            date.day,
-                            weekdays[date.weekdayIndex],
-                        )
-                    },
+                text = scheduleCardTitle(date = date, today = today, weekdays = weekdays),
                 style = MiuixTheme.textStyles.main,
                 fontWeight = FontWeight.SemiBold,
             )
             Spacer(Modifier.height(12.dp))
             holiday?.let {
                 Text(
-                    stringResource(
-                        if (it.isMakeupWorkday) R.string.makeup_workday else R.string.legal_holiday,
-                        stringResource(it.name.stringRes()),
-                    ),
+                    holidaySubtitle(it),
                     style = MiuixTheme.textStyles.footnote1,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
@@ -484,14 +458,7 @@ private fun RosterStatusCard(
     onClick: () -> Unit,
     onDefaultGroupChange: (Long, Long) -> Unit,
 ) {
-    var currentMinute by remember { mutableIntStateOf(currentMinuteOfDay()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            currentMinute = currentMinuteOfDay()
-            val now = System.currentTimeMillis()
-            delay(60_000L - now % 60_000L + 50L)
-        }
-    }
+    val currentMinute = rememberCurrentMinute()
     val activeScheme = doc.activeScheme()
     var showDefaultGroupDialog by remember(activeScheme?.id) { mutableStateOf(false) }
     // 保留打开时的方案，供弹窗关闭动画继续显示，并固定本次选择对应的方案 id。
@@ -501,24 +468,7 @@ private fun RosterStatusCard(
         remember(roster, today) {
             roster.resolve(today.epochDay) to roster.resolve(today.epochDay - 1)
         }
-    val isWorking =
-        todayShift?.template?.let { template ->
-            !template.isRest &&
-                if (template.crossesMidnight()) {
-                    currentMinute >= template.startMinute
-                } else {
-                    currentMinute in template.startMinute until template.endMinute
-                }
-        } == true ||
-            previousShift?.template?.let { template ->
-                !template.isRest && template.crossesMidnight() && currentMinute < template.endMinute
-            } == true
-    val status =
-        when {
-            isWorking -> RosterStatus.ON_SHIFT
-            todayShift?.template?.isRest == true -> RosterStatus.RESTING
-            else -> RosterStatus.OFF_WORK
-        }
+    val status = resolveRosterStatus(todayShift, previousShift, currentMinute)
     val currentGroupName = activeScheme?.defaultGroup()?.name
     val cycleDay = roster.cycleDay(today.epochDay)
     val hasActiveScheme = activeScheme != null
@@ -606,17 +556,112 @@ private fun RosterStatusCard(
     }
 }
 
-private fun currentMinuteOfDay(): Int =
+@Composable
+internal fun rememberToday(): Ymd {
+    var today by remember { mutableStateOf(Ymd.today()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            val current = Ymd.today()
+            if (current != today) today = current
+            val now = System.currentTimeMillis()
+            delay(60_000L - now % 60_000L + 50L)
+        }
+    }
+    return today
+}
+
+@Composable
+internal fun rememberCurrentMinute(): Int {
+    var currentMinute by remember { mutableIntStateOf(currentMinuteOfDay()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            currentMinute = currentMinuteOfDay()
+            val now = System.currentTimeMillis()
+            delay(60_000L - now % 60_000L + 50L)
+        }
+    }
+    return currentMinute
+}
+
+@Composable
+internal fun rememberCalendarStrings(): CalendarStrings {
+    val resources = LocalResources.current
+    return remember(resources) {
+        CalendarStrings(
+            weekdays = resources.getStringArray(R.array.weekday_short).toImmutableList(),
+            lunar =
+                LunarStrings(
+                    months = resources.getStringArray(R.array.lunar_month_names).toList(),
+                    days = resources.getStringArray(R.array.lunar_day_names).toList(),
+                    leap = resources.getString(R.string.lunar_leap),
+                    format = resources.getString(R.string.lunar_date, "%1\$s", "%2\$s", "%3\$s"),
+                ),
+            holidayNames =
+                HOLIDAY_NAME_IDS.associateWith { resources.getString(it) }.toImmutableMap(),
+        )
+    }
+}
+
+@Composable
+internal fun scheduleCardTitle(
+    date: Ymd,
+    today: Ymd,
+    weekdays: ImmutableList<String>,
+): String =
+    if (date == today) {
+        stringResource(R.string.today_schedule)
+    } else {
+        stringResource(
+            R.string.date_schedule,
+            date.year,
+            date.month,
+            date.day,
+            weekdays[date.weekdayIndex],
+        )
+    }
+
+@Composable
+internal fun holidaySubtitle(holiday: LegalHolidays.HolidayDay): String =
+    stringResource(
+        if (holiday.isMakeupWorkday) R.string.makeup_workday else R.string.legal_holiday,
+        stringResource(holiday.name.stringRes()),
+    )
+
+internal fun currentMinuteOfDay(): Int =
     Calendar.getInstance().run { get(Calendar.HOUR_OF_DAY) * 60 + get(Calendar.MINUTE) }
 
-private enum class RosterStatus {
+internal enum class RosterStatus {
     ON_SHIFT,
     RESTING,
     OFF_WORK,
 }
 
+internal fun resolveRosterStatus(
+    todayShift: ResolvedShift?,
+    previousShift: ResolvedShift?,
+    currentMinute: Int,
+): RosterStatus {
+    val isWorking =
+        todayShift?.template?.let { template ->
+            !template.isRest &&
+                if (template.crossesMidnight()) {
+                    currentMinute >= template.startMinute
+                } else {
+                    currentMinute in template.startMinute until template.endMinute
+                }
+        } == true ||
+            previousShift?.template?.let { template ->
+                !template.isRest && template.crossesMidnight() && currentMinute < template.endMinute
+            } == true
+    return when {
+        isWorking -> RosterStatus.ON_SHIFT
+        todayShift?.template?.isRest == true -> RosterStatus.RESTING
+        else -> RosterStatus.OFF_WORK
+    }
+}
+
 @Composable
-private fun MonthGrid(
+private fun MiuixMonthGrid(
     roster: Roster,
     measurer: TextMeasurer,
     year: Int,
@@ -630,20 +675,6 @@ private fun MonthGrid(
     onDayClick: (Ymd) -> Unit,
 ) {
     val colorScheme = MiuixTheme.colorScheme
-    val weekdays = strings.weekdays
-    val slots =
-        remember(roster, year, month, today, weekStartDay, strings, showHolidays, showLunar) {
-            buildMonthSlots(
-                roster = roster,
-                year = year,
-                month = month,
-                today = today,
-                weekStartDay = weekStartDay,
-                strings = strings,
-                showHolidays = showHolidays,
-                showLunar = showLunar,
-            )
-        }
     // MiuixTheme 会保留同一个 Colors 实例并更新内部字段，不能只用对象身份作为缓存键。
     val colors =
         remember(
@@ -659,21 +690,96 @@ private fun MonthGrid(
                 onSurfaceVariantSummary = colorScheme.onSurfaceVariantSummary,
             )
         }
-    val baseTextStyle = MiuixTheme.textStyles.main
-    val cellText = remember(colors, baseTextStyle) { CellTextStyles(colors, baseTextStyle) }
+    MonthGrid(
+        roster = roster,
+        measurer = measurer,
+        year = year,
+        month = month,
+        today = today,
+        weekStartDay = weekStartDay,
+        strings = strings,
+        showHolidays = showHolidays,
+        showLunar = showLunar,
+        selected = selected,
+        onDayClick = onDayClick,
+        colors = colors,
+        baseTextStyle = MiuixTheme.textStyles.main,
+        weekdayTextStyle = MiuixTheme.textStyles.footnote1,
+        modifier = Modifier.padding(horizontal = 12.dp),
+    ) { slot, cellText, cellMeasurer, heldDown, onClick, cellModifier ->
+        CalendarCell(
+            slot = slot,
+            text = cellText,
+            measurer = cellMeasurer,
+            heldDown = heldDown,
+            onClick = onClick,
+            modifier = cellModifier,
+        )
+    }
+}
 
-    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+@Composable
+internal fun MonthGrid(
+    roster: Roster,
+    measurer: TextMeasurer,
+    year: Int,
+    month: Int,
+    today: Ymd,
+    weekStartDay: Int,
+    strings: CalendarStrings,
+    showHolidays: Boolean,
+    showLunar: Boolean,
+    selected: Ymd?,
+    onDayClick: (Ymd) -> Unit,
+    colors: GridColors,
+    baseTextStyle: TextStyle,
+    weekdayTextStyle: TextStyle,
+    modifier: Modifier = Modifier,
+    cellContent:
+        @Composable
+        (
+            slot: DaySlot,
+            text: CellTextStyles,
+            measurer: TextMeasurer,
+            heldDown: Boolean,
+            onClick: (Ymd) -> Unit,
+            modifier: Modifier,
+        ) -> Unit,
+) {
+    val weekdays = strings.weekdays
+    val slots =
+        remember(roster, year, month, today, weekStartDay, strings, showHolidays, showLunar) {
+            buildMonthSlots(
+                roster = roster,
+                year = year,
+                month = month,
+                today = today,
+                weekStartDay = weekStartDay,
+                strings = strings,
+                showHolidays = showHolidays,
+                showLunar = showLunar,
+            )
+        }
+    val cellText = remember(colors, baseTextStyle) { CellTextStyles(colors, baseTextStyle) }
+    val resolvedWeekdayStyle =
+        remember(weekdayTextStyle, colors.onSurfaceVariantSummary) {
+            weekdayTextStyle.merge(
+                color = colors.onSurfaceVariantSummary,
+                textAlign = TextAlign.Center,
+            )
+        }
+
+    Column(modifier.fillMaxWidth()) {
         Row(
             Modifier.fillMaxWidth().padding(bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             repeat(7) { column ->
-                Text(
+                BasicText(
                     text = weekdays[(weekStartDay + column) % weekdays.size],
                     modifier = Modifier.weight(1f),
-                    textAlign = TextAlign.Center,
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = colorScheme.onSurfaceVariantSummary,
+                    style = resolvedWeekdayStyle,
+                    maxLines = 1,
                 )
             }
         }
@@ -681,13 +787,13 @@ private fun MonthGrid(
             Row(Modifier.fillMaxWidth()) {
                 repeat(7) { col ->
                     val slot = slots[row * 7 + col]
-                    CalendarCell(
-                        slot = slot,
-                        text = cellText,
-                        measurer = measurer,
-                        heldDown = selected == slot.date,
-                        onClick = onDayClick,
-                        modifier = Modifier.weight(1f),
+                    cellContent(
+                        slot,
+                        cellText,
+                        measurer,
+                        selected == slot.date,
+                        onDayClick,
+                        Modifier.weight(1f),
                     )
                 }
             }
@@ -697,7 +803,7 @@ private fun MonthGrid(
 }
 
 @Immutable
-private class DaySlot(
+internal class DaySlot(
     val date: Ymd,
     val template: ShiftTemplate?,
     val isToday: Boolean,
@@ -709,7 +815,7 @@ private class DaySlot(
 
 /** 日历配色，一屏读一次主题，避免 42 个格子各读一次 CompositionLocal */
 @Immutable
-private class GridColors(
+internal class GridColors(
     val surfaceVariant: Color,
     val onSurface: Color,
     val primary: Color,
@@ -717,7 +823,7 @@ private class GridColors(
 )
 
 @Immutable
-private class CellTextStyles(colors: GridColors, base: TextStyle) {
+internal class CellTextStyles(colors: GridColors, base: TextStyle) {
     val surfaceVariant = colors.surfaceVariant
     val onSurface = colors.onSurface
     val primary = colors.primary
@@ -745,17 +851,30 @@ private class CellTextStyles(colors: GridColors, base: TextStyle) {
     val name = base.merge(fontSize = 9.sp)
 }
 
-private val CELL_RADIUS = 8.dp
+internal val CELL_RADIUS = 8.dp
 
 /** 班次色淡底的不透明度：太淡在浅色/深色下都看不出配色，22% 时名称与日期仍分别有 ≥6.4:1、≥7.7:1 */
-private const val CELL_TINT_ALPHA = 0.22f
+internal const val CELL_TINT_ALPHA = 0.22f
 
-private fun monthRowCount(year: Int, month: Int, weekStartDay: Int): Int {
+internal fun monthRowCount(year: Int, month: Int, weekStartDay: Int): Int {
     val firstOffset = Math.floorMod(Ymd(year, month, 1).weekdayIndex - weekStartDay, 7)
     return (firstOffset + Ymd.daysInMonth(year, month) + 6) / 7
 }
 
-private fun buildMonthSlots(
+internal fun monthPagerHeight(
+    maxWidth: Dp,
+    year: Int,
+    month: Int,
+    weekStartDay: Int,
+    horizontalInset: Dp = 24.dp,
+): Dp {
+    val rowCount = monthRowCount(year, month, weekStartDay)
+    val cellWidth = ((maxWidth - horizontalInset) / 7f).coerceAtLeast(0.dp)
+    val cellHeight = ((cellWidth - 3.dp) / 0.82f) + 3.dp
+    return 24.dp + cellHeight * rowCount + 3.dp
+}
+
+internal fun buildMonthSlots(
     roster: Roster,
     year: Int,
     month: Int,
@@ -818,7 +937,7 @@ private fun buildMonthSlots(
 }
 
 @Immutable
-private data class CalendarStrings(
+internal data class CalendarStrings(
     val weekdays: ImmutableList<String>,
     val lunar: LunarStrings,
     val holidayNames: ImmutableMap<Int, String>,
@@ -851,15 +970,20 @@ private val HOLIDAY_NAME_IDS =
         R.string.holiday_thanksgiving,
     )
 
+@Immutable
+internal class MeasuredCellText(
+    val container: Color,
+    val dayLayout: TextLayoutResult,
+    val nameLayout: TextLayoutResult?,
+    val subLabelLayout: TextLayoutResult?,
+)
+
 @Composable
-private fun CalendarCell(
+internal fun rememberMeasuredCellText(
     slot: DaySlot,
     text: CellTextStyles,
     measurer: TextMeasurer,
-    onClick: (Ymd) -> Unit,
-    modifier: Modifier = Modifier,
-    heldDown: Boolean = false,
-) {
+): MeasuredCellText {
     val template = slot.template
     val shiftColor = template?.let { ShiftPalette.color(it.colorArgb) }
     val fade = slot.fade
@@ -897,6 +1021,66 @@ private fun CalendarCell(
         } else {
             null
         }
+    return remember(container, dayLayout, nameLayout, subLabelLayout) {
+        MeasuredCellText(
+            container = container,
+            dayLayout = dayLayout,
+            nameLayout = nameLayout,
+            subLabelLayout = subLabelLayout,
+        )
+    }
+}
+
+internal fun Modifier.drawMeasuredCellText(measured: MeasuredCellText): Modifier = drawWithCache {
+    val dayLayout = measured.dayLayout
+    val nameLayout = measured.nameLayout
+    val subLabelLayout = measured.subLabelLayout
+    val lineSpacing = 1.dp.toPx()
+    val totalHeight =
+        dayLayout.size.height +
+            (nameLayout?.let { lineSpacing + it.size.height } ?: 0f) +
+            (subLabelLayout?.let { lineSpacing + it.size.height } ?: 0f)
+    // 取整到整像素，贴近 Compose 布局的整数摆放（半像素会带来可见的字形差异）
+    val top = ((size.height - totalHeight) / 2f).roundToInt().toFloat()
+    val dayX = ((size.width - dayLayout.size.width) / 2f).roundToInt().toFloat()
+    var nextY = top + dayLayout.size.height
+    val nameX = nameLayout?.let { ((size.width - it.size.width) / 2f).roundToInt().toFloat() }
+    val nameY = nameLayout?.let {
+        val y = nextY + lineSpacing
+        nextY = y + it.size.height
+        y
+    }
+    val subLabelX = subLabelLayout?.let {
+        ((size.width - it.size.width) / 2f).roundToInt().toFloat()
+    }
+    val subLabelY = subLabelLayout?.let {
+        val y = nextY + lineSpacing
+        nextY = y + it.size.height
+        y
+    }
+
+    onDrawBehind {
+        drawText(dayLayout, topLeft = Offset(dayX, top))
+        if (nameLayout != null && nameX != null && nameY != null) {
+            drawText(nameLayout, topLeft = Offset(nameX, nameY))
+        }
+        if (subLabelLayout != null && subLabelX != null && subLabelY != null) {
+            drawText(subLabelLayout, topLeft = Offset(subLabelX, subLabelY))
+        }
+    }
+}
+
+@Composable
+private fun CalendarCell(
+    slot: DaySlot,
+    text: CellTextStyles,
+    measurer: TextMeasurer,
+    onClick: (Ymd) -> Unit,
+    modifier: Modifier = Modifier,
+    heldDown: Boolean = false,
+) {
+    val fade = slot.fade
+    val measured = rememberMeasuredCellText(slot, text, measurer)
     val todayBorder =
         if (slot.isToday) {
             Modifier.squircleBorder(width = 2.dp, color = text.primary, cornerRadius = CELL_RADIUS)
@@ -909,45 +1093,9 @@ private fun CalendarCell(
         modifier
             .padding(1.5.dp)
             .aspectRatio(0.82f)
-            .squircleSurface(color = container, cornerRadius = CELL_RADIUS)
+            .squircleSurface(color = measured.container, cornerRadius = CELL_RADIUS)
             .then(todayBorder)
-            .drawWithCache {
-                val lineSpacing = 1.dp.toPx()
-                val totalHeight =
-                    dayLayout.size.height +
-                        (nameLayout?.let { lineSpacing + it.size.height } ?: 0f) +
-                        (subLabelLayout?.let { lineSpacing + it.size.height } ?: 0f)
-                // 取整到整像素，贴近 Compose 布局的整数摆放（半像素会带来可见的字形差异）
-                val top = ((size.height - totalHeight) / 2f).roundToInt().toFloat()
-                val dayX = ((size.width - dayLayout.size.width) / 2f).roundToInt().toFloat()
-                var nextY = top + dayLayout.size.height
-                val nameX = nameLayout?.let {
-                    ((size.width - it.size.width) / 2f).roundToInt().toFloat()
-                }
-                val nameY = nameLayout?.let {
-                    val y = nextY + lineSpacing
-                    nextY = y + it.size.height
-                    y
-                }
-                val subLabelX = subLabelLayout?.let {
-                    ((size.width - it.size.width) / 2f).roundToInt().toFloat()
-                }
-                val subLabelY = subLabelLayout?.let {
-                    val y = nextY + lineSpacing
-                    nextY = y + it.size.height
-                    y
-                }
-
-                onDrawBehind {
-                    drawText(dayLayout, topLeft = Offset(dayX, top))
-                    if (nameLayout != null && nameX != null && nameY != null) {
-                        drawText(nameLayout, topLeft = Offset(nameX, nameY))
-                    }
-                    if (subLabelLayout != null && subLabelX != null && subLabelY != null) {
-                        drawText(subLabelLayout, topLeft = Offset(subLabelX, subLabelY))
-                    }
-                }
-            }
+            .drawMeasuredCellText(measured)
             .clickable(
                 interactionSource = interactionSource,
                 indication = LocalIndication.current,

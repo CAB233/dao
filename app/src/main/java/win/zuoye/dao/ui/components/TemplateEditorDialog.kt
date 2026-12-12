@@ -46,7 +46,9 @@ import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import win.zuoye.dao.R
 import win.zuoye.dao.data.ShiftTemplate
+import win.zuoye.dao.data.UiStyle
 import win.zuoye.dao.ui.ShiftPalette
+import win.zuoye.dao.ui.theme.LocalUiStyle
 
 @Composable
 internal fun TemplateEditorDialog(
@@ -57,6 +59,16 @@ internal fun TemplateEditorDialog(
         (name: String, startMinute: Int, endMinute: Int, colorArgb: Int, isRest: Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    if (LocalUiStyle.current == UiStyle.COUI) {
+        CouiTemplateEditorDialog(
+            show = show,
+            existing = existing,
+            usedColors = usedColors,
+            onSave = onSave,
+            onDismiss = onDismiss,
+        )
+        return
+    }
     val defaultRestName = stringResource(R.string.shift_rest)
     val surfaceContainer = MiuixTheme.colorScheme.surfaceContainer
 

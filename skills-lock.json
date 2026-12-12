@@ -1,23 +1,30 @@
 {
-  "version": 2,
   "skills": {
+    "coui-kit": {
+      "commit": "dc7485a9826e9e999acf2a33bb1a193033115940",
+      "computedHash": "8d730d232d694c91a30c9e4ed2032406cda317f083600d39eea54a814c3d7657",
+      "skillPath": "skills/coui-kit/SKILL.md",
+      "source": "ItosEO/COUI-Kit",
+      "sourceType": "github"
+    },
     "git-commit": {
-      "source": "github/awesome-copilot",
-      "sourceType": "github",
+      "computedHash": "90716f49501831c6c0679509b295495021eae83923d6a39035ce7c2d9cd2e8f2",
       "skillPath": "skills/git-commit/SKILL.md",
-      "computedHash": "90716f49501831c6c0679509b295495021eae83923d6a39035ce7c2d9cd2e8f2"
+      "source": "github/awesome-copilot",
+      "sourceType": "github"
     },
     "miuix-ui": {
-      "source": "cyf112233/miuix-agent-skill",
-      "sourceType": "github",
+      "computedHash": "d65b351626dc38cc493454f572fed61e0f405f6f1bdd8eafb0ae5b37fa8e5034",
       "skillPath": "SKILL.md",
-      "computedHash": "d65b351626dc38cc493454f572fed61e0f405f6f1bdd8eafb0ae5b37fa8e5034"
+      "source": "cyf112233/miuix-agent-skill",
+      "sourceType": "github"
     },
     "r8-analyzer": {
-      "source": "android/skills",
-      "sourceType": "github",
+      "computedHash": "7139e6cfb74aca9174eedf11d04b203b6cb908031a3171485ce4ddceb2b73f95",
       "skillPath": "performance/r8-analyzer/SKILL.md",
-      "computedHash": "7139e6cfb74aca9174eedf11d04b203b6cb908031a3171485ce4ddceb2b73f95"
+      "source": "android/skills",
+      "sourceType": "github"
     }
-  }
+  },
+  "version": 2
 }

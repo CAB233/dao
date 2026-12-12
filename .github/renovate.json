@@ -1,0 +1,190 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    ":dependencyDashboard",
+    ":semanticCommitTypeAll(chore)"
+  ],
+  "semanticCommits": "enabled",
+  "labels": [
+    "dependencies"
+  ],
+  "gradle": {
+    "managerFilePatterns": [
+      "/(^|/)build\\.gradle\\.kts$/",
+      "/(^|/)settings\\.gradle\\.kts$/",
+      "/(^|/)gradle/libs\\.versions\\.toml$/"
+    ]
+  },
+  "github-actions": {
+    "managerFilePatterns": [
+      "/^\\.github/workflows/.*\\.ya?ml$/"
+    ]
+  },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Track native ZXing-C++ version pinned in the Gradle version catalog",
+      "managerFilePatterns": [
+        "/(^|/)gradle/libs\\.versions\\.toml$/"
+      ],
+      "matchStrings": [
+        "zxingCpp\\s*=\\s*\"(?<currentValue>[^\"]+)\""
+      ],
+      "depNameTemplate": "zxing-cpp/zxing-cpp",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.+)$"
+    },
+    {
+      "customType": "regex",
+      "description": "Keep AboutLibraries metadata for ZXing-C++ in sync with gradle/libs.versions.toml",
+      "managerFilePatterns": [
+        "/(^|/)app/config/libraries/zxing_cpp\\.json$/"
+      ],
+      "matchStrings": [
+        "\"artifactVersion\"\\s*:\\s*\"(?<currentValue>[^\"]+)\""
+      ],
+      "depNameTemplate": "zxing-cpp/zxing-cpp",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.+)$"
+    }
+  ],
+  "packageRules": [
+    {
+      "matchManagers": [
+        "github-actions"
+      ],
+      "semanticCommitType": "ci",
+      "groupName": "GitHub Actions",
+      "groupSlug": "github-actions"
+    },
+    {
+      "description": "Keep AGP isolated from library updates so Gradle wrapper and compileSdk compatibility can be verified independently",
+      "matchManagers": [
+        "gradle"
+      ],
+      "matchPackageNames": [
+        "com.android.{/,}**"
+      ],
+      "semanticCommitType": "build",
+      "groupName": "Android Gradle Plugin",
+      "groupSlug": "android-gradle-plugin"
+    },
+    {
+      "matchManagers": [
+        "gradle-wrapper"
+      ],
+      "semanticCommitType": "build"
+    },
+    {
+      "description": "Keep Kotlin Gradle plugins and kotlinx libraries aligned",
+      "matchManagers": [
+        "gradle"
+      ],
+      "matchPackageNames": [
+        "org.jetbrains.kotlin{/,}**",
+        "org.jetbrains.kotlinx{/,}**"
+      ],
+      "groupName": "Kotlin Ecosystem",
+      "groupSlug": "kotlin-ecosystem"
+    },
+    {
+      "matchManagers": [
+        "gradle"
+      ],
+      "matchPackageNames": [
+        "androidx.work{/,}**",
+        "androidx.datastore{/,}**"
+      ],
+      "groupName": "AndroidX Architecture & Data",
+      "groupSlug": "androidx-arch"
+    },
+    {
+      "description": "Group core, lifecycle (runtime-ktx/compose/viewmodel), and CameraX together so shared version catalog refs stay in one PR",
+      "matchManagers": [
+        "gradle"
+      ],
+      "matchPackageNames": [
+        "androidx.core{/,}**",
+        "androidx.lifecycle{/,}**",
+        "androidx.camera{/,}**"
+      ],
+      "groupName": "AndroidX Core & UI",
+      "groupSlug": "androidx-core-ui"
+    },
+    {
+      "matchManagers": [
+        "gradle"
+      ],
+      "matchPackageNames": [
+        "androidx.compose{/,}**",
+        "androidx.activity{/,}**",
+        "androidx.navigationevent{/,}**",
+        "com.composables:icons-lucide-cmp"
+      ],
+      "groupName": "Compose Ecosystem",
+      "groupSlug": "compose-ecosystem"
+    },
+    {
+      "description": "Keep all Miuix modules on the same version",
+      "matchManagers": [
+        "gradle"
+      ],
+      "matchPackageNames": [
+        "top.yukonga.miuix{/,}**"
+      ],
+      "groupName": "Miuix",
+      "groupSlug": "miuix"
+    },
+    {
+      "description": "Keep coui and coui-icons on the same version (requires compileSdk 37.1+ and AGP 9.1+)",
+      "matchManagers": [
+        "gradle"
+      ],
+      "matchPackageNames": [
+        "io.github.itoseo:coui",
+        "io.github.itoseo:coui-*"
+      ],
+      "groupName": "COUI-Kit",
+      "groupSlug": "coui-kit"
+    },
+    {
+      "matchManagers": [
+        "gradle"
+      ],
+      "matchPackageNames": [
+        "io.nayuki:qrcodegen",
+        "cn.6tail:tyme4kt"
+      ],
+      "groupName": "Utility Libraries",
+      "groupSlug": "utility-libraries"
+    },
+    {
+      "description": "Keep AboutLibraries core and plugin versions in sync alongside Gradle build tooling",
+      "matchManagers": [
+        "gradle"
+      ],
+      "matchPackageNames": [
+        "org.gradle.toolchains.foojay-resolver-convention",
+        "com.mikepenz{/,}**",
+        "com.ncorti.ktfmt.gradle"
+      ],
+      "groupName": "Build Plugins & Tooling",
+      "groupSlug": "build-plugins-tooling"
+    },
+    {
+      "matchManagers": [
+        "custom.regex"
+      ],
+      "semanticCommitType": "build",
+      "groupName": "ZXing-C++",
+      "groupSlug": "zxing-cpp"
+    },
+    {
+      "matchPackageNames": [
+        "/.*/"
+      ],
+      "allowedVersions": "!/[-+][Ss][Nn][Aa][Pp][Ss][Hh][Oo][Tt]/"
+    }
+  ]
+}

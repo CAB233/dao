@@ -87,7 +87,7 @@ fun PlanDocument.importPlan(
                     groups = remappedGroups,
                     defaultGroupId = remappedGroups[incomingDefaultIndex].id,
                     createdAt = now + schemesAdded,
-                )
+                ),
             )
         schemeIdMap[incoming.id] = id
         schemesAdded++

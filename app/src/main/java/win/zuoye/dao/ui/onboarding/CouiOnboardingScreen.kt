@@ -91,7 +91,7 @@ internal fun CouiOnboardingScreen(
                     savedDocument.copy(
                         activeSchemeId = manualScheme.id,
                         onboardingDone = true,
-                    )
+                    ),
                 )
             },
             onDelete = {},
@@ -107,7 +107,7 @@ internal fun CouiOnboardingScreen(
         modifier =
             Modifier.fillMaxSize()
                 .background(colors.background)
-                .windowInsetsPadding(rememberCouiImeInsets())
+                .windowInsetsPadding(rememberCouiImeInsets()),
     ) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),

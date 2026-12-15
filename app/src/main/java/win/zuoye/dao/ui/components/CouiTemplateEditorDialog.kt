@@ -126,7 +126,7 @@ internal fun CouiTemplateEditorDialog(
         onDismissRequest = onDismiss,
         title =
             stringResource(
-                if (shownIsEdit) R.string.shift_edit_title else R.string.shift_add_title
+                if (shownIsEdit) R.string.shift_edit_title else R.string.shift_add_title,
             ),
         message = stringResource(R.string.shift_editor_summary),
         confirmAction =
@@ -227,7 +227,7 @@ internal fun CouiTemplateEditorDialog(
         show = show && !isRest && showTimeDialog,
         title =
             stringResource(
-                if (shownEditingEnd) R.string.shift_end_time else R.string.shift_start_time
+                if (shownEditingEnd) R.string.shift_end_time else R.string.shift_start_time,
             ),
         currentMinute = if (editingEnd) endMinute else startMinute,
         onDismiss = { showTimeDialog = false },
@@ -279,7 +279,7 @@ private fun CouiColorDotButton(
             modifier =
                 Modifier.size(24.dp)
                     .background(ShiftPalette.color(colorArgb), CircleShape)
-                    .border(1.dp, CouiTheme.colorScheme.outlineVariant, CircleShape)
+                    .border(1.dp, CouiTheme.colorScheme.outlineVariant, CircleShape),
         )
     }
 }
@@ -447,7 +447,7 @@ private fun CouiColorDialog(
                         Modifier.size(40.dp)
                             .clip(previewShape)
                             .background(selectedColor, previewShape)
-                            .border(1.dp, CouiTheme.colorScheme.outlineVariant, previewShape)
+                            .border(1.dp, CouiTheme.colorScheme.outlineVariant, previewShape),
                 )
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {

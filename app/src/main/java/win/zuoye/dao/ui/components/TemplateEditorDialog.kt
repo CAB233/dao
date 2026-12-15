@@ -105,7 +105,7 @@ internal fun TemplateEditorDialog(
         show = show,
         title =
             stringResource(
-                if (existing == null) R.string.shift_add_title else R.string.shift_edit_title
+                if (existing == null) R.string.shift_add_title else R.string.shift_edit_title,
             ),
         summary = stringResource(R.string.shift_editor_summary),
         onDismissRequest = onDismiss,
@@ -121,7 +121,7 @@ internal fun TemplateEditorDialog(
                         IconButton(onClick = { showColorDialog = true }) {
                             Box(
                                 Modifier.size(24.dp)
-                                    .background(ShiftPalette.color(color), CircleShape)
+                                    .background(ShiftPalette.color(color), CircleShape),
                             )
                         }
                     },

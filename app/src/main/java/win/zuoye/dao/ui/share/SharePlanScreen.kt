@@ -198,7 +198,7 @@ fun SharePlanScreen(
                 item { SmallTitle(text = stringResource(R.string.share_select_plan)) }
                 item {
                     Card(
-                        Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)
+                        Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp),
                     ) {
                         sortedSchemes.forEach { scheme ->
                             val selected = scheme.id == selectedScheme?.id
@@ -229,7 +229,7 @@ fun SharePlanScreen(
                 item { SmallTitle(text = stringResource(R.string.share_scan)) }
                 item {
                     Card(
-                        Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)
+                        Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp),
                     ) {
                         Column(
                             Modifier.fillMaxWidth().padding(16.dp),
@@ -251,7 +251,7 @@ fun SharePlanScreen(
                                                 color = MiuixTheme.colorScheme.surface,
                                                 cornerRadius = 12.dp,
                                             )
-                                            .padding(8.dp)
+                                            .padding(8.dp),
                                     ) {
                                         Image(
                                             bitmap = qrCode,
@@ -275,7 +275,7 @@ fun SharePlanScreen(
                 item { SmallTitle(text = stringResource(R.string.share_other_methods)) }
                 item {
                     Card(
-                        Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)
+                        Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp),
                     ) {
                         BasicComponent(
                             title = stringResource(R.string.copy_clipboard),

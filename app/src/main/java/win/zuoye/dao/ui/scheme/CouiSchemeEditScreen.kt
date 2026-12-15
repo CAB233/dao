@@ -152,7 +152,7 @@ internal fun CouiSchemeEditScreen(
                 schemes =
                     draftDocument.schemes
                         .map { if (it.id == draftScheme.id) transform(it) else it }
-                        .toImmutableList()
+                        .toImmutableList(),
             )
     }
 
@@ -169,7 +169,7 @@ internal fun CouiSchemeEditScreen(
                             .map {
                                 if (it.id == draftScheme.id) it.copy(name = normalizedName) else it
                             }
-                            .toImmutableList()
+                            .toImmutableList(),
                 )
             }
         onSave(savedDocument)
@@ -251,8 +251,8 @@ internal fun CouiSchemeEditScreen(
                                     endMinute = end,
                                     colorArgb = color,
                                     isRest = isRest,
-                                )
-                            )
+                                ),
+                            ),
                 )
             } else {
                 draftDocument.copy(
@@ -271,7 +271,7 @@ internal fun CouiSchemeEditScreen(
                                     it
                                 }
                             }
-                            .toImmutableList()
+                            .toImmutableList(),
                 )
             }
         dialogState.showTemplateEditor = false
@@ -296,7 +296,7 @@ internal fun CouiSchemeEditScreen(
         modifier =
             Modifier.fillMaxSize()
                 .background(colors.background)
-                .windowInsetsPadding(rememberCouiImeInsets())
+                .windowInsetsPadding(rememberCouiImeInsets()),
     ) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
@@ -344,7 +344,7 @@ internal fun CouiSchemeEditScreen(
                     .clearFocusOnOutsideTap(
                         isFocused = { nameFieldFocused },
                         targetBounds = { nameFieldBounds },
-                    )
+                    ),
             ) {
                 Column(Modifier.widthIn(max = 760.dp).fillMaxSize().align(Alignment.TopCenter)) {
                     CouiLabeledNameRow(
@@ -380,7 +380,7 @@ internal fun CouiSchemeEditScreen(
                             .couiVerticalScroll(
                                 state = contentScrollState,
                                 overscrollEffect = overscrollEffect,
-                            )
+                            ),
                     ) {
                         when (tabIndex) {
                             0 ->
@@ -469,7 +469,7 @@ internal fun CouiSchemeEditScreen(
                         dayTemplateIds =
                             current.dayTemplateIds
                                 .mapIndexed { index, id -> if (index == day) templateId else id }
-                                .toImmutableList()
+                                .toImmutableList(),
                     )
                 }
                 dialogState.pickingDay = -1
@@ -480,7 +480,7 @@ internal fun CouiSchemeEditScreen(
                         templates =
                             draftDocument.templates
                                 .filterNot { it.id == template.id }
-                                .toImmutableList()
+                                .toImmutableList(),
                     )
                 dialogState.deleteTemplate = null
             },
@@ -798,7 +798,7 @@ private fun CouiSchemeEditDialogs(
                 ?: stringResource(R.string.action_delete),
         message =
             stringResource(
-                if (deleteInUse) R.string.delete_shift_in_use else R.string.delete_irreversible
+                if (deleteInUse) R.string.delete_shift_in_use else R.string.delete_irreversible,
             ),
         confirmText = stringResource(R.string.action_delete),
         destructive = true,
@@ -961,8 +961,8 @@ internal fun CouiDefaultGroupDialog(
                     CouiDialogAction(
                         text = stringResource(R.string.action_cancel),
                         onClick = onDismiss,
-                    )
-                )
+                    ),
+                ),
             ),
     )
 }

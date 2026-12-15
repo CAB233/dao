@@ -123,7 +123,8 @@ internal class WidgetRenderInputs(
                 groupsToday = context.getString(R.string.widget_groups_today),
                 emptyGroupMessage =
                     context.getString(
-                        if (document.activeScheme() == null) R.string.no_plan else R.string.no_group
+                        if (document.activeScheme() == null) R.string.no_plan
+                        else R.string.no_group,
                     ),
             )
         }

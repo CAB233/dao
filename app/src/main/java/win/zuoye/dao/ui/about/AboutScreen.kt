@@ -161,7 +161,7 @@ fun AboutScreen(
                     Spacer(
                         Modifier.fillMaxWidth().height(AboutHeroHeight).onSizeChanged {
                             heroHeightPx = it.height
-                        }
+                        },
                     )
                 }
                 item(key = "about_content") {
@@ -170,7 +170,7 @@ fun AboutScreen(
                             modifier =
                                 Modifier.fillMaxWidth()
                                     .padding(horizontal = 12.dp)
-                                    .padding(top = 12.dp, bottom = 12.dp)
+                                    .padding(top = 12.dp, bottom = 12.dp),
                         ) {
                             ArrowPreference(
                                 title = stringResource(R.string.about_source),

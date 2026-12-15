@@ -174,7 +174,7 @@ fun SchemeEditScreen(
                 schemes =
                     draftDocument.schemes
                         .map { if (it.id == draftScheme.id) transform(it) else it }
-                        .toImmutableList()
+                        .toImmutableList(),
             )
     }
 
@@ -191,7 +191,7 @@ fun SchemeEditScreen(
                             .map {
                                 if (it.id == draftScheme.id) it.copy(name = normalizedName) else it
                             }
-                            .toImmutableList()
+                            .toImmutableList(),
                 )
             }
         onSave(savedDocument)
@@ -273,8 +273,8 @@ fun SchemeEditScreen(
                                     endMinute = end,
                                     colorArgb = color,
                                     isRest = isRest,
-                                )
-                            )
+                                ),
+                            ),
                 )
             } else {
                 draftDocument.copy(
@@ -293,7 +293,7 @@ fun SchemeEditScreen(
                                     it
                                 }
                             }
-                            .toImmutableList()
+                            .toImmutableList(),
                 )
             }
         dialogState.showTemplateEditor = false
@@ -357,7 +357,7 @@ fun SchemeEditScreen(
                 .clearFocusOnOutsideTap(
                     isFocused = { nameFieldFocused },
                     targetBounds = { nameFieldBounds },
-                )
+                ),
         ) {
             Column(Modifier.widthIn(max = 760.dp).fillMaxSize().align(Alignment.TopCenter)) {
                 LabeledTextField(
@@ -403,7 +403,7 @@ fun SchemeEditScreen(
                         .overScrollVertical()
                         .scrollEndHaptic()
                         .nestedScroll(scrollBehavior.nestedScrollConnection)
-                        .verticalScroll(contentScrollState, overscrollEffect = null)
+                        .verticalScroll(contentScrollState, overscrollEffect = null),
                 ) {
                     when (tabIndex) {
                         0 ->
@@ -455,14 +455,14 @@ fun SchemeEditScreen(
                         Card(
                             Modifier.fillMaxWidth()
                                 .padding(horizontal = 12.dp)
-                                .padding(top = 4.dp, bottom = 12.dp)
+                                .padding(top = 4.dp, bottom = 12.dp),
                         ) {
                             BasicComponent(
                                 title = stringResource(R.string.plan_delete),
                                 summary = stringResource(R.string.delete_irreversible),
                                 titleColor =
                                     BasicComponentDefaults.titleColor(
-                                        color = MiuixTheme.colorScheme.error
+                                        color = MiuixTheme.colorScheme.error,
                                     ),
                                 holdDownState = dialogState.showDeleteScheme,
                                 onClick = { dialogState.showDeleteScheme = true },
@@ -495,7 +495,7 @@ fun SchemeEditScreen(
                         dayTemplateIds =
                             current.dayTemplateIds
                                 .mapIndexed { index, id -> if (index == day) templateId else id }
-                                .toImmutableList()
+                                .toImmutableList(),
                     )
                 }
                 dialogState.pickingDay = -1
@@ -506,7 +506,7 @@ fun SchemeEditScreen(
                         templates =
                             draftDocument.templates
                                 .filterNot { it.id == template.id }
-                                .toImmutableList()
+                                .toImmutableList(),
                     )
                 dialogState.deleteTemplate = null
             },
@@ -840,7 +840,7 @@ private fun GroupEditorDialog(
                 label = stringResource(R.string.group_name),
                 colors =
                     TextFieldDefaults.textFieldColors(
-                        backgroundColor = MiuixTheme.colorScheme.surfaceContainer
+                        backgroundColor = MiuixTheme.colorScheme.surfaceContainer,
                     ),
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -1050,7 +1050,7 @@ internal fun DefaultGroupDialog(
                             selected = group.id == currentId,
                             onClick = { onSelect(group.id) },
                         )
-                    }
+                    },
             )
         }
     WindowDropdownDialog(

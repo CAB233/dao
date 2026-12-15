@@ -52,7 +52,7 @@ fun AppTheme(
                                 ThemeMode.LIGHT -> ColorSchemeMode.Light
                                 ThemeMode.DARK -> ColorSchemeMode.Dark
                                 ThemeMode.SYSTEM -> ColorSchemeMode.System
-                            }
+                            },
                     )
                 }
             MiuixTheme(controller = controller, content = content)

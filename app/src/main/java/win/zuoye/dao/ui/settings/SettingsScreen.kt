@@ -151,7 +151,7 @@ fun SettingsScreen(
                 item { SmallTitle(text = stringResource(R.string.settings_section_appearance)) }
                 item {
                     Card(
-                        Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)
+                        Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp),
                     ) {
                         OverlayDropdownPreference(
                             title = stringResource(R.string.settings_theme_mode),
@@ -206,14 +206,14 @@ fun SettingsScreen(
                         Card(
                             Modifier.fillMaxWidth()
                                 .padding(horizontal = 12.dp)
-                                .padding(bottom = 12.dp)
+                                .padding(bottom = 12.dp),
                         ) {
                             when (download) {
                                 is UpdateDownloadState.Running ->
                                     BasicComponent(
                                         title =
                                             stringResource(
-                                                R.string.update_notification_downloading_title
+                                                R.string.update_notification_downloading_title,
                                             ),
                                         summary =
                                             download.progress?.let {
@@ -224,7 +224,7 @@ fun SettingsScreen(
                                                 )
                                             }
                                                 ?: stringResource(
-                                                    R.string.update_notification_downloading
+                                                    R.string.update_notification_downloading,
                                                 ),
                                         startAction = { SettingsIcon(Icons.Rounded.Downloading) },
                                     )
@@ -232,7 +232,7 @@ fun SettingsScreen(
                                     ArrowPreference(
                                         title =
                                             stringResource(
-                                                R.string.update_notification_complete_title
+                                                R.string.update_notification_complete_title,
                                             ),
                                         summary = stringResource(R.string.update_install_action),
                                         startAction = { SettingsIcon(Icons.Rounded.DownloadDone) },
@@ -242,7 +242,7 @@ fun SettingsScreen(
                                     ArrowPreference(
                                         title =
                                             stringResource(
-                                                R.string.update_notification_failed_title
+                                                R.string.update_notification_failed_title,
                                             ),
                                         summary = stringResource(R.string.update_download_failed),
                                         startAction = { SettingsIcon(Icons.Rounded.Refresh) },
@@ -258,7 +258,7 @@ fun SettingsScreen(
                         Card(
                             Modifier.fillMaxWidth()
                                 .padding(horizontal = 12.dp)
-                                .padding(bottom = 12.dp)
+                                .padding(bottom = 12.dp),
                         ) {
                             BasicComponent(
                                 title = stringResource(R.string.update_available_title),
@@ -281,7 +281,7 @@ fun SettingsScreen(
                 }
                 item {
                     Card(
-                        Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)
+                        Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp),
                     ) {
                         SwitchPreference(
                             checked = doc.checkUpdatesOnLaunch,
@@ -307,7 +307,7 @@ fun SettingsScreen(
                 item { SmallTitle(text = stringResource(R.string.settings_section_other)) }
                 item {
                     Card(
-                        Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)
+                        Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp),
                     ) {
                         ArrowPreference(
                             title = stringResource(R.string.settings_about),

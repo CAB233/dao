@@ -109,7 +109,7 @@ internal fun PlanDocument.createDefaultScheme(
                     id = groupId,
                     name = groupName,
                     anchorEpochDay = Ymd.today().epochDay,
-                )
+                ),
             ),
         defaultGroupId = groupId,
     )

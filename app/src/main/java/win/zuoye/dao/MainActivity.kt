@@ -304,7 +304,7 @@ private fun DaoApp(
                                 if (navBackStack.lastOrNull() == AppRoute.Licenses) {
                                     navBackStack.removeLastOrNull()
                                 }
-                            }
+                            },
                         )
                     }
                     entry<AppRoute.SharePlan> { SharePlanScreen(doc = doc, onBack = ::popToMain) }
@@ -420,7 +420,7 @@ private fun UpdateInstallHost(
                     Intent(
                         Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                         "package:${context.packageName}".toUri(),
-                    )
+                    ),
                 )
             }
                 .onFailure {
@@ -608,7 +608,9 @@ private fun MainTabs(
                     ) { padding ->
                         Row(
                             modifier =
-                                Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize()
+                                Modifier.padding(padding)
+                                    .consumeWindowInsets(padding)
+                                    .fillMaxSize(),
                         ) {
                             if (useNavigationRail) {
                                 MainNavigationRail(

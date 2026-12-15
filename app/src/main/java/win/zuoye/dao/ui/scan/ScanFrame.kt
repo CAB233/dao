@@ -40,6 +40,6 @@ internal fun ScanFrame(modifier: Modifier = Modifier) {
                 drawPath(mask, maskColor)
                 drawRoundRect(frameColor, offset, Size(side, side), radius, style = stroke)
             }
-        }
+        },
     )
 }

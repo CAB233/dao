@@ -262,7 +262,7 @@ internal fun CouiHomeScreen(
                                 start = startPadding,
                                 top = topPadding,
                                 bottom = bottomPadding,
-                            )
+                            ),
                     )
                     summaryPane(
                         Modifier.weight(1f)
@@ -282,7 +282,7 @@ internal fun CouiHomeScreen(
                     Modifier.fillMaxSize()
                         .couiVerticalScroll(scrollState)
                         .padding(contentPadding)
-                        .consumeWindowInsets(insets)
+                        .consumeWindowInsets(insets),
                 ) {
                     calendarPane(Modifier)
                     summaryPane(Modifier, false)
@@ -513,7 +513,7 @@ private fun CouiGroupScheduleRows(
                             template?.let { ShiftPalette.color(it.colorArgb) }
                                 ?: pageColors.summary,
                         shape = CircleShape,
-                    )
+                    ),
             )
             Spacer(Modifier.width(10.dp))
             Text(
@@ -630,7 +630,7 @@ private fun CouiRosterStatusCard(
                         } else {
                             null
                         },
-                )
+                ),
     ) {
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
             Row(
@@ -742,7 +742,7 @@ private fun CouiStatusProgressBar(
         if (renderer != null) {
             val labelStyle =
                 CouiConicProgressDefaults.textStyle(
-                    CouiConicProgressDefaults.textColor(dark = dark)
+                    CouiConicProgressDefaults.textColor(dark = dark),
                 )
             ConicGlowProgressBar(
                 modifier = Modifier.fillMaxWidth().height(28.dp),
@@ -766,14 +766,14 @@ private fun CouiStatusProgressBar(
                 Modifier.fillMaxWidth()
                     .height(6.dp)
                     .clip(CouiCapsuleShape)
-                    .background(trackColor, CouiCapsuleShape)
+                    .background(trackColor, CouiCapsuleShape),
         ) {
             if (safeProgress > 0f) {
                 Box(
                     modifier =
                         Modifier.fillMaxHeight()
                             .fillMaxWidth(safeProgress)
-                            .background(color, CouiCapsuleShape)
+                            .background(color, CouiCapsuleShape),
                 )
             }
         }
@@ -903,13 +903,13 @@ private fun CouiCalendarCell(
                 Modifier.align(Alignment.TopEnd)
                     .padding(3.dp)
                     .background(color = badge.first, shape = badgeShape)
-                    .padding(horizontal = 2.5.dp, vertical = 0.5.dp)
+                    .padding(horizontal = 2.5.dp, vertical = 0.5.dp),
             ) {
                 BasicText(
                     text =
                         stringResource(
                             if (holiday.isMakeupWorkday) R.string.holiday_work_badge
-                            else R.string.holiday_rest_badge
+                            else R.string.holiday_rest_badge,
                         ),
                     style = badgeStyle,
                     maxLines = 1,

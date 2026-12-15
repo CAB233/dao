@@ -1,6 +1,6 @@
-ZXing-C++ 3.1.1 (QR-only native decoder)
-Source: https://github.com/zxing-cpp/zxing-cpp/tree/v3.1.1
-Archive SHA-256: 7286b1e6ade66fe82b7c8208b4595deeb55d6486b410834fdc65702f46650542
+ZXing-C++ 3.2.2 (QR-only native decoder)
+Source: https://github.com/zxing-cpp/zxing-cpp/tree/v3.2.2
+Archive SHA-256: 0eedf11b78ec465538c5b168b27fcfcdf702cf6b554e054c8127ceeb7f97f503
 Copyright ZXing authors, Nu-book Inc., Axel Waggershauser and contributors.
 Built with QR readers and character decoding; other barcode formats, writers and C API are disabled.
 The application supplies its own JNI bridge.

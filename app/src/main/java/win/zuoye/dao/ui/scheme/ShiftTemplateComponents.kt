@@ -116,7 +116,7 @@ internal fun TemplatesStep(
                 ) {
                     Box(
                         Modifier.size(14.dp)
-                            .background(ShiftPalette.color(template.colorArgb), CircleShape)
+                            .background(ShiftPalette.color(template.colorArgb), CircleShape),
                     )
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
@@ -197,7 +197,8 @@ internal fun AssignmentRow(
             )
         } else {
             Box(
-                Modifier.size(12.dp).background(ShiftPalette.color(template.colorArgb), CircleShape)
+                Modifier.size(12.dp)
+                    .background(ShiftPalette.color(template.colorArgb), CircleShape),
             )
             Spacer(Modifier.width(8.dp))
             Text(template.name, style = MiuixTheme.textStyles.body2)
@@ -263,12 +264,12 @@ internal fun TemplatePickDialog(
                                             .background(
                                                 ShiftPalette.color(template.colorArgb),
                                                 CircleShape,
-                                            )
+                                            ),
                                     )
                                 }
                             },
                         )
-                    }
+                    },
             )
         }
     WindowDropdownDialog(
@@ -306,7 +307,7 @@ internal fun DeleteTemplateDialog(
         title = stringResource(R.string.delete_shift_title, template.name),
         summary =
             stringResource(
-                if (inUse) R.string.delete_shift_in_use else R.string.delete_irreversible
+                if (inUse) R.string.delete_shift_in_use else R.string.delete_irreversible,
             ),
         onDismissRequest = onDismiss,
     ) {

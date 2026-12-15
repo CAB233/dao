@@ -204,7 +204,7 @@ internal fun CouiSharePlanScreen(
                                                     .aspectRatio(1f)
                                                     .clip(qrShape)
                                                     .background(Color.White, qrShape)
-                                                    .padding(12.dp)
+                                                    .padding(12.dp),
                                         ) {
                                             Image(
                                                 bitmap = state.qrCode,

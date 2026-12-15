@@ -122,7 +122,7 @@ androidComponents {
     onVariants { variant ->
         variant.outputs.forEach { output ->
             output.outputFileName.set(
-                output.versionName.map { versionName -> "$apkBaseName-$versionName.apk" }
+                output.versionName.map { versionName -> "$apkBaseName-$versionName.apk" },
             )
         }
     }

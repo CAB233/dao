@@ -231,14 +231,14 @@ fun HomeScreen(
                         Modifier.weight(1.45f)
                             .overScrollVertical()
                             .scrollEndHaptic()
-                            .verticalScroll(scrollState, overscrollEffect = null)
+                            .verticalScroll(scrollState, overscrollEffect = null),
                     )
                     summaryPane(
                         Modifier.weight(1f)
                             .widthIn(max = 420.dp)
                             .overScrollVertical()
                             .scrollEndHaptic()
-                            .verticalScroll(summaryScrollState, overscrollEffect = null)
+                            .verticalScroll(summaryScrollState, overscrollEffect = null),
                     )
                 }
             } else {
@@ -246,7 +246,7 @@ fun HomeScreen(
                     Modifier.fillMaxSize()
                         .overScrollVertical()
                         .scrollEndHaptic()
-                        .verticalScroll(scrollState, overscrollEffect = null)
+                        .verticalScroll(scrollState, overscrollEffect = null),
                 ) {
                     calendarPane(Modifier)
                     summaryPane(Modifier)
@@ -362,7 +362,9 @@ private fun GroupsScheduleCard(
         }
     Card(
         modifier =
-            Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(top = 12.dp, bottom = 12.dp)
+            Modifier.fillMaxWidth()
+                .padding(horizontal = 12.dp)
+                .padding(top = 12.dp, bottom = 12.dp),
     ) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
             Text(
@@ -423,7 +425,7 @@ private fun GroupScheduleRows(
                             template?.let { ShiftPalette.color(it.colorArgb) }
                                 ?: MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         cornerRadius = 5.dp,
-                    )
+                    ),
             )
             Spacer(Modifier.width(10.dp))
             Text(
@@ -519,7 +521,7 @@ private fun RosterStatusCard(
                                 status == RosterStatus.ON_SHIFT -> R.string.on_shift
                                 status == RosterStatus.RESTING -> R.string.on_rest
                                 else -> R.string.off_work
-                            }
+                            },
                         ),
                     style = MiuixTheme.textStyles.title3,
                     fontWeight = FontWeight.SemiBold,
@@ -1119,12 +1121,12 @@ private fun CalendarCell(
                 Modifier.align(Alignment.TopEnd)
                     .padding(3.dp)
                     .squircleBackground(color = badge.first, cornerRadius = 3.dp)
-                    .padding(horizontal = 2.5.dp, vertical = 0.5.dp)
+                    .padding(horizontal = 2.5.dp, vertical = 0.5.dp),
             ) {
                 Text(
                     stringResource(
                         if (holiday.isMakeupWorkday) R.string.holiday_work_badge
-                        else R.string.holiday_rest_badge
+                        else R.string.holiday_rest_badge,
                     ),
                     fontSize = 9.sp,
                     fontWeight = FontWeight.Bold,

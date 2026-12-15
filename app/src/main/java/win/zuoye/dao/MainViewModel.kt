@@ -164,7 +164,7 @@ class MainViewModel(
                                 scheme
                             }
                         }
-                        .toImmutableList()
+                        .toImmutableList(),
             )
         }
     }

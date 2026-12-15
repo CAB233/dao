@@ -35,7 +35,7 @@ object RosterWidgets {
     fun requestRefresh(context: Context) {
         if (widgetIds(context).values.all { it.isEmpty() }) return
         context.sendBroadcast(
-            Intent(context, WeekRosterWidgetProvider::class.java).setAction(ACTION_REFRESH)
+            Intent(context, WeekRosterWidgetProvider::class.java).setAction(ACTION_REFRESH),
         )
     }
 
@@ -152,11 +152,11 @@ object RosterWidgets {
         return mapOf(
             RosterWidgetKind.WEEK to
                 manager.getAppWidgetIds(
-                    ComponentName(context, WeekRosterWidgetProvider::class.java)
+                    ComponentName(context, WeekRosterWidgetProvider::class.java),
                 ),
             RosterWidgetKind.MONTH to
                 manager.getAppWidgetIds(
-                    ComponentName(context, MonthRosterWidgetProvider::class.java)
+                    ComponentName(context, MonthRosterWidgetProvider::class.java),
                 ),
         )
     }
@@ -281,13 +281,13 @@ object RosterWidgets {
             setContentDescription(
                 R.id.widget_previous,
                 context.getString(
-                    if (monthly) R.string.widget_previous_month else R.string.widget_previous_week
+                    if (monthly) R.string.widget_previous_month else R.string.widget_previous_week,
                 ),
             )
             setContentDescription(
                 R.id.widget_next,
                 context.getString(
-                    if (monthly) R.string.widget_next_month else R.string.widget_next_week
+                    if (monthly) R.string.widget_next_month else R.string.widget_next_week,
                 ),
             )
             setTextColor(R.id.widget_previous, rendering.actionColor)

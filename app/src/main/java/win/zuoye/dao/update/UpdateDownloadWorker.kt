@@ -34,14 +34,14 @@ class WorkManagerUpdateDownloads(context: Context) : UpdateDownloads {
         val request =
             OneTimeWorkRequestBuilder<UpdateDownloadWorker>()
                 .setConstraints(
-                    Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+                    Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build(),
                 )
                 .setInputData(
                     workDataOf(
                         UpdateDownloadWorker.KEY_VERSION to update.versionName,
                         UpdateDownloadWorker.KEY_URL to update.downloadUrl,
                         UpdateDownloadWorker.KEY_SHA256 to update.sha256,
-                    )
+                    ),
                 )
                 .build()
         workManager.enqueueUniqueWork(
@@ -121,7 +121,7 @@ class UpdateDownloadWorker(
             NotificationCompat.Builder(applicationContext, CHANNEL_DOWNLOAD)
                 .setSmallIcon(R.drawable.ic_launcher_monochrome)
                 .setContentTitle(
-                    applicationContext.getString(R.string.update_notification_downloading_title)
+                    applicationContext.getString(R.string.update_notification_downloading_title),
                 )
                 .setContentText(
                     progress?.let {
@@ -129,7 +129,7 @@ class UpdateDownloadWorker(
                             R.string.update_notification_downloading_progress,
                             it,
                         )
-                    } ?: applicationContext.getString(R.string.update_notification_downloading)
+                    } ?: applicationContext.getString(R.string.update_notification_downloading),
                 )
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
@@ -141,7 +141,7 @@ class UpdateDownloadWorker(
                             R.string.update_notification_short_progress,
                             it,
                         )
-                    }
+                    },
                 )
                 .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
                 .setCategory(NotificationCompat.CATEGORY_PROGRESS)
@@ -176,10 +176,10 @@ class UpdateDownloadWorker(
             NotificationCompat.Builder(applicationContext, CHANNEL_RESULT)
                 .setSmallIcon(R.drawable.ic_launcher_monochrome)
                 .setContentTitle(
-                    applicationContext.getString(R.string.update_notification_complete_title)
+                    applicationContext.getString(R.string.update_notification_complete_title),
                 )
                 .setContentText(
-                    applicationContext.getString(R.string.update_notification_complete, version)
+                    applicationContext.getString(R.string.update_notification_complete, version),
                 )
                 .setContentIntent(pendingIntent)
                 .setAutoCancel(true)
@@ -195,7 +195,7 @@ class UpdateDownloadWorker(
             NotificationCompat.Builder(applicationContext, CHANNEL_RESULT)
                 .setSmallIcon(R.drawable.ic_launcher_monochrome)
                 .setContentTitle(
-                    applicationContext.getString(R.string.update_notification_failed_title)
+                    applicationContext.getString(R.string.update_notification_failed_title),
                 )
                 .setContentText(applicationContext.getString(R.string.update_download_failed))
                 .setAutoCancel(true)
@@ -223,7 +223,7 @@ class UpdateDownloadWorker(
                     applicationContext.getString(R.string.update_notification_channel_result),
                     NotificationManager.IMPORTANCE_DEFAULT,
                 ),
-            )
+            ),
         )
         channelsReady = true
     }

@@ -169,7 +169,7 @@ internal fun CouiPlanEditScreen(
                         Modifier.nestedScroll(scrollBehavior.nestedScrollConnection)
                     } else {
                         Modifier
-                    }
+                    },
                 ),
         containerColor = colors.background,
         topBar = {
@@ -181,7 +181,7 @@ internal fun CouiPlanEditScreen(
                                 R.plurals.plans_selected,
                                 selectedIds.size,
                                 selectedIds.size,
-                            )
+                            ),
                         )
                     },
                     navigationIcon = {
@@ -340,28 +340,28 @@ internal fun CouiPlanEditScreen(
                             )
                         },
                         style = CouiButtonStyle.Secondary,
-                    )
+                    ),
                 ),
                 listOf(
                     CouiDialogAction(
                         text = stringResource(R.string.create_clipboard),
                         onClick = { planImport.importText(context.clipboardText()) },
                         style = CouiButtonStyle.Secondary,
-                    )
+                    ),
                 ),
                 listOf(
                     CouiDialogAction(
                         text = stringResource(R.string.create_qr),
                         onClick = { planImport.scan() },
                         style = CouiButtonStyle.Secondary,
-                    )
+                    ),
                 ),
                 listOf(
                     CouiDialogAction(
                         text = stringResource(R.string.action_cancel),
                         onClick = { showAddMenu = false },
                         style = CouiButtonStyle.Primary,
-                    )
+                    ),
                 ),
             ),
         material = dialogMaterial.material,

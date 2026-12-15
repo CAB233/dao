@@ -133,9 +133,9 @@ class ScanCaptureActivity : ComponentActivity() {
                                 ResolutionStrategy(
                                     Size(1280, 960),
                                     ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER,
-                                )
+                                ),
                             )
-                            .build()
+                            .build(),
                     )
                     .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                     .build()
@@ -144,7 +144,7 @@ class ScanCaptureActivity : ComponentActivity() {
                     .setViewPort(
                         ViewPort.Builder(Rational(size.width, size.height), rotation)
                             .setScaleType(ViewPort.FILL_CENTER)
-                            .build()
+                            .build(),
                     )
                     .addUseCase(newPreview)
                     .addUseCase(newAnalysis)
@@ -223,7 +223,7 @@ class ScanCaptureActivity : ComponentActivity() {
                         FocusMeteringAction.FLAG_AF or FocusMeteringAction.FLAG_AE,
                     )
                     .setAutoCancelDuration(3, TimeUnit.SECONDS)
-                    .build()
+                    .build(),
             )
     }
 

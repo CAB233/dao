@@ -135,7 +135,7 @@ internal fun CouiTemplatesStep(
                                     .background(
                                         ShiftPalette.color(template.colorArgb),
                                         CircleShape,
-                                    )
+                                    ),
                             )
                         }
                     },
@@ -263,7 +263,7 @@ internal fun CouiAssignmentRow(
                 } else {
                     Box(
                         Modifier.size(12.dp)
-                            .background(ShiftPalette.color(template.colorArgb), CircleShape)
+                            .background(ShiftPalette.color(template.colorArgb), CircleShape),
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
@@ -348,7 +348,7 @@ internal fun CouiTemplatePickDialog(
                                     .background(
                                         ShiftPalette.color(template.colorArgb),
                                         CircleShape,
-                                    )
+                                    ),
                             )
                         }
                     },
@@ -368,8 +368,8 @@ internal fun CouiTemplatePickDialog(
                     CouiDialogAction(
                         text = stringResource(R.string.action_cancel),
                         onClick = onDismiss,
-                    )
-                )
+                    ),
+                ),
             ),
     )
 }
@@ -387,7 +387,7 @@ internal fun CouiDeleteTemplateDialog(
         title = stringResource(R.string.delete_shift_title, template.name),
         message =
             stringResource(
-                if (inUse) R.string.delete_shift_in_use else R.string.delete_irreversible
+                if (inUse) R.string.delete_shift_in_use else R.string.delete_irreversible,
             ),
         confirmText = stringResource(R.string.action_delete),
         destructive = true,

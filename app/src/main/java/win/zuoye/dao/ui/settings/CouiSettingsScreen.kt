@@ -198,7 +198,7 @@ internal fun CouiSettingsScreen(
                                             )
                                         }
                                             ?: stringResource(
-                                                R.string.update_notification_downloading
+                                                R.string.update_notification_downloading,
                                             )
                                     Item(
                                         icon = { CouiLeadingIcon(Lucide.CircleArrowDown) },
@@ -215,7 +215,7 @@ internal fun CouiSettingsScreen(
                                         Text(
                                             text =
                                                 stringResource(
-                                                    R.string.update_notification_downloading_title
+                                                    R.string.update_notification_downloading_title,
                                                 ),
                                             kind = CouiTextKind.ItemTitle,
                                             color = colors.title,
@@ -226,7 +226,7 @@ internal fun CouiSettingsScreen(
                                     CouiNavigationItemRow(
                                         title =
                                             stringResource(
-                                                R.string.update_notification_complete_title
+                                                R.string.update_notification_complete_title,
                                             ),
                                         summary = stringResource(R.string.update_install_action),
                                         icon = { CouiLeadingIcon(Lucide.CircleCheck) },
@@ -238,7 +238,7 @@ internal fun CouiSettingsScreen(
                                     CouiNavigationItemRow(
                                         title =
                                             stringResource(
-                                                R.string.update_notification_failed_title
+                                                R.string.update_notification_failed_title,
                                             ),
                                         summary = stringResource(R.string.update_download_failed),
                                         icon = { CouiLeadingIcon(Lucide.RotateCw) },

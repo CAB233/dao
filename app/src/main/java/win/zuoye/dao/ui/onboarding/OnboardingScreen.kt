@@ -85,7 +85,7 @@ fun OnboardingScreen(
                     savedDocument.copy(
                         activeSchemeId = manualScheme.id,
                         onboardingDone = true,
-                    )
+                    ),
                 )
             },
             onDelete = {},
@@ -117,7 +117,7 @@ fun OnboardingScreen(
                         onClick = onSkip,
                         colors =
                             ButtonDefaults.textButtonColors(
-                                textColor = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                                textColor = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                             ),
                         modifier = Modifier.weight(1f),
                     )

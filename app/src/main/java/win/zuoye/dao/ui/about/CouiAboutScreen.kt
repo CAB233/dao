@@ -131,7 +131,7 @@ internal fun CouiAboutScreen(
                     Spacer(
                         Modifier.fillMaxWidth().height(AboutHeroHeight).onSizeChanged {
                             heroHeightPx = it.height
-                        }
+                        },
                     )
                 }
                 item(key = "about_content") {
@@ -210,7 +210,7 @@ private fun CouiAboutHero(
                     alpha = 1f - progress
                     scaleX = 1f - progress * 0.05f
                     scaleY = 1f - progress * 0.05f
-                }
+                },
         ) {
             Text(
                 text = stringResource(R.string.app_name),
@@ -226,7 +226,7 @@ private fun CouiAboutHero(
                     alpha = 1f - progress
                     scaleX = 1f - progress * 0.05f
                     scaleY = 1f - progress * 0.05f
-                }
+                },
         ) {
             Text(
                 text = stringResource(R.string.version_text, versionName),

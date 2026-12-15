@@ -464,7 +464,7 @@ private fun GroupScheduleRows(
     }
 }
 
-/** 当前倒班状态卡片；点击编辑方案，长按快速选择默认班组。 */
+/** 当前倒班状态卡片；点击快速选择默认班组，未配置方案或班组时跳转配置。 */
 @Composable
 private fun RosterStatusCard(
     doc: PlanDocument,
@@ -496,16 +496,14 @@ private fun RosterStatusCard(
         pressFeedbackType = PressFeedbackType.Tilt,
         showIndication = true,
         holdDownState = showDefaultGroupDialog,
-        onClick = onClick,
-        onLongPress =
+        onClick = {
             if (activeScheme?.groups?.isNotEmpty() == true) {
-                {
-                    shownScheme = activeScheme
-                    showDefaultGroupDialog = true
-                }
+                shownScheme = activeScheme
+                showDefaultGroupDialog = true
             } else {
-                null
-            },
+                onClick()
+            }
+        },
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
             Box(

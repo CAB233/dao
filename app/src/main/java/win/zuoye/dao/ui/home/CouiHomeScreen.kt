@@ -3,7 +3,6 @@ package win.zuoye.dao.ui.home
 import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -552,7 +551,7 @@ private fun CouiGroupScheduleRows(
     }
 }
 
-/** COUI 倒班状态卡片；点击编辑方案，长按弹出默认班组单选弹窗。 */
+/** COUI 倒班状态卡片；点击弹出默认班组单选弹窗，未配置方案或班组时跳转配置。 */
 @Composable
 private fun CouiRosterStatusCard(
     doc: PlanDocument,
@@ -618,20 +617,18 @@ private fun CouiRosterStatusCard(
                     list = false,
                     hoverLocked = showDefaultGroupDialog,
                 )
-                .combinedClickable(
+                .clickable(
                     interactionSource = interactionSource,
                     indication = null,
                     role = Role.Button,
-                    onClick = onClick,
-                    onLongClick =
+                    onClick = {
                         if (activeScheme?.groups?.isNotEmpty() == true) {
-                            {
-                                shownScheme = activeScheme
-                                showDefaultGroupDialog = true
-                            }
+                            shownScheme = activeScheme
+                            showDefaultGroupDialog = true
                         } else {
-                            null
-                        },
+                            onClick()
+                        }
+                    },
                 ),
     ) {
         Column(Modifier.fillMaxWidth().padding(16.dp)) {

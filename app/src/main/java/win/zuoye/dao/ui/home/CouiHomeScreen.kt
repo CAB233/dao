@@ -64,9 +64,9 @@ import com.itos.coui.effect.couiButtonFeedback
 import com.itos.coui.layout.CouiPageDefaults
 import com.itos.coui.layout.Group
 import com.itos.coui.layout.Scaffold
-import com.itos.coui.progressbar.ConicGlowProgressBar
-import com.itos.coui.progressbar.CouiConicProgressDefaults
 import com.itos.coui.progressbar.CouiConicProgressRenderer
+import com.itos.coui.progressbar.CouiProgressBarDefaults
+import com.itos.coui.progressbar.ProgressBar
 import com.itos.coui.scroll.couiVerticalScroll
 import com.itos.coui.shape.CouiCapsuleShape
 import com.itos.coui.shape.CouiShape
@@ -736,20 +736,22 @@ private fun CouiStatusProgressBar(
     summaryColor: Color,
 ) {
     val safeProgress = if (progress.isFinite()) progress.coerceIn(0f, 1f) else 0f
-    val trackColor = CouiConicProgressDefaults.trackColor(dark = dark)
+    val trackColor = CouiProgressBarDefaults.trackColor(dark = dark)
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         val renderer = remember { runCatching { CouiConicProgressRenderer() }.getOrNull() }
         if (renderer != null) {
             val labelStyle =
-                CouiConicProgressDefaults.textStyle(
-                    CouiConicProgressDefaults.textColor(dark = dark),
+                CouiProgressBarDefaults.textStyle(
+                    CouiProgressBarDefaults.textColor(dark = dark),
                 )
-            ConicGlowProgressBar(
+            ProgressBar(
                 modifier = Modifier.fillMaxWidth().height(28.dp),
                 progress = safeProgress,
                 playing = playing,
                 onSeek = null,
+                showConicLight = true,
                 renderer = renderer,
+                dark = dark,
                 color = color,
                 trackColor = trackColor,
                 textStyle = labelStyle,

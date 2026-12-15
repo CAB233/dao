@@ -29,6 +29,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.ClipboardPaste
 import com.composables.icons.lucide.Lucide
@@ -130,17 +131,22 @@ internal fun CouiOnboardingScreen(
                     if (onSkip != null) {
                         Button(
                             modifier = Modifier.weight(1f),
-                            text = stringResource(R.string.action_skip_configuration),
                             onClick = onSkip,
                             backdrop = null,
                             style = CouiButtonStyle.Secondary,
-                        )
+                        ) {
+                            Text(
+                                text = stringResource(R.string.action_skip_configuration),
+                                kind = CouiTextKind.Button,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     } else {
                         Spacer(Modifier.weight(1f))
                     }
                     Button(
                         modifier = Modifier.weight(1f),
-                        text = stringResource(R.string.action_next),
                         onClick = {
                             when (createMethod) {
                                 CreateMethod.MANUAL -> manualMode = true
@@ -153,7 +159,14 @@ internal fun CouiOnboardingScreen(
                         enabled = createMethod != null,
                         backdrop = null,
                         style = CouiButtonStyle.Primary,
-                    )
+                    ) {
+                        Text(
+                            text = stringResource(R.string.action_next),
+                            kind = CouiTextKind.Button,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             },
         ) { padding ->

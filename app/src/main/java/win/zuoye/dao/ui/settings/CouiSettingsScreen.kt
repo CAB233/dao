@@ -17,6 +17,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.CalendarDays
 import com.composables.icons.lucide.CircleArrowDown
@@ -273,10 +274,16 @@ internal fun CouiSettingsScreen(
                                 },
                                 trailing = {
                                     Button(
-                                        text = stringResource(R.string.action_download),
                                         onClick = onDownloadUpdate,
                                         style = CouiButtonStyle.Primary,
-                                    )
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.action_download),
+                                            kind = CouiTextKind.Button,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
                                 },
                                 contentPadding = couiItemContentPadding(CouiGroupPosition.Single),
                             ) {

@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -37,6 +39,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -157,6 +160,7 @@ fun SchemeEditScreen(
     )
 
     val dialogState = rememberSchemeEditDialogState(scheme)
+    val nameState = remember(scheme.id) { TextFieldState(initialText = draftScheme.name) }
     val nameFocusRequester = remember { FocusRequester() }
     var nameFieldFocused by remember { mutableStateOf(false) }
     var nameFieldBounds by remember { mutableStateOf(Rect.Zero) }
@@ -178,8 +182,17 @@ fun SchemeEditScreen(
             )
     }
 
+    LaunchedEffect(nameState) {
+        snapshotFlow { nameState.text.toString() }
+            .collect { input ->
+                updateScheme { current ->
+                    if (current.name == input) current else current.copy(name = input)
+                }
+            }
+    }
+
     fun saveAndExit() {
-        val normalizedName = draftScheme.name.trim()
+        val normalizedName = nameState.text.toString().trim()
         if (normalizedName.isEmpty()) return
         val savedDocument =
             if (normalizedName == draftScheme.name) {
@@ -309,7 +322,7 @@ fun SchemeEditScreen(
                         draftDocument.templates.any { it.id == id }
                     }
             else ->
-                draftScheme.name.isNotBlank() &&
+                nameState.text.isNotBlank() &&
                     draftScheme.groups.isNotEmpty() &&
                     draftScheme.defaultGroup() != null
         }
@@ -319,7 +332,7 @@ fun SchemeEditScreen(
         topBar = {
             SchemeEditTopBar(
                 onboardingMode = onboardingMode,
-                canSave = draftScheme.name.isNotBlank(),
+                canSave = nameState.text.isNotBlank(),
                 scrollBehavior = scrollBehavior,
                 onBack = onBack,
                 onSave = ::saveAndExit,
@@ -361,8 +374,7 @@ fun SchemeEditScreen(
         ) {
             Column(Modifier.widthIn(max = 760.dp).fillMaxSize().align(Alignment.TopCenter)) {
                 LabeledTextField(
-                    value = draftScheme.name,
-                    onValueChange = { input -> updateScheme { it.copy(name = input) } },
+                    state = nameState,
                     labelText = stringResource(R.string.plan_name),
                     modifier =
                         Modifier.fillMaxWidth()
@@ -871,23 +883,21 @@ private fun GroupEditorDialog(
 
 @Composable
 private fun LabeledTextField(
-    value: String,
-    onValueChange: (String) -> Unit,
+    state: TextFieldState,
     labelText: String,
     modifier: Modifier = Modifier,
 ) {
     BasicTextField(
-        value = value,
-        onValueChange = onValueChange,
+        state = state,
         modifier = modifier,
-        singleLine = true,
+        lineLimits = TextFieldLineLimits.SingleLine,
         textStyle =
             MiuixTheme.textStyles.main.copy(
                 color = MiuixTheme.colorScheme.onSurface,
                 textAlign = TextAlign.End,
             ),
         cursorBrush = SolidColor(MiuixTheme.colorScheme.primary),
-        decorationBox = { innerTextField ->
+        decorator = { innerTextField ->
             Row(
                 modifier =
                     Modifier.fillMaxWidth()

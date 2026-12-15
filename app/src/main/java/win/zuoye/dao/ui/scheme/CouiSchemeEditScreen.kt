@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -31,6 +33,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -46,6 +49,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.navigationevent.NavigationEventInfo
@@ -135,6 +139,7 @@ internal fun CouiSchemeEditScreen(
     )
 
     val dialogState = rememberSchemeEditDialogState(scheme)
+    val nameState = remember(scheme.id) { TextFieldState(initialText = draftScheme.name) }
     val nameFocusRequester = remember { FocusRequester() }
     var nameFieldFocused by remember { mutableStateOf(false) }
     var nameFieldBounds by remember { mutableStateOf(Rect.Zero) }
@@ -156,8 +161,17 @@ internal fun CouiSchemeEditScreen(
             )
     }
 
+    LaunchedEffect(nameState) {
+        snapshotFlow { nameState.text.toString() }
+            .collect { input ->
+                updateScheme { current ->
+                    if (current.name == input) current else current.copy(name = input)
+                }
+            }
+    }
+
     fun saveAndExit() {
-        val normalizedName = draftScheme.name.trim()
+        val normalizedName = nameState.text.toString().trim()
         if (normalizedName.isEmpty()) return
         val savedDocument =
             if (normalizedName == draftScheme.name) {
@@ -287,7 +301,7 @@ internal fun CouiSchemeEditScreen(
                         draftDocument.templates.any { it.id == id }
                     }
             else ->
-                draftScheme.name.isNotBlank() &&
+                nameState.text.isNotBlank() &&
                     draftScheme.groups.isNotEmpty() &&
                     draftScheme.defaultGroup() != null
         }
@@ -304,7 +318,7 @@ internal fun CouiSchemeEditScreen(
             topBar = {
                 CouiSchemeEditTopBar(
                     onboardingMode = onboardingMode,
-                    canSave = draftScheme.name.isNotBlank(),
+                    canSave = nameState.text.isNotBlank(),
                     onBack = onBack,
                     onSave = ::saveAndExit,
                 )
@@ -348,8 +362,7 @@ internal fun CouiSchemeEditScreen(
             ) {
                 Column(Modifier.widthIn(max = 760.dp).fillMaxSize().align(Alignment.TopCenter)) {
                     CouiLabeledNameRow(
-                        value = draftScheme.name,
-                        onValueChange = { input -> updateScheme { it.copy(name = input) } },
+                        state = nameState,
                         labelText = stringResource(R.string.plan_name),
                         focusRequester = nameFocusRequester,
                         onFocusChanged = { nameFieldFocused = it },
@@ -544,25 +557,38 @@ private fun CouiSchemeEditOnboardingBar(
     ) {
         Button(
             modifier = Modifier.weight(1f),
-            text = stringResource(R.string.action_previous),
             onClick = onPrevious,
             style = CouiButtonStyle.Secondary,
-        )
+        ) {
+            Text(
+                text = stringResource(R.string.action_previous),
+                kind = CouiTextKind.Button,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
         Button(
             modifier = Modifier.weight(1f),
-            text =
-                stringResource(if (tabIndex == 2) R.string.action_done else R.string.action_next),
             onClick = onNext,
             enabled = canContinue,
             style = CouiButtonStyle.Primary,
-        )
+        ) {
+            Text(
+                text =
+                    stringResource(
+                        if (tabIndex == 2) R.string.action_done else R.string.action_next,
+                    ),
+                kind = CouiTextKind.Button,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
 @Composable
 private fun CouiLabeledNameRow(
-    value: String,
-    onValueChange: (String) -> Unit,
+    state: TextFieldState,
     labelText: String,
     focusRequester: FocusRequester,
     onFocusChanged: (Boolean) -> Unit,
@@ -571,18 +597,17 @@ private fun CouiLabeledNameRow(
     val colors = CouiPageDefaults.themeColors()
     Group(modifier = Modifier.onGloballyPositioned { onBoundsChanged(it.boundsInWindow()) }) {
         BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
+            state = state,
             modifier =
                 Modifier.fillMaxWidth().focusRequester(focusRequester).onFocusChanged {
                     onFocusChanged(it.isFocused)
                 },
-            singleLine = true,
+            lineLimits = TextFieldLineLimits.SingleLine,
             textStyle =
                 CouiTextFieldDefaults.textStyle()
                     .copy(color = colors.title, textAlign = TextAlign.End),
             cursorBrush = SolidColor(CouiTheme.colorScheme.accent),
-            decorationBox = { innerTextField ->
+            decorator = { innerTextField ->
                 Row(
                     modifier =
                         Modifier.fillMaxWidth()

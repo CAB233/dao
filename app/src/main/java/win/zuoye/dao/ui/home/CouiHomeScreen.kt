@@ -2,7 +2,6 @@ package win.zuoye.dao.ui.home
 
 import android.os.Build
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -44,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
@@ -314,23 +314,19 @@ private fun CouiHomeCalendarPane(
     val pageColors = CouiPageDefaults.themeColors()
     val dark = CouiTheme.isDark
     val accent = CouiTheme.colorScheme.accent
-    val onSurface = CouiTheme.colorScheme.onSurface
-    val emptyCellColor =
-        remember(pageColors.background, onSurface, dark) {
-            lerp(pageColors.background, onSurface, if (dark) 0.12f else 0.055f)
-        }
+    val onAccent = remember(accent) { if (accent.luminance() > 0.6f) Color.Black else Color.White }
     val gridColors =
-        remember(emptyCellColor, pageColors.title, accent, pageColors.summary) {
+        remember(pageColors.title, accent, onAccent, pageColors.summary, dark) {
             GridColors(
-                surfaceVariant = emptyCellColor,
                 onSurface = pageColors.title,
                 primary = accent,
+                onPrimary = onAccent,
                 onSurfaceVariantSummary = pageColors.summary,
+                isDark = dark,
             )
         }
     val baseTextStyle = LocalCouiTextStyle.current
     val weekdayTextStyle = remember(baseTextStyle) { baseTextStyle.merge(fontSize = 12.sp) }
-    val gridHorizontalPadding = CouiPageDefaults.horizontalMargin - CALENDAR_CELL_PADDING
 
     Column(modifier) {
         CouiRosterStatusCard(
@@ -340,64 +336,70 @@ private fun CouiHomeCalendarPane(
             onClick = onOpenPlan,
             onDefaultGroupChange = onDefaultGroupChange,
         )
-        BasicText(
-            text =
-                if (viewYear == today.year) {
-                    stringResource(R.string.month_title, viewMonth)
-                } else {
-                    stringResource(R.string.month_title_year, viewYear, viewMonth)
-                },
-            style =
-                baseTextStyle.merge(
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = pageColors.title,
-                ),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
-            maxLines = 1,
-        )
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val page = pagerState.currentPage
-            val year = BASE_YEAR + page / 12
-            val month = page % 12 + 1
-            val pagerHeight =
-                monthPagerHeight(
-                    maxWidth = maxWidth,
-                    year = year,
-                    month = month,
-                    weekStartDay = weekStartDay,
-                    horizontalInset = gridHorizontalPadding * 2,
+        Spacer(Modifier.height(4.dp))
+        Group(colors = pageColors) {
+            Column(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 8.dp)) {
+                BasicText(
+                    text =
+                        if (viewYear == today.year) {
+                            stringResource(R.string.month_title, viewMonth)
+                        } else {
+                            stringResource(R.string.month_title_year, viewYear, viewMonth)
+                        },
+                    style =
+                        baseTextStyle.merge(
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = pageColors.title,
+                        ),
+                    modifier =
+                        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 10.dp),
+                    maxLines = 1,
                 )
-            HorizontalPager(
-                state = pagerState,
-                modifier = Modifier.fillMaxWidth().height(pagerHeight),
-                beyondViewportPageCount = 1,
-            ) { pageIndex ->
-                MonthGrid(
-                    roster = roster,
-                    measurer = textMeasurer,
-                    year = BASE_YEAR + pageIndex / 12,
-                    month = pageIndex % 12 + 1,
-                    today = today,
-                    weekStartDay = weekStartDay,
-                    strings = strings,
-                    showHolidays = showHolidays,
-                    showLunar = showLunar,
-                    selected = selectedDate,
-                    onDayClick = onDayClick,
-                    colors = gridColors,
-                    baseTextStyle = baseTextStyle,
-                    weekdayTextStyle = weekdayTextStyle,
-                    modifier = Modifier.padding(horizontal = gridHorizontalPadding),
-                ) { slot, cellText, cellMeasurer, heldDown, onClick, cellModifier ->
-                    CouiCalendarCell(
-                        slot = slot,
-                        text = cellText,
-                        measurer = cellMeasurer,
-                        heldDown = heldDown,
-                        onClick = onClick,
-                        modifier = cellModifier,
-                    )
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val page = pagerState.currentPage
+                    val year = BASE_YEAR + page / 12
+                    val month = page % 12 + 1
+                    val pagerHeight =
+                        monthPagerHeight(
+                            maxWidth = maxWidth,
+                            year = year,
+                            month = month,
+                            weekStartDay = weekStartDay,
+                            horizontalInset = CALENDAR_CARD_GRID_PADDING * 2,
+                        )
+                    HorizontalPager(
+                        state = pagerState,
+                        modifier = Modifier.fillMaxWidth().height(pagerHeight),
+                        beyondViewportPageCount = 1,
+                    ) { pageIndex ->
+                        MonthGrid(
+                            roster = roster,
+                            measurer = textMeasurer,
+                            year = BASE_YEAR + pageIndex / 12,
+                            month = pageIndex % 12 + 1,
+                            today = today,
+                            weekStartDay = weekStartDay,
+                            strings = strings,
+                            showHolidays = showHolidays,
+                            showLunar = showLunar,
+                            selected = selectedDate,
+                            onDayClick = onDayClick,
+                            colors = gridColors,
+                            baseTextStyle = baseTextStyle,
+                            weekdayTextStyle = weekdayTextStyle,
+                            modifier = Modifier.padding(horizontal = CALENDAR_CARD_GRID_PADDING),
+                        ) { slot, cellText, cellMeasurer, isActive, onClick, cellModifier ->
+                            CouiCalendarCell(
+                                slot = slot,
+                                text = cellText,
+                                measurer = cellMeasurer,
+                                isActive = isActive,
+                                onClick = onClick,
+                                modifier = cellModifier,
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -843,37 +845,29 @@ private fun CouiCalendarCell(
     slot: DaySlot,
     text: CellTextStyles,
     measurer: TextMeasurer,
+    isActive: Boolean,
     onClick: (Ymd) -> Unit,
     modifier: Modifier = Modifier,
-    heldDown: Boolean = false,
 ) {
     val dark = CouiTheme.isDark
     val fade = slot.fade
-    val measured = rememberMeasuredCellText(slot, text, measurer)
+    val measured = rememberMeasuredCellText(slot, text, measurer, isActive)
     val cellShape = remember { CouiShape(CELL_RADIUS) }
     val interactionSource = remember { MutableInteractionSource() }
-    val todayBorder =
-        if (slot.isToday) {
-            Modifier.border(width = 2.dp, color = text.primary, shape = cellShape)
-        } else {
-            Modifier
-        }
 
     Box(
         modifier
             .padding(CALENDAR_CELL_PADDING)
-            .aspectRatio(0.82f)
+            .aspectRatio(CELL_ASPECT_RATIO)
             .clip(cellShape)
-            .background(measured.container, cellShape)
-            .then(todayBorder)
             .couiButtonFeedback(
                 dark = dark,
                 interactionSource = interactionSource,
                 enabled = true,
                 list = false,
-                hoverLocked = heldDown,
+                hoverLocked = false,
             )
-            .drawMeasuredCellText(measured)
+            .drawMeasuredCellText(measured, measurer)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -903,7 +897,7 @@ private fun CouiCalendarCell(
                 }
             Box(
                 Modifier.align(Alignment.TopEnd)
-                    .padding(3.dp)
+                    .padding(2.dp)
                     .background(color = badge.first, shape = badgeShape)
                     .padding(horizontal = 2.5.dp, vertical = 0.5.dp),
             ) {

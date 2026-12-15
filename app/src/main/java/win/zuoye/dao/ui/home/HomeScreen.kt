@@ -1,6 +1,5 @@
 package win.zuoye.dao.ui.home
 
-import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -42,7 +41,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
@@ -56,6 +57,8 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -78,8 +81,7 @@ import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Share
 import top.yukonga.miuix.kmp.squircle.squircleBackground
-import top.yukonga.miuix.kmp.squircle.squircleBorder
-import top.yukonga.miuix.kmp.squircle.squircleSurface
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import top.yukonga.miuix.kmp.utils.overScrollVertical
@@ -104,7 +106,6 @@ import win.zuoye.dao.ui.ShiftPalette
 import win.zuoye.dao.ui.StatusCardPalette
 import win.zuoye.dao.ui.components.CornerFab
 import win.zuoye.dao.ui.components.localizedTimeRangeText
-import win.zuoye.dao.ui.components.rememberHoldDownSource
 import win.zuoye.dao.ui.faded
 import win.zuoye.dao.ui.scheme.DefaultGroupDialog
 import win.zuoye.dao.ui.theme.LocalUiStyle
@@ -283,40 +284,52 @@ private fun HomeCalendarPane(
             onClick = onOpenPlan,
             onDefaultGroupChange = onDefaultGroupChange,
         )
-        Text(
-            text =
-                if (viewYear == today.year) {
-                    stringResource(R.string.month_title, viewMonth)
-                } else {
-                    stringResource(R.string.month_title_year, viewYear, viewMonth)
-                },
-            style = MiuixTheme.textStyles.title1,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
-        )
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val page = pagerState.currentPage
-            val year = BASE_YEAR + page / 12
-            val month = page % 12 + 1
-            val pagerHeight = monthPagerHeight(maxWidth, year, month, weekStartDay)
-            HorizontalPager(
-                state = pagerState,
-                modifier = Modifier.fillMaxWidth().height(pagerHeight),
-                beyondViewportPageCount = 1,
-            ) { pageIndex ->
-                MiuixMonthGrid(
-                    roster = roster,
-                    measurer = textMeasurer,
-                    year = BASE_YEAR + pageIndex / 12,
-                    month = pageIndex % 12 + 1,
-                    today = today,
-                    weekStartDay = weekStartDay,
-                    strings = strings,
-                    showHolidays = showHolidays,
-                    showLunar = showLunar,
-                    selected = selectedDate,
-                    onDayClick = onDayClick,
+        Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+            Column(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 8.dp)) {
+                Text(
+                    text =
+                        if (viewYear == today.year) {
+                            stringResource(R.string.month_title, viewMonth)
+                        } else {
+                            stringResource(R.string.month_title_year, viewYear, viewMonth)
+                        },
+                    style = MiuixTheme.textStyles.title3,
+                    fontWeight = FontWeight.Bold,
+                    modifier =
+                        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 10.dp),
                 )
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val page = pagerState.currentPage
+                    val year = BASE_YEAR + page / 12
+                    val month = page % 12 + 1
+                    val pagerHeight =
+                        monthPagerHeight(
+                            maxWidth = maxWidth,
+                            year = year,
+                            month = month,
+                            weekStartDay = weekStartDay,
+                            horizontalInset = CALENDAR_CARD_GRID_PADDING * 2,
+                        )
+                    HorizontalPager(
+                        state = pagerState,
+                        modifier = Modifier.fillMaxWidth().height(pagerHeight),
+                        beyondViewportPageCount = 1,
+                    ) { pageIndex ->
+                        MiuixMonthGrid(
+                            roster = roster,
+                            measurer = textMeasurer,
+                            year = BASE_YEAR + pageIndex / 12,
+                            month = pageIndex % 12 + 1,
+                            today = today,
+                            weekStartDay = weekStartDay,
+                            strings = strings,
+                            showHolidays = showHolidays,
+                            showLunar = showLunar,
+                            selected = selectedDate,
+                            onDayClick = onDayClick,
+                        )
+                    }
+                }
             }
         }
     }
@@ -677,19 +690,22 @@ private fun MiuixMonthGrid(
     onDayClick: (Ymd) -> Unit,
 ) {
     val colorScheme = MiuixTheme.colorScheme
+    val isDark = colorScheme.background.luminance() < 0.5f
     // MiuixTheme 会保留同一个 Colors 实例并更新内部字段，不能只用对象身份作为缓存键。
     val colors =
         remember(
-            colorScheme.surfaceVariant,
             colorScheme.onSurface,
             colorScheme.primary,
+            colorScheme.onPrimary,
             colorScheme.onSurfaceVariantSummary,
+            isDark,
         ) {
             GridColors(
-                surfaceVariant = colorScheme.surfaceVariant,
                 onSurface = colorScheme.onSurface,
                 primary = colorScheme.primary,
+                onPrimary = colorScheme.onPrimary,
                 onSurfaceVariantSummary = colorScheme.onSurfaceVariantSummary,
+                isDark = isDark,
             )
         }
     MonthGrid(
@@ -707,13 +723,13 @@ private fun MiuixMonthGrid(
         colors = colors,
         baseTextStyle = MiuixTheme.textStyles.main,
         weekdayTextStyle = MiuixTheme.textStyles.footnote1,
-        modifier = Modifier.padding(horizontal = 12.dp),
-    ) { slot, cellText, cellMeasurer, heldDown, onClick, cellModifier ->
+        modifier = Modifier.padding(horizontal = CALENDAR_CARD_GRID_PADDING),
+    ) { slot, cellText, cellMeasurer, isActive, onClick, cellModifier ->
         CalendarCell(
             slot = slot,
             text = cellText,
             measurer = cellMeasurer,
-            heldDown = heldDown,
+            isActive = isActive,
             onClick = onClick,
             modifier = cellModifier,
         )
@@ -743,7 +759,7 @@ internal fun MonthGrid(
             slot: DaySlot,
             text: CellTextStyles,
             measurer: TextMeasurer,
-            heldDown: Boolean,
+            isActive: Boolean,
             onClick: (Ymd) -> Unit,
             modifier: Modifier,
         ) -> Unit,
@@ -789,11 +805,12 @@ internal fun MonthGrid(
             Row(Modifier.fillMaxWidth()) {
                 repeat(7) { col ->
                     val slot = slots[row * 7 + col]
+                    val isActive = selected == slot.date || (selected == null && slot.isToday)
                     cellContent(
                         slot,
                         cellText,
                         measurer,
-                        selected == slot.date,
+                        isActive,
                         onDayClick,
                         Modifier.weight(1f),
                     )
@@ -813,35 +830,35 @@ internal class DaySlot(
     val fade: Float,
     val holiday: LegalHolidays.HolidayDay?,
     val subLabel: String?,
+    /** 同月存在任意班次时为未排班格子预留胶囊高度，保持整行日期数字水平对齐 */
+    val reserveShiftSlot: Boolean,
 )
 
 /** 日历配色，一屏读一次主题，避免 42 个格子各读一次 CompositionLocal */
 @Immutable
 internal class GridColors(
-    val surfaceVariant: Color,
     val onSurface: Color,
     val primary: Color,
+    val onPrimary: Color,
     val onSurfaceVariantSummary: Color,
+    val isDark: Boolean,
 )
 
 @Immutable
 internal class CellTextStyles(colors: GridColors, base: TextStyle) {
-    val surfaceVariant = colors.surfaceVariant
     val onSurface = colors.onSurface
     val primary = colors.primary
-    val day = base.merge(fontSize = 17.sp, fontWeight = FontWeight.Medium, color = colors.onSurface)
-    val dayToday =
-        base.merge(fontSize = 17.sp, fontWeight = FontWeight.Bold, color = colors.onSurface)
+    val onPrimary = colors.onPrimary
+    val isDark = colors.isDark
+    val day = base.merge(fontSize = 16.sp, fontWeight = FontWeight.Medium, color = colors.onSurface)
+    val dayActive =
+        base.merge(fontSize = 16.sp, fontWeight = FontWeight.Bold, color = colors.onPrimary)
+    val dayTodayInactive =
+        base.merge(fontSize = 16.sp, fontWeight = FontWeight.Bold, color = colors.primary)
     val dayFaded =
         base.merge(
-            fontSize = 17.sp,
+            fontSize = 16.sp,
             fontWeight = FontWeight.Medium,
-            color = colors.onSurface.faded(OUT_OF_MONTH_FADE),
-        )
-    val dayTodayFaded =
-        base.merge(
-            fontSize = 17.sp,
-            fontWeight = FontWeight.Bold,
             color = colors.onSurface.faded(OUT_OF_MONTH_FADE),
         )
     val subLabel = base.merge(fontSize = 9.sp, color = colors.onSurfaceVariantSummary)
@@ -850,13 +867,20 @@ internal class CellTextStyles(colors: GridColors, base: TextStyle) {
             fontSize = 9.sp,
             color = colors.onSurfaceVariantSummary.faded(OUT_OF_MONTH_FADE),
         )
-    val name = base.merge(fontSize = 9.sp)
+    val name = base.merge(fontSize = 10.sp, fontWeight = FontWeight.Medium)
 }
 
 internal val CELL_RADIUS = 8.dp
-
-/** 班次色淡底的不透明度：太淡在浅色/深色下都看不出配色，22% 时名称与日期仍分别有 ≥6.4:1、≥7.7:1 */
-internal const val CELL_TINT_ALPHA = 0.22f
+internal const val CELL_ASPECT_RATIO = 0.75f
+internal val CALENDAR_CARD_GRID_PADDING = 6.dp
+private val TODAY_BADGE_MIN_DIAMETER = 23.dp
+private val SHIFT_PILL_RADIUS = 5.5.dp
+private val SHIFT_PILL_MARGIN_H = 3.5.dp
+private val SHIFT_PILL_TEXT_PAD_H = 3.dp
+private const val SHIFT_PILL_TINT_ALPHA_LIGHT = 0.18f
+private const val SHIFT_PILL_TINT_ALPHA_DARK = 0.26f
+private const val TODAY_BADGE_INACTIVE_ALPHA_LIGHT = 0.14f
+private const val TODAY_BADGE_INACTIVE_ALPHA_DARK = 0.22f
 
 internal fun monthRowCount(year: Int, month: Int, weekStartDay: Int): Int {
     val firstOffset = Math.floorMod(Ymd(year, month, 1).weekdayIndex - weekStartDay, 7)
@@ -872,7 +896,7 @@ internal fun monthPagerHeight(
 ): Dp {
     val rowCount = monthRowCount(year, month, weekStartDay)
     val cellWidth = ((maxWidth - horizontalInset) / 7f).coerceAtLeast(0.dp)
-    val cellHeight = ((cellWidth - 3.dp) / 0.82f) + 3.dp
+    val cellHeight = ((cellWidth - 3.dp) / CELL_ASPECT_RATIO) + 3.dp
     return 24.dp + cellHeight * rowCount + 3.dp
 }
 
@@ -933,7 +957,23 @@ internal fun buildMonthSlots(
                 fade = if (!inMonth && !isToday) OUT_OF_MONTH_FADE else 1f,
                 holiday = LegalHolidays.of(date.epochDay).takeIf { showHolidays },
                 subLabel = subLabel,
+                reserveShiftSlot = false,
             )
+    }
+    if (slots.any { it.template != null }) {
+        for (i in slots.indices) {
+            val s = slots[i]
+            slots[i] =
+                DaySlot(
+                    date = s.date,
+                    template = s.template,
+                    isToday = s.isToday,
+                    fade = s.fade,
+                    holiday = s.holiday,
+                    subLabel = s.subLabel,
+                    reserveShiftSlot = true,
+                )
+        }
     }
     return slots.toImmutableList()
 }
@@ -974,30 +1014,67 @@ private val HOLIDAY_NAME_IDS =
 
 @Immutable
 internal class MeasuredCellText(
-    val container: Color,
+    val dayBadgeColor: Color?,
+    val pillColor: Color?,
     val dayLayout: TextLayoutResult,
-    val nameLayout: TextLayoutResult?,
     val subLabelLayout: TextLayoutResult?,
+    val subLabelText: String?,
+    val subLabelStyle: TextStyle,
+    val nameLayout: TextLayoutResult?,
+    val nameText: String?,
+    val nameStyle: TextStyle?,
+    val defaultNameHeight: Int,
+    val reserveShiftSlot: Boolean,
 )
+
+private fun shiftPillTextColor(shiftColor: Color, onSurface: Color, isDark: Boolean): Color {
+    val lum = shiftColor.luminance()
+    val blend =
+        if (isDark) {
+            if (lum < 0.08f) 0.65f else 0.45f
+        } else {
+            if (lum > 0.5f) 0.62f else 0.48f
+        }
+    return lerp(shiftColor, onSurface, blend)
+}
 
 @Composable
 internal fun rememberMeasuredCellText(
     slot: DaySlot,
     text: CellTextStyles,
     measurer: TextMeasurer,
+    isActive: Boolean,
 ): MeasuredCellText {
     val template = slot.template
     val shiftColor = template?.let { ShiftPalette.color(it.colorArgb) }
     val fade = slot.fade
-    val container =
-        remember(shiftColor, text.surfaceVariant, fade) {
-            shiftColor?.copy(alpha = CELL_TINT_ALPHA)?.faded(fade)
-                ?: text.surfaceVariant.faded(fade)
+    val dayBadgeColor =
+        remember(slot.isToday, isActive, text.primary, text.isDark) {
+            when {
+                isActive -> text.primary
+                slot.isToday -> {
+                    val alpha =
+                        if (text.isDark) TODAY_BADGE_INACTIVE_ALPHA_DARK
+                        else TODAY_BADGE_INACTIVE_ALPHA_LIGHT
+                    text.primary.copy(alpha = alpha)
+                }
+                else -> null
+            }
+        }
+    val pillColor =
+        remember(shiftColor, text.isDark, fade) {
+            shiftColor
+                ?.copy(
+                    alpha =
+                        if (text.isDark) SHIFT_PILL_TINT_ALPHA_DARK
+                        else SHIFT_PILL_TINT_ALPHA_LIGHT,
+                )
+                ?.faded(fade)
         }
     val dayStyle =
         when {
-            slot.isToday && fade < 1f -> text.dayTodayFaded
-            slot.isToday -> text.dayToday
+            isActive -> text.dayActive
+            slot.isToday -> text.dayTodayInactive
             fade < 1f -> text.dayFaded
             else -> text.day
         }
@@ -1010,64 +1087,193 @@ internal fun rememberMeasuredCellText(
                 measurer.measure(label, subLabelStyle, maxLines = 1)
             }
         }
-    val nameLayout =
+    val nameStyle =
         if (template != null && shiftColor != null) {
-            // 跟小组件同一套墨色：亮色主题往黑偏、深色主题往白偏，两种主题都保得住对比度
-            val nameStyle =
-                remember(shiftColor, text.name, text.onSurface, fade) {
-                    text.name.copy(color = lerp(shiftColor, text.onSurface, 0.62f).faded(fade))
-                }
+            remember(shiftColor, text.name, text.onSurface, text.isDark, fade) {
+                text.name.copy(
+                    color = shiftPillTextColor(shiftColor, text.onSurface, text.isDark).faded(fade),
+                )
+            }
+        } else {
+            null
+        }
+    val nameLayout =
+        if (template != null && nameStyle != null) {
             remember(measurer, template.name, nameStyle) {
                 measurer.measure(template.name, nameStyle, maxLines = 1)
             }
         } else {
             null
         }
-    return remember(container, dayLayout, nameLayout, subLabelLayout) {
+    val defaultNameHeight =
+        if (nameLayout != null) {
+            nameLayout.size.height
+        } else if (slot.reserveShiftSlot) {
+            remember(measurer, text.name) { measurer.measure("班", text.name, maxLines = 1) }
+                .size
+                .height
+        } else {
+            0
+        }
+    return remember(
+        dayBadgeColor,
+        pillColor,
+        dayLayout,
+        subLabelLayout,
+        slot.subLabel,
+        subLabelStyle,
+        nameLayout,
+        template?.name,
+        nameStyle,
+        defaultNameHeight,
+        slot.reserveShiftSlot,
+    ) {
         MeasuredCellText(
-            container = container,
+            dayBadgeColor = dayBadgeColor,
+            pillColor = pillColor,
             dayLayout = dayLayout,
-            nameLayout = nameLayout,
             subLabelLayout = subLabelLayout,
+            subLabelText = slot.subLabel,
+            subLabelStyle = subLabelStyle,
+            nameLayout = nameLayout,
+            nameText = template?.name,
+            nameStyle = nameStyle,
+            defaultNameHeight = defaultNameHeight,
+            reserveShiftSlot = slot.reserveShiftSlot,
         )
     }
 }
 
-internal fun Modifier.drawMeasuredCellText(measured: MeasuredCellText): Modifier = drawWithCache {
+internal fun Modifier.drawMeasuredCellText(
+    measured: MeasuredCellText,
+    measurer: TextMeasurer,
+): Modifier = drawWithCache {
     val dayLayout = measured.dayLayout
-    val nameLayout = measured.nameLayout
-    val subLabelLayout = measured.subLabelLayout
-    val lineSpacing = 1.dp.toPx()
-    val totalHeight =
-        dayLayout.size.height +
-            (nameLayout?.let { lineSpacing + it.size.height } ?: 0f) +
-            (subLabelLayout?.let { lineSpacing + it.size.height } ?: 0f)
+    val dayBadgeDiameter =
+        maxOf(TODAY_BADGE_MIN_DIAMETER.toPx(), dayLayout.size.height.toFloat() + 2.dp.toPx())
+    val daySlotHeight = dayBadgeDiameter
+    val pillMarginH = SHIFT_PILL_MARGIN_H.toPx()
+    val pillTextPadH = SHIFT_PILL_TEXT_PAD_H.toPx()
+    val pillWidth = (size.width - pillMarginH * 2f).coerceAtLeast(0f)
+    val maxSubWidth = (size.width - 4.dp.toPx()).coerceAtLeast(1f)
+    val maxPillTextWidth = (pillWidth - pillTextPadH * 2f).coerceAtLeast(1f)
+
+    val subLabelLayout =
+        measured.subLabelLayout?.let { cached ->
+            val text = measured.subLabelText
+            if (text != null && cached.size.width > maxSubWidth) {
+                measurer.measure(
+                    text = text,
+                    style = measured.subLabelStyle,
+                    overflow = TextOverflow.Ellipsis,
+                    maxLines = 1,
+                    constraints = Constraints(maxWidth = maxSubWidth.toInt()),
+                )
+            } else {
+                cached
+            }
+        }
+
+    val nameLayout =
+        measured.nameLayout?.let { cached ->
+            val text = measured.nameText
+            val style = measured.nameStyle
+            if (text != null && style != null && cached.size.width > maxPillTextWidth) {
+                measurer.measure(
+                    text = text,
+                    style = style,
+                    overflow = TextOverflow.Ellipsis,
+                    maxLines = 1,
+                    constraints = Constraints(maxWidth = maxPillTextWidth.toInt()),
+                )
+            } else {
+                cached
+            }
+        }
+
+    val hasShiftSlot = nameLayout != null || measured.reserveShiftSlot
+    val slotNameHeight = nameLayout?.size?.height ?: measured.defaultNameHeight
+    var pillPadV = 2.dp.toPx()
+    var dayToSub = if (subLabelLayout != null) 1.5.dp.toPx() else 0f
+    var toPillGap = if (hasShiftSlot) (if (subLabelLayout != null) 2.5.dp else 4.dp).toPx() else 0f
+
+    fun calcTotalHeight(): Float {
+        val pillH = if (hasShiftSlot) slotNameHeight + pillPadV * 2f else 0f
+        return daySlotHeight +
+            (subLabelLayout?.let { dayToSub + it.size.height } ?: 0f) +
+            (if (hasShiftSlot) toPillGap + pillH else 0f)
+    }
+
+    val maxContentHeight = (size.height - 4.dp.toPx()).coerceAtLeast(0f)
+    if (calcTotalHeight() > maxContentHeight) {
+        var remaining = calcTotalHeight() - maxContentHeight
+        if (hasShiftSlot) {
+            val minGap = 1.dp.toPx()
+            val gapReduce = remaining.coerceAtMost((toPillGap - minGap).coerceAtLeast(0f))
+            toPillGap -= gapReduce
+            remaining -= gapReduce
+            if (remaining > 0f) {
+                val minPadV = 1.dp.toPx()
+                val padReduce =
+                    (remaining / 2f).coerceAtMost((pillPadV - minPadV).coerceAtLeast(0f))
+                pillPadV -= padReduce
+                remaining -= padReduce * 2f
+            }
+        }
+        if (remaining > 0f && subLabelLayout != null) {
+            val minDayToSub = 0.5.dp.toPx()
+            val subGapReduce = remaining.coerceAtMost((dayToSub - minDayToSub).coerceAtLeast(0f))
+            dayToSub -= subGapReduce
+        }
+    }
+
+    val totalHeight = calcTotalHeight()
     // 取整到整像素，贴近 Compose 布局的整数摆放（半像素会带来可见的字形差异）
     val top = ((size.height - totalHeight) / 2f).roundToInt().toFloat()
+    val dayCenter = Offset(size.width / 2f, top + daySlotHeight / 2f)
     val dayX = ((size.width - dayLayout.size.width) / 2f).roundToInt().toFloat()
-    var nextY = top + dayLayout.size.height
-    val nameX = nameLayout?.let { ((size.width - it.size.width) / 2f).roundToInt().toFloat() }
-    val nameY = nameLayout?.let {
-        val y = nextY + lineSpacing
-        nextY = y + it.size.height
-        y
-    }
+    val dayY = (top + (daySlotHeight - dayLayout.size.height) / 2f).roundToInt().toFloat()
+    var nextY = top + daySlotHeight
     val subLabelX = subLabelLayout?.let {
         ((size.width - it.size.width) / 2f).roundToInt().toFloat()
     }
     val subLabelY = subLabelLayout?.let {
-        val y = nextY + lineSpacing
+        val y = (nextY + dayToSub).roundToInt().toFloat()
         nextY = y + it.size.height
         y
     }
 
+    val dayBadgeColor = measured.dayBadgeColor
+    val pillColor = measured.pillColor
+    val pillTop = (nextY + toPillGap).roundToInt().toFloat()
+    val pillHeight = (slotNameHeight + pillPadV * 2f).roundToInt().toFloat()
+    val pillLeft = pillMarginH
+    val pillRadius = minOf(SHIFT_PILL_RADIUS.toPx(), pillHeight / 2f)
+    val nameX = nameLayout?.let { ((size.width - it.size.width) / 2f).roundToInt().toFloat() }
+    val nameY = nameLayout?.let {
+        (pillTop + (pillHeight - it.size.height) / 2f).roundToInt().toFloat()
+    }
+
     onDrawBehind {
-        drawText(dayLayout, topLeft = Offset(dayX, top))
-        if (nameLayout != null && nameX != null && nameY != null) {
-            drawText(nameLayout, topLeft = Offset(nameX, nameY))
+        if (dayBadgeColor != null) {
+            drawCircle(
+                color = dayBadgeColor,
+                radius = dayBadgeDiameter / 2f,
+                center = dayCenter,
+            )
         }
+        drawText(dayLayout, topLeft = Offset(dayX, dayY))
         if (subLabelLayout != null && subLabelX != null && subLabelY != null) {
             drawText(subLabelLayout, topLeft = Offset(subLabelX, subLabelY))
+        }
+        if (pillColor != null && nameLayout != null && nameX != null && nameY != null) {
+            drawRoundRect(
+                color = pillColor,
+                topLeft = Offset(pillLeft, pillTop),
+                size = Size(pillWidth, pillHeight),
+                cornerRadius = CornerRadius(pillRadius, pillRadius),
+            )
+            drawText(nameLayout, topLeft = Offset(nameX, nameY))
         }
     }
 }
@@ -1077,32 +1283,20 @@ private fun CalendarCell(
     slot: DaySlot,
     text: CellTextStyles,
     measurer: TextMeasurer,
+    isActive: Boolean,
     onClick: (Ymd) -> Unit,
     modifier: Modifier = Modifier,
-    heldDown: Boolean = false,
 ) {
     val fade = slot.fade
-    val measured = rememberMeasuredCellText(slot, text, measurer)
-    val todayBorder =
-        if (slot.isToday) {
-            Modifier.squircleBorder(width = 2.dp, color = text.primary, cornerRadius = CELL_RADIUS)
-        } else {
-            Modifier
-        }
-    val interactionSource = rememberHoldDownSource(heldDown)
+    val measured = rememberMeasuredCellText(slot, text, measurer, isActive)
 
     Box(
         modifier
             .padding(1.5.dp)
-            .aspectRatio(0.82f)
-            .squircleSurface(color = measured.container, cornerRadius = CELL_RADIUS)
-            .then(todayBorder)
-            .drawMeasuredCellText(measured)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = LocalIndication.current,
-                onClick = { onClick(slot.date) },
-            ),
+            .aspectRatio(CELL_ASPECT_RATIO)
+            .squircleClip(CELL_RADIUS)
+            .drawMeasuredCellText(measured, measurer)
+            .clickable(onClick = { onClick(slot.date) }),
         contentAlignment = Alignment.Center,
     ) {
         // 法定节假日角标：颜色预乘淡化系数，避免离屏 alpha 图层
@@ -1119,7 +1313,7 @@ private fun CalendarCell(
                 }
             Box(
                 Modifier.align(Alignment.TopEnd)
-                    .padding(3.dp)
+                    .padding(2.dp)
                     .squircleBackground(color = badge.first, cornerRadius = 3.dp)
                     .padding(horizontal = 2.5.dp, vertical = 0.5.dp),
             ) {

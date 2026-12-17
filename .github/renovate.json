@@ -51,6 +51,49 @@
   ],
   "packageRules": [
     {
+      "description": "Use Google's Maven Central mirror to avoid Maven Central 429 rate limits on Mend-hosted Renovate",
+      "matchManagers": [
+        "gradle"
+      ],
+      "matchDatasources": [
+        "maven"
+      ],
+      "registryUrls": [
+        "https://maven-central.storage-download.googleapis.com/maven2/"
+      ]
+    },
+    {
+      "description": "Resolve Gradle plugins directly from Gradle Plugin Portal without querying Maven Central",
+      "matchManagers": [
+        "gradle"
+      ],
+      "matchDatasources": [
+        "maven"
+      ],
+      "matchDepTypes": [
+        "plugin"
+      ],
+      "registryUrls": [
+        "https://plugins.gradle.org/m2/"
+      ]
+    },
+    {
+      "description": "Resolve AndroidX and Android Gradle Plugin packages directly from Google Maven",
+      "matchManagers": [
+        "gradle"
+      ],
+      "matchDatasources": [
+        "maven"
+      ],
+      "matchPackageNames": [
+        "androidx.{/,}**",
+        "com.android.{/,}**"
+      ],
+      "registryUrls": [
+        "https://dl.google.com/android/maven2/"
+      ]
+    },
+    {
       "matchManagers": [
         "github-actions"
       ],

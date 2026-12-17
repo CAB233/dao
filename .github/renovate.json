@@ -54,9 +54,7 @@
       "matchManagers": [
         "github-actions"
       ],
-      "semanticCommitType": "ci",
-      "groupName": "GitHub Actions",
-      "groupSlug": "github-actions"
+      "semanticCommitType": "ci"
     },
     {
       "description": "Keep AGP isolated from library updates so Gradle wrapper and compileSdk compatibility can be verified independently",

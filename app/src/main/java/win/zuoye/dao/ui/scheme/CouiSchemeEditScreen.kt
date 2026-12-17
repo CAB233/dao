@@ -370,7 +370,7 @@ internal fun CouiSchemeEditScreen(
                     )
 
                     if (!onboardingMode) {
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(CouiPageDefaults.groupSpacing))
                         SegmentedControl(
                             modifier =
                                 Modifier.fillMaxWidth()
@@ -385,7 +385,6 @@ internal fun CouiSchemeEditScreen(
                             onSelected = { tabIndex = it },
                         )
                     }
-                    Spacer(Modifier.height(4.dp))
 
                     Column(
                         Modifier.weight(1f)

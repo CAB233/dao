@@ -31,7 +31,6 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -133,15 +132,12 @@ internal fun CouiHomeScreen(
     val scrollBehavior = CouiTopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val scrollState = rememberScrollState()
     val summaryScrollState = rememberScrollState()
-    val isAtTop by remember {
-        derivedStateOf { scrollState.value == 0 && summaryScrollState.value == 0 }
-    }
 
     val pageColors = CouiPageDefaults.themeColors()
     val density = LocalDensity.current
     val layoutDirection = LocalLayoutDirection.current
     val bottomBarPadding = LocalCouiBottomBarPadding.current
-    val showTodayAction = (!isCurrentMonth || scheduleDate != today) && isAtTop
+    val showTodayAction = !isCurrentMonth || scheduleDate != today
     val onTodayClick =
         remember(coroutineScope, pagerState, initialPage) {
             {

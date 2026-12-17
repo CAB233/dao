@@ -45,7 +45,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalResources
@@ -108,6 +107,8 @@ import win.zuoye.dao.ui.components.CornerFab
 import win.zuoye.dao.ui.components.localizedTimeRangeText
 import win.zuoye.dao.ui.faded
 import win.zuoye.dao.ui.scheme.DefaultGroupDialog
+import win.zuoye.dao.ui.shiftPillBackgroundColor
+import win.zuoye.dao.ui.shiftPillTextColor
 import win.zuoye.dao.ui.theme.LocalUiStyle
 
 /** 可浏览的月份范围：2000-01 .. 2100-12 */
@@ -875,8 +876,6 @@ private val TODAY_BADGE_MIN_DIAMETER = 23.dp
 private val SHIFT_PILL_RADIUS = 5.5.dp
 private val SHIFT_PILL_MARGIN_H = 3.5.dp
 private val SHIFT_PILL_TEXT_PAD_H = 3.dp
-private const val SHIFT_PILL_TINT_ALPHA_LIGHT = 0.18f
-private const val SHIFT_PILL_TINT_ALPHA_DARK = 0.26f
 private const val TODAY_BADGE_INACTIVE_ALPHA_LIGHT = 0.14f
 private const val TODAY_BADGE_INACTIVE_ALPHA_DARK = 0.22f
 
@@ -1025,17 +1024,6 @@ internal class MeasuredCellText(
     val reserveShiftSlot: Boolean,
 )
 
-private fun shiftPillTextColor(shiftColor: Color, onSurface: Color, isDark: Boolean): Color {
-    val lum = shiftColor.luminance()
-    val blend =
-        if (isDark) {
-            if (lum < 0.08f) 0.65f else 0.45f
-        } else {
-            if (lum > 0.5f) 0.62f else 0.48f
-        }
-    return lerp(shiftColor, onSurface, blend)
-}
-
 @Composable
 internal fun rememberMeasuredCellText(
     slot: DaySlot,
@@ -1061,13 +1049,7 @@ internal fun rememberMeasuredCellText(
         }
     val pillColor =
         remember(shiftColor, text.isDark, fade) {
-            shiftColor
-                ?.copy(
-                    alpha =
-                        if (text.isDark) SHIFT_PILL_TINT_ALPHA_DARK
-                        else SHIFT_PILL_TINT_ALPHA_LIGHT,
-                )
-                ?.faded(fade)
+            shiftColor?.let { shiftPillBackgroundColor(it, text.isDark).faded(fade) }
         }
     val dayStyle =
         when {

@@ -10,18 +10,24 @@ import android.os.Build
 import android.text.TextPaint
 import android.text.TextUtils
 import android.util.SizeF
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.withTranslation
+import com.itos.coui.layout.CouiPageDefaults
+import com.itos.coui.shape.CouiShape
+import com.itos.coui.theme.CouiPresets
 import kotlin.math.roundToInt
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.squircle.addSquircleRect
-import top.yukonga.miuix.kmp.theme.Colors
 import top.yukonga.miuix.kmp.theme.darkColorScheme
 import top.yukonga.miuix.kmp.theme.defaultTextStyles
 import top.yukonga.miuix.kmp.theme.lightColorScheme
@@ -30,11 +36,15 @@ import win.zuoye.dao.data.LegalHolidays
 import win.zuoye.dao.data.PlanDocument
 import win.zuoye.dao.data.ShiftTemplate
 import win.zuoye.dao.data.ThemeMode
+import win.zuoye.dao.data.UiStyle
 import win.zuoye.dao.data.Ymd
 import win.zuoye.dao.domain.Roster
 import win.zuoye.dao.ui.HolidayPalette
 import win.zuoye.dao.ui.ShiftPalette
 import win.zuoye.dao.ui.faded
+import win.zuoye.dao.ui.shiftPillBackgroundColor
+import win.zuoye.dao.ui.shiftPillTextColor
+import win.zuoye.dao.ui.theme.resolveUiStyle
 
 internal data class WidgetRendering(
     val bitmap: Bitmap,
@@ -42,16 +52,63 @@ internal data class WidgetRendering(
     val actionColor: Int,
 )
 
-/** 与主页日历格一致的班次底色透明度。 */
-private const val SHIFT_TINT_ALPHA = 0.22f
 private const val OUTSIDE_MONTH_FADE = 0.35f
 private const val HORIZONTAL_PADDING = 12f
 private const val CONTROLS_WIDTH = 80f
 private const val CELL_INSET = 1.5f
-private const val DAY_CORNER_RADIUS = 8f
+private const val DAY_FONT_SIZE = 16f
+private const val SHIFT_PILL_FONT_SIZE = 10f
+private const val SHIFT_PILL_RADIUS = 5.5f
+private const val SHIFT_PILL_MARGIN_H = 2.5f
+private const val SHIFT_PILL_TEXT_PAD_H = 2.5f
 private const val CAPTION_FONT_SIZE = 9f
 private const val FOOTER_GAP = 4f
 private const val MAX_FOOTER_RATIO = 0.4f
+
+internal data class WidgetTheme(
+    val uiStyle: UiStyle,
+    val isDark: Boolean,
+    val cardSurface: Color,
+    val onSurface: Color,
+    val summary: Color,
+    val primary: Color,
+    val onPrimary: Color,
+    val actionColor: Color,
+    val cardCornerRadius: Float,
+) {
+    companion object {
+        fun of(uiStyle: UiStyle, dark: Boolean): WidgetTheme =
+            if (uiStyle == UiStyle.COUI) {
+                val scheme = if (dark) CouiPresets.Dark else CouiPresets.Light
+                val pageColors = CouiPageDefaults.colors(accent = scheme.accent, dark = dark)
+                WidgetTheme(
+                    uiStyle = UiStyle.COUI,
+                    isDark = dark,
+                    // CouiPresets.Dark.card 为半透明叠色，合到页面底色上保证桌面小组件不透明且与卡面一致。
+                    cardSurface = pageColors.card.compositeOver(pageColors.background),
+                    onSurface = pageColors.title,
+                    summary = pageColors.summary,
+                    primary = scheme.accent,
+                    onPrimary = scheme.onAccent,
+                    actionColor = pageColors.summary,
+                    cardCornerRadius = CouiPageDefaults.shape.radius.value,
+                )
+            } else {
+                val colors = if (dark) darkColorScheme() else lightColorScheme()
+                WidgetTheme(
+                    uiStyle = UiStyle.MIUIX,
+                    isDark = dark,
+                    cardSurface = colors.surfaceContainer,
+                    onSurface = colors.onSurface,
+                    summary = colors.onSurfaceVariantSummary,
+                    primary = colors.primary,
+                    onPrimary = colors.onPrimary,
+                    actionColor = colors.onSurfaceVariantActions,
+                    cardCornerRadius = CardDefaults.CornerRadius.value,
+                )
+            }
+    }
+}
 
 private data class WidgetDayCell(
     val date: Ymd,
@@ -81,7 +138,7 @@ internal class WidgetRenderInputs(
     val todayTitle: String,
     val todayTime: String,
     val groupShifts: List<WidgetGroupShift>,
-    val colors: Colors,
+    val theme: WidgetTheme,
     val fontScale: Float,
     val weekdays: Array<String>,
     val noSchedule: String,
@@ -102,6 +159,7 @@ internal class WidgetRenderInputs(
                         context.resources.configuration.uiMode and
                             Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
                 }
+            val effectiveStyle = resolveUiStyle(document.uiStyle)
             return WidgetRenderInputs(
                 roster = roster,
                 labels =
@@ -114,7 +172,7 @@ internal class WidgetRenderInputs(
                 todayTitle = context.getString(R.string.widget_today_date, today.month, today.day),
                 todayTime = todayTemplate.timeText(context),
                 groupShifts = widgetGroupShifts(document, today, roster),
-                colors = if (dark) darkColorScheme() else lightColorScheme(),
+                theme = WidgetTheme.of(effectiveStyle, dark),
                 fontScale = context.resources.configuration.fontScale,
                 weekdays = context.resources.getStringArray(R.array.weekday_short),
                 noSchedule = context.getString(R.string.no_schedule),
@@ -131,7 +189,7 @@ internal class WidgetRenderInputs(
     }
 }
 
-/** 使用 miuix 配色、字体尺度与圆角路径绘制小组件位图。 */
+/** 按应用所选 Miuix / COUI 主题配色与圆角路径绘制小组件位图。 */
 internal fun renderRosterWidget(
     context: Context,
     today: Ymd,
@@ -149,14 +207,14 @@ internal fun renderRosterWidget(
             Bitmap.Config.ARGB_8888,
         )
     val canvas = Canvas(bitmap).apply { scale(scale, scale) }
-    val painter = WidgetPainter(canvas, inputs.colors, inputs.fontScale)
+    val painter = WidgetPainter(canvas, inputs.theme, inputs.fontScale)
     painter.surface(
         0f,
         0f,
         size.width,
         size.height,
-        CardDefaults.CornerRadius.value,
-        inputs.colors.surfaceContainer,
+        inputs.theme.cardCornerRadius,
+        inputs.theme.cardSurface,
     )
 
     val monthly = layout.navigationKind == RosterWidgetKind.MONTH
@@ -209,7 +267,7 @@ internal fun renderRosterWidget(
             monthTitle = monthTitle,
             hasGroups = layout.hasGroups,
         )
-    return WidgetRendering(bitmap, description, inputs.colors.onSurfaceVariantActions.toArgb())
+    return WidgetRendering(bitmap, description, inputs.theme.actionColor.toArgb())
 }
 
 private fun measureGrid(
@@ -284,23 +342,13 @@ private fun drawCalendarGrid(
             HORIZONTAL_PADDING + (column + 0.5f) * geometry.cellWidth,
             geometry.weekdayY,
             weekdaySize,
-            inputs.colors.onSurfaceVariantSummary,
+            inputs.theme.summary,
             geometry.cellWidth - 2f,
         )
     }
     val innerWidth = (geometry.cellWidth - CELL_INSET * 2f).coerceAtLeast(1f)
     val innerHeight = (geometry.cellHeight - CELL_INSET * 2f).coerceAtLeast(1f)
-    // 绘制顺序：格底色 -> 月份水印 -> 日期与班次，保持前景文字清晰。
-    dayCells.forEachIndexed { index, day ->
-        painter.dayBackground(
-            day.template,
-            day.fade,
-            cellLeft(index, geometry.cellWidth),
-            cellTop(index, geometry.gridTop, geometry.cellHeight),
-            innerWidth,
-            innerHeight,
-        )
-    }
+    // 绘制顺序：月份水印 -> 日期/今日圆标/班次小胶囊，保持前景清晰。
     watermarkMonth?.let {
         painter.monthBackground(
             it,
@@ -310,6 +358,7 @@ private fun drawCalendarGrid(
             geometry.rows * geometry.cellHeight,
         )
     }
+    val hasAnyShift = dayCells.any { it.template != null }
     dayCells.forEachIndexed { index, day ->
         painter.dayContent(
             date = day.date,
@@ -319,6 +368,7 @@ private fun drawCalendarGrid(
             holiday = day.holiday,
             today = day.date == today,
             fade = day.fade,
+            reserveShiftSlot = hasAnyShift,
             workBadge = inputs.workBadge,
             restBadge = inputs.restBadge,
             x = cellLeft(index, geometry.cellWidth),
@@ -342,7 +392,7 @@ private fun drawFooter(
             widgetWidth / 2f,
             geometry.footerTop + geometry.footerHeight / 2f,
             painter.footnote1Size,
-            inputs.colors.onSurfaceVariantSummary,
+            inputs.theme.summary,
             geometry.contentWidth,
         )
     } else {
@@ -408,9 +458,6 @@ private fun cellLeft(index: Int, cellWidth: Float): Float =
 private fun cellTop(index: Int, gridTop: Float, cellHeight: Float): Float =
     gridTop + index / 7 * cellHeight + CELL_INSET
 
-/** 班次文字色：与 onSurface 混色以保证小字号对比度。 */
-private fun shiftInk(color: Color, onSurface: Color): Color = lerp(color, onSurface, 0.62f)
-
 private fun ShiftTemplate?.timeText(context: Context): String {
     if (this == null) return context.getString(R.string.no_schedule)
     if (isRest) return context.getString(R.string.shift_rest_time)
@@ -420,7 +467,7 @@ private fun ShiftTemplate?.timeText(context: Context): String {
 
 private class WidgetPainter(
     private val canvas: Canvas,
-    private val colors: Colors,
+    private val theme: WidgetTheme,
     private val fontScale: Float,
 ) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -441,6 +488,31 @@ private class WidgetPainter(
         color: Color,
         stroke: Float = 0f,
     ) {
+        paint.color = color.toArgb()
+        paint.style = if (stroke > 0f) Paint.Style.STROKE else Paint.Style.FILL
+        paint.strokeWidth = stroke
+        if (theme.uiStyle == UiStyle.COUI) {
+            val shape =
+                if (radius == CouiPageDefaults.shape.radius.value) CouiPageDefaults.shape
+                else CouiShape(radius.dp)
+            when (
+                val outline =
+                    shape.createOutline(Size(width, height), LayoutDirection.Ltr, unitDensity)
+            ) {
+                is Outline.Generic -> {
+                    canvas.withTranslation(x, y) { drawPath(outline.path.asAndroidPath(), paint) }
+                }
+                is Outline.Rounded -> {
+                    path.rewind()
+                    path.addRoundRect(outline.roundRect)
+                    canvas.withTranslation(x, y) { drawPath(path.asAndroidPath(), paint) }
+                }
+                is Outline.Rectangle -> {
+                    canvas.drawRect(x, y, x + width, y + height, paint)
+                }
+            }
+            return
+        }
         path.rewind()
         path.addSquircleRect(
             width,
@@ -448,9 +520,6 @@ private class WidgetPainter(
             radius,
             squircleEnabled = Build.VERSION.SDK_INT >= 33,
         )
-        paint.color = color.toArgb()
-        paint.style = if (stroke > 0f) Paint.Style.STROKE else Paint.Style.FILL
-        paint.strokeWidth = stroke
         canvas.withTranslation(x, y) { drawPath(path.asAndroidPath(), paint) }
     }
 
@@ -458,12 +527,12 @@ private class WidgetPainter(
         val dateSize = typography.title4.fontSize.value
         val timeSize = footnote2Size
         val headerScale = minOf(fontScale, 1.2f)
-        configureText(dateSize, colors.onSurface, bold = true, localScale = headerScale)
+        configureText(dateSize, theme.onSurface, bold = true, localScale = headerScale)
         val dateScale =
             headerScale * minOf(1f, width / textPaint.measureText(date).coerceAtLeast(1f))
         configureText(
             timeSize,
-            colors.onSurfaceVariantSummary,
+            theme.summary,
             bold = false,
             localScale = headerScale,
         )
@@ -474,7 +543,7 @@ private class WidgetPainter(
             HORIZONTAL_PADDING,
             18f,
             dateSize,
-            colors.onSurface,
+            theme.onSurface,
             width,
             bold = true,
             centered = false,
@@ -485,7 +554,7 @@ private class WidgetPainter(
             HORIZONTAL_PADDING,
             37f,
             timeSize,
-            colors.onSurfaceVariantSummary,
+            theme.summary,
             width,
             centered = false,
             localScale = timeScale,
@@ -494,7 +563,7 @@ private class WidgetPainter(
 
     fun monthBackground(month: Int, x: Float, y: Float, width: Float, height: Float) {
         val number = month.toString()
-        val color = colors.onSurface.faded(0.065f)
+        val color = theme.onSurface.faded(0.065f)
         val referenceSize = 100f
         configureText(referenceSize, color, bold = true, localScale = 1f)
         val metrics = textPaint.fontMetrics
@@ -521,10 +590,11 @@ private class WidgetPainter(
         color: Color,
         maxWidth: Float,
         bold: Boolean = false,
+        medium: Boolean = false,
         centered: Boolean = true,
         localScale: Float = fontScale,
     ) {
-        configureText(size, color, bold, localScale)
+        configureText(size, color, bold, medium, localScale)
         val limit = maxWidth.coerceAtLeast(1f)
         val fitted =
             if (textPaint.measureText(value) <= limit) value
@@ -571,13 +641,18 @@ private class WidgetPainter(
                 centerX,
                 labelY,
                 labelSize,
-                colors.onSurface,
+                theme.onSurface,
                 columnWidth - 4f,
                 localScale = fit,
             )
             val shiftColor =
-                shift.template?.let { shiftInk(ShiftPalette.color(it.colorArgb), colors.onSurface) }
-                    ?: colors.onSurfaceVariantSummary
+                shift.template?.let {
+                    shiftPillTextColor(
+                        ShiftPalette.color(it.colorArgb),
+                        theme.onSurface,
+                        theme.isDark,
+                    )
+                } ?: theme.summary
             text(
                 shift.template?.name ?: noSchedule,
                 centerX,
@@ -590,28 +665,6 @@ private class WidgetPainter(
         }
     }
 
-    fun dayBackground(
-        template: ShiftTemplate?,
-        fade: Float,
-        x: Float,
-        y: Float,
-        width: Float,
-        height: Float,
-    ) {
-        val shift = template?.let { ShiftPalette.color(it.colorArgb) }
-        val background =
-            shift?.copy(alpha = SHIFT_TINT_ALPHA)?.compositeOver(colors.surfaceContainer)
-                ?: colors.surfaceVariant
-        surface(
-            x,
-            y,
-            width,
-            height,
-            DAY_CORNER_RADIUS,
-            background.faded(fade),
-        )
-    }
-
     fun dayContent(
         date: Ymd,
         template: ShiftTemplate?,
@@ -619,6 +672,7 @@ private class WidgetPainter(
         holiday: LegalHolidays.HolidayDay?,
         today: Boolean,
         fade: Float,
+        reserveShiftSlot: Boolean,
         workBadge: String,
         restBadge: String,
         x: Float,
@@ -626,63 +680,84 @@ private class WidgetPainter(
         width: Float,
         height: Float,
     ) {
-        if (today) {
-            surface(
-                x + 1f,
-                y + 1f,
-                (width - 2f).coerceAtLeast(1f),
-                (height - 2f).coerceAtLeast(1f),
-                DAY_CORNER_RADIUS - 1f,
-                colors.primary,
-                2f,
-            )
-        }
-        val lineCount = 1 + (if (template != null) 1 else 0) + (if (detail != null) 1 else 0)
-        val daySize = typography.main.fontSize.value
-        // 沿用主页 9sp 辅助字号，并按格高缩放防止六周视图截字。
-        val total = daySize * 1.2f + (lineCount - 1) * (CAPTION_FONT_SIZE * 1.2f + 1f)
-        val fitScale = minOf(fontScale, ((height - 6f) / total).coerceAtLeast(0.1f))
+        val hasShiftSlot = template != null || reserveShiftSlot
+        val daySlotHeight = DAY_FONT_SIZE * 1.38f
+        val dayToDetail = if (detail != null) 1f else 0f
+        val detailHeight = if (detail != null) CAPTION_FONT_SIZE * 1.2f else 0f
+        val toPillGap = if (hasShiftSlot) (if (detail != null) 2f else 3f) else 0f
+        val pillBaseHeight = if (hasShiftSlot) SHIFT_PILL_FONT_SIZE * 1.15f + 3f else 0f
+        val total = daySlotHeight + dayToDetail + detailHeight + toPillGap + pillBaseHeight
+        val fitScale = minOf(fontScale, ((height - 3f) / total).coerceAtLeast(0.1f))
         var nextY = y + (height - total * fitScale) / 2f
-        val dayColor = colors.onSurface.faded(fade)
+        val centerX = x + width / 2f
+        val dayCenterY = nextY + daySlotHeight * 0.5f * fitScale
+
+        if (today) {
+            paint.color = theme.primary.toArgb()
+            paint.style = Paint.Style.FILL
+            canvas.drawCircle(centerX, dayCenterY, daySlotHeight * 0.5f * fitScale, paint)
+        }
         text(
-            date.day.toString(),
-            x + width / 2,
-            nextY + daySize * 0.6f * fitScale,
-            daySize,
-            dayColor,
-            width - 4f,
-            today,
+            value = date.day.toString(),
+            x = centerX,
+            centerY = dayCenterY,
+            size = DAY_FONT_SIZE,
+            color = if (today) theme.onPrimary else theme.onSurface.faded(fade),
+            maxWidth = width - 4f,
+            bold = today,
+            medium = !today,
             localScale = fitScale,
         )
-        nextY += (daySize * 1.2f + 1f) * fitScale
-        template?.let {
-            val nameColor = shiftInk(ShiftPalette.color(it.colorArgb), colors.onSurface).faded(fade)
-            text(
-                it.name,
-                x + width / 2,
-                nextY + CAPTION_FONT_SIZE * 0.6f * fitScale,
-                CAPTION_FONT_SIZE,
-                nameColor,
-                width - 4f,
-                localScale = fitScale,
-            )
-            nextY += (CAPTION_FONT_SIZE * 1.2f + 1f) * fitScale
-        }
+        nextY += daySlotHeight * fitScale
+
         detail?.let {
+            nextY += dayToDetail * fitScale
             text(
-                it,
-                x + width / 2,
-                nextY + CAPTION_FONT_SIZE * 0.6f * fitScale,
-                CAPTION_FONT_SIZE,
-                colors.onSurfaceVariantSummary.faded(fade),
-                width - 4f,
+                value = it,
+                x = centerX,
+                centerY = nextY + detailHeight * 0.5f * fitScale,
+                size = CAPTION_FONT_SIZE,
+                color = theme.summary.faded(fade),
+                maxWidth = width - 3f,
+                localScale = fitScale,
+            )
+            nextY += detailHeight * fitScale
+        }
+
+        template?.let { shift ->
+            nextY += toPillGap * fitScale
+            val shiftColor = ShiftPalette.color(shift.colorArgb)
+            val pillHeight = pillBaseHeight * fitScale
+            val pillWidth = (width - SHIFT_PILL_MARGIN_H * 2f).coerceAtLeast(1f)
+            val pillLeft = x + (width - pillWidth) / 2f
+            val pillRadius = minOf(SHIFT_PILL_RADIUS * fitScale, pillHeight / 2f)
+            paint.color = shiftPillBackgroundColor(shiftColor, theme.isDark).faded(fade).toArgb()
+            paint.style = Paint.Style.FILL
+            canvas.drawRoundRect(
+                pillLeft,
+                nextY,
+                pillLeft + pillWidth,
+                nextY + pillHeight,
+                pillRadius,
+                pillRadius,
+                paint,
+            )
+            text(
+                value = shift.name,
+                x = centerX,
+                centerY = nextY + pillHeight / 2f,
+                size = SHIFT_PILL_FONT_SIZE,
+                color = shiftPillTextColor(shiftColor, theme.onSurface, theme.isDark).faded(fade),
+                maxWidth = (pillWidth - SHIFT_PILL_TEXT_PAD_H * 2f).coerceAtLeast(1f),
+                medium = true,
                 localScale = fitScale,
             )
         }
+
         holiday?.let {
-            val badgeSize = minOf(13f, height * 0.32f, width * 0.36f)
-            val badgeX = x + width - badgeSize - 2f
-            val badgeY = y + 2f
+            val badgeSize = minOf(12f, height * 0.30f, width * 0.34f)
+            val badgeX = x + width - badgeSize - 1.5f
+            val badgeY = y + 1.5f
             val backgroundColor =
                 if (it.isMakeupWorkday) HolidayPalette.makeupBadge else HolidayPalette.restBadge
             val foregroundColor =
@@ -703,7 +778,7 @@ private class WidgetPainter(
                 foregroundColor.faded(fade),
                 badgeSize - 2f,
                 bold = true,
-                localScale = minOf(1f, badgeSize / 13f),
+                localScale = minOf(1f, badgeSize / 12f),
             )
         }
     }
@@ -712,15 +787,23 @@ private class WidgetPainter(
         size: Float,
         color: Color,
         bold: Boolean,
+        medium: Boolean = false,
         localScale: Float = fontScale,
     ) {
         textPaint.textSize = size * localScale
         textPaint.color = color.toArgb()
-        textPaint.typeface = if (bold) boldTypeface else normalTypeface
+        textPaint.typeface =
+            when {
+                bold -> boldTypeface
+                medium -> mediumTypeface
+                else -> normalTypeface
+            }
     }
 
     private companion object {
+        val unitDensity = Density(1f)
         val boldTypeface: Typeface = Typeface.create("sans-serif", Typeface.BOLD)
+        val mediumTypeface: Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         val normalTypeface: Typeface = Typeface.create("sans-serif", Typeface.NORMAL)
     }
 }

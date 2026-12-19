@@ -42,16 +42,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.basic.Check
-import top.yukonga.miuix.kmp.icon.extended.Back
+import top.yukonga.miuix.kmp.icon.symbol.Back
+import top.yukonga.miuix.kmp.icon.symbol.Ok
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
@@ -65,6 +64,9 @@ import win.zuoye.dao.data.toShare
 import win.zuoye.dao.share.ShareUtils
 import win.zuoye.dao.share.encodeQrCode
 import win.zuoye.dao.ui.theme.LocalUiStyle
+import win.zuoye.dao.ui.theme.MiuixSymbolIcon
+import win.zuoye.dao.ui.theme.optionalLayerBackdrop
+import win.zuoye.dao.ui.theme.rememberPageLayerBackdrop
 
 @Immutable
 internal data class SharePlanState(
@@ -156,16 +158,21 @@ fun SharePlanScreen(
     val shareText = state.shareText
     val qrCode = state.qrCode
     val scrollBehavior = MiuixScrollBehavior()
+    val localBackdrop = rememberPageLayerBackdrop()
     Scaffold(
+        popupHost = {},
         topBar = {
-            TopAppBar(
+            GlassTopAppBar(
                 title = stringResource(R.string.share_title),
+                progressiveBlur = true,
+                backdrop = localBackdrop,
                 scrollBehavior = scrollBehavior,
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            MiuixIcons.Regular.Back,
+                    GlassIconButton(onClick = onBack) {
+                        MiuixSymbolIcon(
+                            MiuixIcons.Symbol.Back,
                             contentDescription = stringResource(R.string.action_back),
+                            modifier = Modifier.size(28.dp),
                         )
                     }
                 },
@@ -174,136 +181,145 @@ fun SharePlanScreen(
         contentWindowInsets =
             WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
     ) { padding ->
-        LazyColumn(
-            modifier =
-                Modifier.fillMaxSize()
-                    .consumeWindowInsets(padding)
-                    .overScrollVertical()
-                    .scrollEndHaptic()
-                    .nestedScroll(scrollBehavior.nestedScrollConnection),
-            contentPadding = padding,
-            overscrollEffect = null,
-        ) {
-            if (doc.schemes.isEmpty()) {
-                item { Spacer(Modifier.height(24.dp)) }
-                item {
-                    Text(
-                        stringResource(R.string.share_empty),
-                        style = MiuixTheme.textStyles.body2,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                    )
-                }
-            } else {
-                item { SmallTitle(text = stringResource(R.string.share_select_plan)) }
-                item {
-                    Card(
-                        Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp),
-                    ) {
-                        sortedSchemes.forEach { scheme ->
-                            val selected = scheme.id == selectedScheme?.id
-                            BasicComponent(
-                                title = scheme.name,
-                                summary =
-                                    pluralStringResource(
-                                        R.plurals.cycle_summary,
-                                        scheme.cycleDays,
-                                        scheme.cycleDays,
-                                    ),
-                                endActions = {
-                                    if (selected) {
-                                        Icon(
-                                            imageVector = MiuixIcons.Basic.Check,
-                                            contentDescription =
-                                                stringResource(R.string.selected_description),
-                                            modifier = Modifier.size(20.dp),
-                                            tint = MiuixTheme.colorScheme.primary,
-                                        )
-                                    }
-                                },
-                                onClick = { selectedSchemeId = scheme.id },
-                            )
+        Box(Modifier.fillMaxSize().optionalLayerBackdrop(localBackdrop)) {
+            LazyColumn(
+                modifier =
+                    Modifier.fillMaxSize()
+                        .consumeWindowInsets(padding)
+                        .overScrollVertical()
+                        .scrollEndHaptic()
+                        .nestedScroll(scrollBehavior.nestedScrollConnection),
+                contentPadding = padding,
+                overscrollEffect = null,
+            ) {
+                if (doc.schemes.isEmpty()) {
+                    item { Spacer(Modifier.height(24.dp)) }
+                    item {
+                        Text(
+                            stringResource(R.string.share_empty),
+                            style = MiuixTheme.textStyles.body2,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                        )
+                    }
+                } else {
+                    item { SmallTitle(text = stringResource(R.string.share_select_plan)) }
+                    item {
+                        Card(
+                            Modifier.fillMaxWidth()
+                                .padding(horizontal = 12.dp)
+                                .padding(bottom = 12.dp),
+                        ) {
+                            sortedSchemes.forEach { scheme ->
+                                val selected = scheme.id == selectedScheme?.id
+                                BasicComponent(
+                                    title = scheme.name,
+                                    summary =
+                                        pluralStringResource(
+                                            R.plurals.cycle_summary,
+                                            scheme.cycleDays,
+                                            scheme.cycleDays,
+                                        ),
+                                    endActions = {
+                                        if (selected) {
+                                            MiuixSymbolIcon(
+                                                symbol = MiuixIcons.Symbol.Ok,
+                                                contentDescription =
+                                                    stringResource(R.string.selected_description),
+                                                modifier = Modifier.size(20.dp),
+                                                tint = MiuixTheme.colorScheme.primary,
+                                            )
+                                        }
+                                    },
+                                    onClick = { selectedSchemeId = scheme.id },
+                                )
+                            }
                         }
                     }
-                }
-                item { SmallTitle(text = stringResource(R.string.share_scan)) }
-                item {
-                    Card(
-                        Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp),
-                    ) {
-                        Column(
-                            Modifier.fillMaxWidth().padding(16.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
+                    item { SmallTitle(text = stringResource(R.string.share_scan)) }
+                    item {
+                        Card(
+                            Modifier.fillMaxWidth()
+                                .padding(horizontal = 12.dp)
+                                .padding(bottom = 12.dp),
                         ) {
-                            when {
-                                payloadText == null -> {
-                                    Text(
-                                        stringResource(R.string.share_incomplete),
-                                        style = MiuixTheme.textStyles.footnote1,
-                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                    )
-                                }
-                                qrCode != null -> {
-                                    Box(
-                                        Modifier.fillMaxWidth(0.72f)
-                                            .aspectRatio(1f)
-                                            .squircleSurface(
-                                                color = MiuixTheme.colorScheme.surface,
-                                                cornerRadius = 12.dp,
-                                            )
-                                            .padding(8.dp),
-                                    ) {
-                                        Image(
-                                            bitmap = qrCode,
-                                            contentDescription =
-                                                stringResource(R.string.qr_description),
-                                            modifier = Modifier.fillMaxSize(),
+                            Column(
+                                Modifier.fillMaxWidth().padding(16.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                when {
+                                    payloadText == null -> {
+                                        Text(
+                                            stringResource(R.string.share_incomplete),
+                                            style = MiuixTheme.textStyles.footnote1,
+                                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                         )
                                     }
-                                }
-                                else -> {
-                                    Text(
-                                        stringResource(R.string.qr_too_large),
-                                        style = MiuixTheme.textStyles.footnote1,
-                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                    )
+                                    qrCode != null -> {
+                                        Box(
+                                            Modifier.fillMaxWidth(0.72f)
+                                                .aspectRatio(1f)
+                                                .squircleSurface(
+                                                    color = MiuixTheme.colorScheme.surface,
+                                                    cornerRadius = 12.dp,
+                                                )
+                                                .padding(8.dp),
+                                        ) {
+                                            Image(
+                                                bitmap = qrCode,
+                                                contentDescription =
+                                                    stringResource(R.string.qr_description),
+                                                modifier = Modifier.fillMaxSize(),
+                                            )
+                                        }
+                                    }
+                                    else -> {
+                                        Text(
+                                            stringResource(R.string.qr_too_large),
+                                            style = MiuixTheme.textStyles.footnote1,
+                                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
-                }
-                item { SmallTitle(text = stringResource(R.string.share_other_methods)) }
-                item {
-                    Card(
-                        Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp),
-                    ) {
-                        BasicComponent(
-                            title = stringResource(R.string.copy_clipboard),
-                            summary = stringResource(R.string.copy_clipboard_summary),
-                            enabled = shareText != null,
-                            onClick = {
-                                val text = shareText ?: return@BasicComponent
-                                context.copyToClipboard(text)
-                                Toast.makeText(context, copiedMessage, Toast.LENGTH_SHORT).show()
-                            },
-                        )
-                        BasicComponent(
-                            title = stringResource(R.string.system_share),
-                            summary = stringResource(R.string.system_share_summary),
-                            enabled = shareText != null,
-                            onClick = {
-                                val text = shareText ?: return@BasicComponent
-                                ShareUtils.shareText(
-                                    context,
-                                    shareSubject,
-                                    text,
-                                )
-                            },
-                        )
+                    item { SmallTitle(text = stringResource(R.string.share_other_methods)) }
+                    item {
+                        Card(
+                            Modifier.fillMaxWidth()
+                                .padding(horizontal = 12.dp)
+                                .padding(bottom = 12.dp),
+                        ) {
+                            BasicComponent(
+                                title = stringResource(R.string.copy_clipboard),
+                                summary = stringResource(R.string.copy_clipboard_summary),
+                                enabled = shareText != null,
+                                onClick = {
+                                    val text = shareText ?: return@BasicComponent
+                                    context.copyToClipboard(text)
+                                    Toast.makeText(context, copiedMessage, Toast.LENGTH_SHORT)
+                                        .show()
+                                },
+                            )
+                            BasicComponent(
+                                title = stringResource(R.string.system_share),
+                                summary = stringResource(R.string.system_share_summary),
+                                enabled = shareText != null,
+                                onClick = {
+                                    val text = shareText ?: return@BasicComponent
+                                    ShareUtils.shareText(
+                                        context,
+                                        shareSubject,
+                                        text,
+                                    )
+                                },
+                            )
+                        }
                     }
                 }
+                item { Spacer(Modifier.height(24.dp).navigationBarsPadding()) }
             }
-            item { Spacer(Modifier.height(24.dp).navigationBarsPadding()) }
         }
     }
 }

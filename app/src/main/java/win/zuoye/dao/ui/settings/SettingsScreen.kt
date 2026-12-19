@@ -1,9 +1,12 @@
 package win.zuoye.dao.ui.settings
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,9 +36,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -45,9 +51,9 @@ import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
+import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.preference.ArrowPreference
-import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
@@ -59,8 +65,14 @@ import win.zuoye.dao.data.ThemeMode
 import win.zuoye.dao.data.UiStyle
 import win.zuoye.dao.data.UpdateChannel
 import win.zuoye.dao.ui.about.appVersionName
+import win.zuoye.dao.ui.theme.LocalMainBottomBarPadding
+import win.zuoye.dao.ui.theme.LocalPageBackdrop
+import win.zuoye.dao.ui.theme.LocalTopAppBarCenterObstructionStart
+import win.zuoye.dao.ui.theme.LocalTopBarStartInset
 import win.zuoye.dao.ui.theme.LocalUiStyle
 import win.zuoye.dao.ui.theme.isCouiSupported
+import win.zuoye.dao.ui.theme.optionalLayerBackdrop
+import win.zuoye.dao.ui.theme.rememberPageLayerBackdrop
 import win.zuoye.dao.update.UpdateDownloadState
 import win.zuoye.dao.update.UpdateInfo
 
@@ -122,28 +134,46 @@ fun SettingsScreen(
     val updateChannels = UpdateChannel.entries
 
     val scrollBehavior = MiuixScrollBehavior()
+    val localBackdrop = rememberPageLayerBackdrop()
+    val pageBackdrop = LocalPageBackdrop.current
+    val topBarStartInset = LocalTopBarStartInset.current
+    val bottomBarPadding = LocalMainBottomBarPadding.current
 
     Scaffold(
+        popupHost = {},
         topBar = {
-            TopAppBar(
+            GlassTopAppBar(
                 title = stringResource(R.string.nav_settings),
+                progressiveBlur = true,
+                backdrop = localBackdrop,
                 scrollBehavior = scrollBehavior,
+                centerObstructionStart = LocalTopAppBarCenterObstructionStart.current,
+                contentModifier = Modifier.topBarStartInset(topBarStartInset),
             )
         },
         contentWindowInsets =
             WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
     ) { padding ->
-        Box(Modifier.fillMaxSize()) {
+        val layoutDirection = LocalLayoutDirection.current
+        val contentPadding =
+            PaddingValues(
+                start = padding.calculateStartPadding(layoutDirection),
+                top = padding.calculateTopPadding(),
+                end = padding.calculateEndPadding(layoutDirection),
+                bottom = padding.calculateBottomPadding() + bottomBarPadding,
+            )
+        Box(Modifier.fillMaxSize().optionalLayerBackdrop(localBackdrop)) {
             LazyColumn(
                 modifier =
-                    Modifier.widthIn(max = 720.dp)
+                    Modifier.topBarStartInset(topBarStartInset)
+                        .widthIn(max = 720.dp)
                         .fillMaxSize()
                         .align(Alignment.TopCenter)
                         .consumeWindowInsets(padding)
                         .overScrollVertical()
                         .scrollEndHaptic()
                         .nestedScroll(scrollBehavior.nestedScrollConnection),
-                contentPadding = padding,
+                contentPadding = contentPadding,
                 overscrollEffect = null,
             ) {
                 item { Spacer(Modifier.height(12.dp)) }
@@ -153,9 +183,10 @@ fun SettingsScreen(
                     Card(
                         Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp),
                     ) {
-                        OverlayDropdownPreference(
+                        GlassDropdownPreference(
                             title = stringResource(R.string.settings_theme_mode),
                             summary = stringResource(R.string.settings_theme_mode_summary),
+                            backdrop = pageBackdrop,
                             startAction = { SettingsIcon(Icons.Rounded.Palette) },
                             items = themeModeOptions.toList(),
                             selectedIndex = themeModes.indexOf(doc.themeMode).coerceAtLeast(0),
@@ -165,9 +196,10 @@ fun SettingsScreen(
                             modifier = Modifier.fillMaxWidth(),
                         )
                         if (showUiStyle) {
-                            OverlayDropdownPreference(
+                            GlassDropdownPreference(
                                 title = stringResource(R.string.settings_ui_style),
                                 summary = stringResource(R.string.settings_ui_style_summary),
+                                backdrop = pageBackdrop,
                                 startAction = { SettingsIcon(Icons.Rounded.Style) },
                                 items = uiStyleOptions.toList(),
                                 selectedIndex = uiStyles.indexOf(doc.uiStyle).coerceAtLeast(0),
@@ -177,18 +209,20 @@ fun SettingsScreen(
                                 modifier = Modifier.fillMaxWidth(),
                             )
                         }
-                        OverlayDropdownPreference(
+                        GlassDropdownPreference(
                             title = stringResource(R.string.settings_week_start),
                             summary = stringResource(R.string.settings_week_start_summary),
+                            backdrop = pageBackdrop,
                             startAction = { SettingsIcon(Icons.Rounded.CalendarViewWeek) },
                             items = weekdays.toList(),
                             selectedIndex = weekStartDay,
                             onSelectedIndexChange = onWeekStartDayChange,
                             modifier = Modifier.fillMaxWidth(),
                         )
-                        OverlayDropdownPreference(
+                        GlassDropdownPreference(
                             title = stringResource(R.string.settings_calendar_view),
                             summary = stringResource(R.string.settings_calendar_view_summary),
+                            backdrop = pageBackdrop,
                             startAction = { SettingsIcon(Icons.Rounded.Celebration) },
                             items = calendarViewOptions.toList(),
                             selectedIndex = calendarViewModes.indexOf(doc.calendarViewMode),
@@ -290,9 +324,10 @@ fun SettingsScreen(
                             summary = stringResource(R.string.settings_check_updates_summary),
                             startAction = { SettingsIcon(Icons.Rounded.Autorenew) },
                         )
-                        OverlayDropdownPreference(
+                        GlassDropdownPreference(
                             title = stringResource(R.string.settings_update_channel),
                             summary = stringResource(R.string.settings_update_channel_summary),
+                            backdrop = pageBackdrop,
                             startAction = { SettingsIcon(Icons.Rounded.Cloud) },
                             items = updateChannelOptions.toList(),
                             selectedIndex = updateChannels.indexOf(doc.updateChannel),
@@ -318,8 +353,38 @@ fun SettingsScreen(
                     }
                 }
 
+                // 紧凑宽度下外层已消费底部系统栏 inset 并通过 bottomBarPadding 预留悬浮底栏高度，
+                // 宽屏下 bottomBarPadding 为 0.dp，这里保留 navigationBarsPadding() 避让手势条。
                 item { Spacer(Modifier.height(24.dp).navigationBarsPadding()) }
             }
         }
     }
 }
+
+private fun Modifier.topBarStartInset(startInset: () -> Dp): Modifier =
+    layout { measurable, constraints ->
+        val insetPx = startInset().roundToPx().coerceAtLeast(0)
+        val innerMaxWidth =
+            if (constraints.hasBoundedWidth) {
+                (constraints.maxWidth - insetPx).coerceAtLeast(0)
+            } else {
+                constraints.maxWidth
+            }
+        val innerMinWidth =
+            if (constraints.hasBoundedWidth) {
+                (constraints.minWidth - insetPx).coerceAtMost(innerMaxWidth).coerceAtLeast(0)
+            } else {
+                constraints.minWidth
+            }
+        val placeable =
+            measurable.measure(constraints.copy(minWidth = innerMinWidth, maxWidth = innerMaxWidth))
+        val layoutWidth =
+            if (constraints.hasBoundedWidth) {
+                (placeable.width + insetPx).coerceIn(constraints.minWidth, constraints.maxWidth)
+            } else {
+                placeable.width + insetPx
+            }
+        layout(width = layoutWidth, height = placeable.height) {
+            placeable.placeRelative(insetPx, 0)
+        }
+    }

@@ -1,16 +1,20 @@
 package win.zuoye.dao.ui.onboarding
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -18,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -31,8 +36,9 @@ import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.overScrollVertical
 import win.zuoye.dao.R
 import win.zuoye.dao.data.PlanDocument
 import win.zuoye.dao.data.PlanShare
@@ -42,6 +48,8 @@ import win.zuoye.dao.ui.components.rememberPlanImportActions
 import win.zuoye.dao.ui.scheme.SchemeEditScreen
 import win.zuoye.dao.ui.scheme.createDefaultScheme
 import win.zuoye.dao.ui.theme.LocalUiStyle
+import win.zuoye.dao.ui.theme.optionalLayerBackdrop
+import win.zuoye.dao.ui.theme.rememberPageLayerBackdrop
 
 internal enum class CreateMethod(val titleRes: Int, val summaryRes: Int) {
     MANUAL(R.string.create_manual, R.string.create_manual_summary),
@@ -96,11 +104,15 @@ fun OnboardingScreen(
 
     val planImport = rememberPlanImportActions(onImportPlan)
     val scrollBehavior = MiuixScrollBehavior()
+    val localBackdrop = rememberPageLayerBackdrop()
 
     Scaffold(
+        popupHost = {},
         topBar = {
-            TopAppBar(
+            GlassTopAppBar(
                 title = stringResource(R.string.onboarding_title),
+                progressiveBlur = true,
+                backdrop = localBackdrop,
                 scrollBehavior = scrollBehavior,
             )
         },
@@ -143,8 +155,18 @@ fun OnboardingScreen(
         },
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
     ) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize().imePadding()) {
-            CreateMethodStep(selected = createMethod, onSelect = { createMethod = it })
+        Box(Modifier.fillMaxSize().optionalLayerBackdrop(localBackdrop)) {
+            Column(
+                Modifier.fillMaxSize()
+                    .consumeWindowInsets(padding)
+                    .overScrollVertical()
+                    .nestedScroll(scrollBehavior.nestedScrollConnection)
+                    .verticalScroll(rememberScrollState(), overscrollEffect = null)
+                    .padding(padding)
+                    .imePadding(),
+            ) {
+                CreateMethodStep(selected = createMethod, onSelect = { createMethod = it })
+            }
         }
     }
 }
@@ -155,7 +177,7 @@ private fun CreateMethodStep(
     onSelect: (CreateMethod) -> Unit,
 ) {
     Column(
-        modifier = Modifier.fillMaxSize().padding(top = 24.dp),
+        modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(

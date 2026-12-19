@@ -23,7 +23,7 @@ aboutLibraries { collect { configPath = file("config") } }
 android {
     namespace = "win.zuoye.dao"
     ndkVersion = libs.versions.ndk.get()
-    compileSdk { version = release(androidCompileSdkVersion) { minorApiLevel = 1 } }
+    compileSdk { version = release(androidCompileSdkVersion) { minorApiLevel = 2 } }
 
     defaultConfig {
         applicationId =
@@ -155,7 +155,10 @@ dependencies {
     implementation(libs.coui)
     implementation(libs.coui.icons)
     implementation(libs.lucide.icons)
-    implementation(libs.miuix.icons)
+    implementation(libs.miuix.blur)
+    implementation(libs.miuix.glass)
+    implementation(libs.miuix.icons.symbol)
+    implementation(libs.miuix.material)
     implementation(libs.miuix.preference)
     implementation(libs.miuix.ui)
     implementation(libs.miuix.nav)

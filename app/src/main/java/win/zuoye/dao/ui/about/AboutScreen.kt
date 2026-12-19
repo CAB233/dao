@@ -53,15 +53,13 @@ import com.mikepenz.aboutlibraries.util.withJson
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Back
+import top.yukonga.miuix.kmp.icon.symbol.Back
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
@@ -69,6 +67,9 @@ import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import win.zuoye.dao.R
 import win.zuoye.dao.data.UiStyle
 import win.zuoye.dao.ui.theme.LocalUiStyle
+import win.zuoye.dao.ui.theme.MiuixSymbolIcon
+import win.zuoye.dao.ui.theme.optionalLayerBackdrop
+import win.zuoye.dao.ui.theme.rememberPageLayerBackdrop
 import win.zuoye.dao.update.UpdateInfo
 
 private const val REPOSITORY_URL = "https://github.com/CAB233/dao"
@@ -98,6 +99,7 @@ fun AboutScreen(
     val versionName = remember(context) { context.appVersionName() }
     val scrollBehavior = MiuixScrollBehavior()
     val listState = rememberLazyListState()
+    val localBackdrop = rememberPageLayerBackdrop()
     var heroHeightPx by remember { mutableIntStateOf(0) }
     val scrollProgress by remember {
         derivedStateOf {
@@ -115,17 +117,22 @@ fun AboutScreen(
     }
 
     Scaffold(
+        popupHost = {},
         topBar = {
-            SmallTopAppBar(
+            GlassTopAppBar(
                 title = stringResource(R.string.about_title),
-                // 默认状态不显示标题，收紧到顶才淡入
-                titleColor = MiuixTheme.colorScheme.onSurface.copy(alpha = collapseProgress),
+                expandable = false,
+                progressiveBlur = true,
+                backdrop = localBackdrop,
                 scrollBehavior = scrollBehavior,
+                // 默认状态不显示标题，收紧到顶才淡入
+                titleAlpha = { collapseProgress },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            MiuixIcons.Regular.Back,
+                    GlassIconButton(onClick = onBack) {
+                        MiuixSymbolIcon(
+                            MiuixIcons.Symbol.Back,
                             contentDescription = stringResource(R.string.action_back),
+                            modifier = Modifier.size(28.dp),
                         )
                     }
                 },
@@ -134,7 +141,7 @@ fun AboutScreen(
         contentWindowInsets =
             WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
     ) { padding ->
-        Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().optionalLayerBackdrop(localBackdrop)) {
             AboutHero(
                 versionName = versionName,
                 scrollProgress = { scrollProgress },
@@ -299,17 +306,22 @@ internal fun OpenSourceLicensesScreen(onBack: () -> Unit) {
         }
     val scrollBehavior = MiuixScrollBehavior()
     val listState = rememberLazyListState()
+    val localBackdrop = rememberPageLayerBackdrop()
 
     Scaffold(
+        popupHost = {},
         topBar = {
-            TopAppBar(
+            GlassTopAppBar(
                 title = stringResource(R.string.about_licenses),
+                progressiveBlur = true,
+                backdrop = localBackdrop,
                 scrollBehavior = scrollBehavior,
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            MiuixIcons.Regular.Back,
+                    GlassIconButton(onClick = onBack) {
+                        MiuixSymbolIcon(
+                            MiuixIcons.Symbol.Back,
                             contentDescription = stringResource(R.string.action_back),
+                            modifier = Modifier.size(28.dp),
                         )
                     }
                 },
@@ -318,24 +330,28 @@ internal fun OpenSourceLicensesScreen(onBack: () -> Unit) {
         contentWindowInsets =
             WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
     ) { padding ->
-        LazyColumn(
-            modifier =
-                Modifier.fillMaxSize()
-                    .consumeWindowInsets(padding)
-                    .scrollEndHaptic()
-                    .overScrollVertical()
-                    .nestedScroll(scrollBehavior.nestedScrollConnection),
-            state = listState,
-            contentPadding = padding,
-            overscrollEffect = null,
-        ) {
-            item { Spacer(Modifier.height(12.dp)) }
-            items(libraries, key = { it.uniqueId }) { library ->
-                Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
-                    LicenseCardContent(library)
+        Box(Modifier.fillMaxSize().optionalLayerBackdrop(localBackdrop)) {
+            LazyColumn(
+                modifier =
+                    Modifier.fillMaxSize()
+                        .consumeWindowInsets(padding)
+                        .scrollEndHaptic()
+                        .overScrollVertical()
+                        .nestedScroll(scrollBehavior.nestedScrollConnection),
+                state = listState,
+                contentPadding = padding,
+                overscrollEffect = null,
+            ) {
+                item { Spacer(Modifier.height(12.dp)) }
+                items(libraries, key = { it.uniqueId }) { library ->
+                    Card(
+                        Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp),
+                    ) {
+                        LicenseCardContent(library)
+                    }
                 }
+                item { Spacer(Modifier.height(24.dp).navigationBarsPadding()) }
             }
-            item { Spacer(Modifier.height(24.dp).navigationBarsPadding()) }
         }
     }
 }

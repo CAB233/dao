@@ -9,12 +9,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import top.yukonga.miuix.kmp.glass.GlassDialog
 import win.zuoye.dao.R
 import win.zuoye.dao.data.UiStyle
 import win.zuoye.dao.ui.components.DialogActions
-import win.zuoye.dao.ui.components.deviceCornerRadius
 import win.zuoye.dao.ui.coui.CouiConfirmDialog
+import win.zuoye.dao.ui.theme.LocalPageBackdrop
 import win.zuoye.dao.ui.theme.LocalUiStyle
 import win.zuoye.dao.update.UpdateInfo
 
@@ -37,8 +37,8 @@ fun UpdateDialog(
         )
         return
     }
-    OverlayDialog(
-        cornerRadius = deviceCornerRadius(),
+    GlassDialog(
+        backdrop = LocalPageBackdrop.current,
         show = show,
         title = stringResource(R.string.update_available_title),
         onDismissRequest = onDismiss,
@@ -74,8 +74,8 @@ fun UpdateInstallDialog(
         )
         return
     }
-    OverlayDialog(
-        cornerRadius = deviceCornerRadius(),
+    GlassDialog(
+        backdrop = LocalPageBackdrop.current,
         show = show,
         title = stringResource(R.string.update_install_confirm_title),
         summary = stringResource(R.string.update_install_confirm_message),

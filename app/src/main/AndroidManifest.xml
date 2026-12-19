@@ -2,8 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- COUI-Kit 声明 minSdk=31；运行期仅在 API 31+ 启用 COUI 样式，API 24-30 始终走 Miuix -->
-    <uses-sdk tools:overrideLibrary="com.itos.coui,com.itos.coui.icons" />
+    <!-- COUI-Kit 声明 minSdk=31；miuix-blur 声明 minSdk=33，运行期仅在支持运行时着色器的 API 33+ 启用模糊 -->
+    <uses-sdk tools:overrideLibrary="com.itos.coui,com.itos.coui.icons,top.yukonga.miuix.kmp.blur" />
 
     <!-- 扫码导入排班方案 -->
     <uses-permission android:name="android.permission.CAMERA" />

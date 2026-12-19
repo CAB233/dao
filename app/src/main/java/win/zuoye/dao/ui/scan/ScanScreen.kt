@@ -16,11 +16,11 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
-import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Back
+import top.yukonga.miuix.kmp.icon.symbol.Back
 import win.zuoye.dao.R
+import win.zuoye.dao.ui.theme.MiuixSymbolIcon
 
 /** 全屏相机预览、中心取景框和返回按钮；点击预览位置调整对焦与测光。 */
 @Composable
@@ -52,8 +52,8 @@ fun ScanScreen(
             onClick = onBack,
             modifier = Modifier.align(Alignment.TopStart).statusBarsPadding(),
         ) {
-            Icon(
-                imageVector = MiuixIcons.Regular.Back,
+            MiuixSymbolIcon(
+                symbol = MiuixIcons.Symbol.Back,
                 contentDescription = stringResource(R.string.action_back),
                 tint = overlayContentColor,
             )

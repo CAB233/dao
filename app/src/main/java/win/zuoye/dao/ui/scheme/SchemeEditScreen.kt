@@ -1,5 +1,6 @@
 package win.zuoye.dao.ui.scheme
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
@@ -9,21 +10,28 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -54,9 +62,12 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.DpSize
@@ -72,29 +83,27 @@ import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.DropdownDefaults
-import top.yukonga.miuix.kmp.basic.DropdownEntry
-import top.yukonga.miuix.kmp.basic.DropdownItem
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.NumberPicker
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
-import top.yukonga.miuix.kmp.basic.SmallTopAppBar
-import top.yukonga.miuix.kmp.basic.TabRowDefaults
-import top.yukonga.miuix.kmp.basic.TabRowWithContour
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TextFieldDefaults
-import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.blur.Backdrop
+import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.glass.GlassDialogButton
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
+import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.glass.GlassTabRow
+import top.yukonga.miuix.kmp.glass.GlassTextField
+import top.yukonga.miuix.kmp.glass.GlassTextFieldDefaults
+import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Add
-import top.yukonga.miuix.kmp.icon.extended.Close
-import top.yukonga.miuix.kmp.icon.extended.Ok
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
-import top.yukonga.miuix.kmp.popup.WindowDropdownDialog
+import top.yukonga.miuix.kmp.icon.symbol.Add
+import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Ok
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -114,9 +123,12 @@ import win.zuoye.dao.data.usedIds
 import win.zuoye.dao.ui.components.CornerFab
 import win.zuoye.dao.ui.components.DialogActions
 import win.zuoye.dao.ui.components.TemplateEditorDialog
-import win.zuoye.dao.ui.components.deviceCornerRadius
 import win.zuoye.dao.ui.components.rememberFabVisible
+import win.zuoye.dao.ui.theme.LocalPageBackdrop
 import win.zuoye.dao.ui.theme.LocalUiStyle
+import win.zuoye.dao.ui.theme.MiuixSymbolIcon
+import win.zuoye.dao.ui.theme.optionalLayerBackdrop
+import win.zuoye.dao.ui.theme.rememberPageLayerBackdrop
 
 private val PICKER_ITEM_HEIGHT = 48.dp
 
@@ -143,6 +155,8 @@ fun SchemeEditScreen(
         return
     }
     val resources = LocalResources.current
+    val layoutDirection = LocalLayoutDirection.current
+    val localBackdrop = rememberPageLayerBackdrop()
     val isNewScheme = remember(scheme.id) { doc.schemes.none { it.id == scheme.id } }
     val initialDraft =
         remember(scheme.id) {
@@ -329,10 +343,12 @@ fun SchemeEditScreen(
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
+        popupHost = {},
         topBar = {
             SchemeEditTopBar(
                 onboardingMode = onboardingMode,
                 canSave = nameState.text.isNotBlank(),
+                backdrop = localBackdrop,
                 scrollBehavior = scrollBehavior,
                 onBack = onBack,
                 onSave = ::saveAndExit,
@@ -350,9 +366,13 @@ fun SchemeEditScreen(
         },
         floatingActionButton = {
             if (tabIndex == 0) {
-                CornerFab(visible = fabVisible, onClick = { dialogState.openTemplateEditor() }) {
-                    Icon(
-                        imageVector = MiuixIcons.Regular.Add,
+                CornerFab(
+                    visible = fabVisible,
+                    onClick = { dialogState.openTemplateEditor() },
+                    backdrop = localBackdrop,
+                ) {
+                    MiuixSymbolIcon(
+                        symbol = MiuixIcons.Symbol.Add,
                         contentDescription = stringResource(R.string.action_add_shift),
                         tint = MiuixTheme.colorScheme.onPrimary,
                     )
@@ -363,16 +383,25 @@ fun SchemeEditScreen(
             WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
     ) { padding ->
         Box(
-            Modifier.padding(padding)
-                .consumeWindowInsets(padding)
-                .fillMaxSize()
+            Modifier.fillMaxSize()
+                .optionalLayerBackdrop(localBackdrop)
                 .imePadding()
                 .clearFocusOnOutsideTap(
                     isFocused = { nameFieldFocused },
                     targetBounds = { nameFieldBounds },
                 ),
         ) {
-            Column(Modifier.widthIn(max = 760.dp).fillMaxSize().align(Alignment.TopCenter)) {
+            Column(
+                Modifier.widthIn(max = 760.dp)
+                    .fillMaxSize()
+                    .align(Alignment.TopCenter)
+                    .padding(
+                        start = padding.calculateStartPadding(layoutDirection),
+                        top = padding.calculateTopPadding(),
+                        end = padding.calculateEndPadding(layoutDirection),
+                    )
+                    .consumeWindowInsets(padding),
+            ) {
                 LabeledTextField(
                     state = nameState,
                     labelText = stringResource(R.string.plan_name),
@@ -385,27 +414,21 @@ fun SchemeEditScreen(
                 )
 
                 if (!onboardingMode) {
-                    Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                        TabRowWithContour(
-                            tabs =
-                                listOf(
-                                    stringResource(R.string.plan_tab_templates),
-                                    stringResource(R.string.plan_tab_schedule),
-                                    stringResource(R.string.plan_tab_groups),
-                                ),
-                            selectedTabIndex = tabIndex,
-                            onTabSelected = { tabIndex = it },
-                            colors =
-                                TabRowDefaults.tabRowColors(
-                                    backgroundColor = MiuixTheme.colorScheme.surfaceContainer,
-                                    contentColor = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                    selectedBackgroundColor = MiuixTheme.colorScheme.primary,
-                                    selectedContentColor = MiuixTheme.colorScheme.onPrimary,
-                                ),
-                            height = 50.dp,
-                            modifier = Modifier.fillMaxWidth(),
+                    val tabs =
+                        listOf(
+                            stringResource(R.string.plan_tab_templates),
+                            stringResource(R.string.plan_tab_schedule),
+                            stringResource(R.string.plan_tab_groups),
                         )
-                    }
+                    // 固定页签下方无内容穿过，传入 backdrop = null 避免采样外层 localBackdrop 导致自采样
+                    GlassTabRow(
+                        tabs = tabs,
+                        selectedIndex = tabIndex,
+                        onSelect = { tabIndex = it },
+                        backdrop = null,
+                        height = 50.dp,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                    )
                 }
                 Spacer(Modifier.height(16.dp))
 
@@ -481,7 +504,11 @@ fun SchemeEditScreen(
                             )
                         }
                     }
-                    Spacer(Modifier.height(24.dp).navigationBarsPadding())
+                    Spacer(
+                        Modifier.height(24.dp + padding.calculateBottomPadding()).let {
+                            if (onboardingMode) it else it.navigationBarsPadding()
+                        },
+                    )
                 }
             }
         }
@@ -646,33 +673,45 @@ internal fun Modifier.clearFocusOnOutsideTap(
 private fun SchemeEditTopBar(
     onboardingMode: Boolean,
     canSave: Boolean,
+    backdrop: Backdrop?,
     scrollBehavior: ScrollBehavior,
     onBack: () -> Unit,
     onSave: () -> Unit,
 ) {
     if (onboardingMode) {
-        TopAppBar(
+        GlassTopAppBar(
             title = stringResource(R.string.onboarding_title),
+            expandable = true,
+            progressiveBlur = true,
+            backdrop = backdrop,
             scrollBehavior = scrollBehavior,
         )
     } else {
-        SmallTopAppBar(
+        GlassTopAppBar(
             title = stringResource(R.string.plan_edit_title),
+            expandable = false,
+            progressiveBlur = true,
+            backdrop = backdrop,
             scrollBehavior = scrollBehavior,
             navigationIcon = {
-                IconButton(onClick = onBack) {
-                    Icon(
-                        imageVector = MiuixIcons.Regular.Close,
+                GlassIconButton(onClick = onBack) {
+                    MiuixSymbolIcon(
+                        symbol = MiuixIcons.Symbol.Close1,
                         contentDescription = stringResource(R.string.action_cancel),
+                        modifier = Modifier.size(28.dp),
                         tint = MiuixTheme.colorScheme.onSurface,
                     )
                 }
             },
             actions = {
-                IconButton(enabled = canSave, onClick = onSave) {
-                    Icon(
-                        imageVector = MiuixIcons.Regular.Ok,
+                GlassIconButton(
+                    onClick = { if (canSave) onSave() },
+                    modifier = Modifier.semantics { if (!canSave) disabled() },
+                ) {
+                    MiuixSymbolIcon(
+                        symbol = MiuixIcons.Symbol.Ok,
                         contentDescription = stringResource(R.string.action_save),
+                        modifier = Modifier.size(28.dp),
                         tint =
                             if (canSave) MiuixTheme.colorScheme.onSurface
                             else MiuixTheme.colorScheme.disabledOnSurface,
@@ -812,9 +851,9 @@ private fun SchemeEditDialogs(
         )
     }
 
-    OverlayDialog(
-        cornerRadius = deviceCornerRadius(),
+    GlassDialog(
         show = state.showDeleteScheme,
+        backdrop = LocalPageBackdrop.current,
         title = stringResource(R.string.delete_plan_title, draftScheme.name),
         summary = stringResource(R.string.delete_irreversible),
         onDismissRequest = { state.showDeleteScheme = false },
@@ -839,19 +878,30 @@ private fun GroupEditorDialog(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
 ) {
-    OverlayDialog(
-        cornerRadius = deviceCornerRadius(),
+    val nameState = rememberTextFieldState(initialText = name)
+    LaunchedEffect(show) {
+        if (show && nameState.text.toString() != name) {
+            nameState.setTextAndPlaceCursorAtEnd(name)
+        }
+    }
+    LaunchedEffect(nameState) {
+        snapshotFlow { nameState.text.toString() }.collect { onNameChange(it) }
+    }
+    val nameText = nameState.text.toString()
+
+    GlassDialog(
         show = show,
+        backdrop = LocalPageBackdrop.current,
         title = stringResource(R.string.group_edit),
         onDismissRequest = onDismiss,
     ) {
         Column(Modifier.fillMaxWidth()) {
-            TextField(
-                value = name,
-                onValueChange = onNameChange,
+            GlassTextField(
+                state = nameState,
                 label = stringResource(R.string.group_name),
+                lineLimits = TextFieldLineLimits.SingleLine,
                 colors =
-                    TextFieldDefaults.textFieldColors(
+                    GlassTextFieldDefaults.textFieldColors(
                         backgroundColor = MiuixTheme.colorScheme.surfaceContainer,
                     ),
                 modifier = Modifier.fillMaxWidth(),
@@ -873,9 +923,12 @@ private fun GroupEditorDialog(
             Spacer(Modifier.height(12.dp))
             DialogActions(
                 confirmText = stringResource(R.string.action_confirm),
-                enabled = name.isNotBlank(),
+                enabled = nameText.isNotBlank(),
                 onDismiss = onDismiss,
-                onConfirm = onConfirm,
+                onConfirm = {
+                    onNameChange(nameText)
+                    onConfirm()
+                },
             )
         }
     }
@@ -1050,28 +1103,75 @@ internal fun DefaultGroupDialog(
         )
         return
     }
-    val entry =
-        remember(groups, currentId, onSelect) {
-            DropdownEntry(
-                items =
-                    groups.map { group ->
-                        DropdownItem(
-                            text = group.name,
-                            selected = group.id == currentId,
-                            onClick = { onSelect(group.id) },
-                        )
-                    },
-            )
+    // 退出动画期间保留上次展示的列表和选中项，避免内容闪空
+    val lastGroups = remember { mutableStateOf(groups) }
+    val lastCurrentId = remember { mutableStateOf(currentId) }
+    val displayGroups = if (show) groups else lastGroups.value
+    val displayCurrentId = if (show) currentId else lastCurrentId.value
+    LaunchedEffect(show, groups, currentId) {
+        if (show) {
+            lastGroups.value = groups
+            lastCurrentId.value = currentId
         }
-    WindowDropdownDialog(
-        entry = entry,
-        title = stringResource(R.string.select_default_group),
-        dialogButtonString = stringResource(R.string.action_cancel),
+    }
+
+    GlassDialog(
         show = show,
-        onDismiss = onDismiss,
-        onDismissFinished = {},
-        dropdownColors = DropdownDefaults.dropdownColors(),
-    )
+        backdrop = LocalPageBackdrop.current,
+        title = stringResource(R.string.select_default_group),
+        onDismissRequest = onDismiss,
+    ) {
+        Column(Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
+            Card(
+                modifier =
+                    Modifier.fillMaxWidth()
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState()),
+                colors =
+                    CardDefaults.defaultColors(
+                        color = MiuixTheme.colorScheme.surfaceContainer,
+                        contentColor = MiuixTheme.colorScheme.onSurface,
+                    ),
+            ) {
+                displayGroups.forEach { group ->
+                    val selected = group.id == displayCurrentId
+                    Row(
+                        modifier =
+                            Modifier.fillMaxWidth()
+                                .clickable(onClick = { onSelect(group.id) })
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = group.name,
+                            style = MiuixTheme.textStyles.body1,
+                            color =
+                                if (selected) MiuixTheme.colorScheme.primary
+                                else MiuixTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (selected) {
+                            Spacer(Modifier.width(12.dp))
+                            MiuixSymbolIcon(
+                                symbol = MiuixIcons.Symbol.Ok,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp),
+                                tint = MiuixTheme.colorScheme.primary,
+                            )
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            GlassDialogButton(
+                onClick = onDismiss,
+                role = GlassDialogButtonRole.Normal,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(text = stringResource(R.string.action_cancel), maxLines = 1)
+            }
+        }
+    }
 }
 
 /** 仅滚动月/日，年份沿用当前基准日期。 */
@@ -1103,9 +1203,9 @@ internal fun AnchorDialog(
     }
     val maxDay = Ymd.daysInMonth(anchor.year, month)
 
-    OverlayDialog(
-        cornerRadius = deviceCornerRadius(),
+    GlassDialog(
         show = show,
+        backdrop = LocalPageBackdrop.current,
         title = title ?: stringResource(R.string.start_date),
         onDismissRequest = onDismiss,
     ) {
@@ -1166,27 +1266,50 @@ private fun NumberInputDialog(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
 ) {
-    OverlayDialog(
-        cornerRadius = deviceCornerRadius(),
+    val valueState = rememberTextFieldState(initialText = value)
+    LaunchedEffect(show) {
+        if (show && valueState.text.toString() != value) {
+            valueState.setTextAndPlaceCursorAtEnd(value)
+        }
+    }
+    LaunchedEffect(valueState) {
+        snapshotFlow { valueState.text.toString() }.collect { onValueChange(it) }
+    }
+    val currentText = valueState.text.toString()
+
+    GlassDialog(
         show = show,
+        backdrop = LocalPageBackdrop.current,
         title = title,
         onDismissRequest = onDismiss,
     ) {
         Column(Modifier.fillMaxWidth()) {
-            TextField(
-                value = value,
-                onValueChange = { input -> onValueChange(input.filter { it.isDigit() }.take(2)) },
+            GlassTextField(
+                state = valueState,
                 label = label,
+                lineLimits = TextFieldLineLimits.SingleLine,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                inputTransformation = {
+                    val original = asCharSequence().toString()
+                    val filtered = original.filter { it.isDigit() }.take(2)
+                    if (filtered != original) replace(0, length, filtered)
+                },
                 insideMargin = DpSize(TextFieldDefaults.InsideMargin.width, 26.dp),
+                colors =
+                    GlassTextFieldDefaults.textFieldColors(
+                        backgroundColor = MiuixTheme.colorScheme.surfaceContainer,
+                    ),
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(12.dp))
             DialogActions(
                 confirmText = stringResource(R.string.action_confirm),
-                enabled = value.toIntOrNull()?.let { it in 1..99 } == true,
+                enabled = currentText.toIntOrNull()?.let { it in 1..99 } == true,
                 onDismiss = onDismiss,
-                onConfirm = onConfirm,
+                onConfirm = {
+                    onValueChange(currentText)
+                    onConfirm()
+                },
             )
         }
     }

@@ -8,11 +8,17 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -20,29 +26,29 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.ImmutableList
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.DropdownDefaults
-import top.yukonga.miuix.kmp.basic.DropdownEntry
-import top.yukonga.miuix.kmp.basic.DropdownItem
-import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.glass.GlassDialogButton
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Add
-import top.yukonga.miuix.kmp.icon.extended.Delete
-import top.yukonga.miuix.kmp.icon.extended.Edit
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
-import top.yukonga.miuix.kmp.popup.WindowDropdownDialog
+import top.yukonga.miuix.kmp.icon.symbol.Add
+import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.icon.symbol.Edit
+import top.yukonga.miuix.kmp.icon.symbol.Ok
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import win.zuoye.dao.R
 import win.zuoye.dao.data.ShiftTemplate
 import win.zuoye.dao.data.UiStyle
 import win.zuoye.dao.ui.ShiftPalette
 import win.zuoye.dao.ui.components.DialogActions
-import win.zuoye.dao.ui.components.deviceCornerRadius
 import win.zuoye.dao.ui.components.localizedTimeRangeText
 import win.zuoye.dao.ui.components.rememberHoldDownSource
+import win.zuoye.dao.ui.theme.LocalPageBackdrop
 import win.zuoye.dao.ui.theme.LocalUiStyle
+import win.zuoye.dao.ui.theme.MiuixSymbolIcon
 
 @Composable
 internal fun TemplatesStep(
@@ -79,8 +85,8 @@ internal fun TemplatesStep(
                 SmallTitle(text = title, modifier = Modifier.weight(1f))
                 if (onAdd != null) {
                     IconButton(onClick = onAdd, holdDownState = addHoldDown) {
-                        Icon(
-                            MiuixIcons.Regular.Add,
+                        MiuixSymbolIcon(
+                            symbol = MiuixIcons.Symbol.Add,
                             contentDescription = stringResource(R.string.action_add_shift),
                         )
                     }
@@ -132,8 +138,8 @@ internal fun TemplatesStep(
                             onClick = { onEdit(template) },
                             holdDownState = editHoldDown(template),
                         ) {
-                            Icon(
-                                MiuixIcons.Regular.Edit,
+                            MiuixSymbolIcon(
+                                symbol = MiuixIcons.Symbol.Edit,
                                 contentDescription = stringResource(R.string.action_edit),
                             )
                         }
@@ -142,8 +148,8 @@ internal fun TemplatesStep(
                         onClick = { onDelete(template) },
                         holdDownState = deleteHoldDown(template),
                     ) {
-                        Icon(
-                            MiuixIcons.Regular.Delete,
+                        MiuixSymbolIcon(
+                            symbol = MiuixIcons.Symbol.Delete,
                             contentDescription = stringResource(R.string.action_delete),
                         )
                     }
@@ -230,10 +236,11 @@ internal fun TemplatePickDialog(
         )
         return
     }
+    val pageBackdrop = LocalPageBackdrop.current
     if (templates.isEmpty()) {
-        OverlayDialog(
-            cornerRadius = deviceCornerRadius(),
+        GlassDialog(
             show = show,
+            backdrop = pageBackdrop,
             title = stringResource(R.string.select_shift),
             onDismissRequest = onDismiss,
         ) {
@@ -245,42 +252,88 @@ internal fun TemplatePickDialog(
         }
         return
     }
-    val localizedRanges = templates.map { it.localizedTimeRangeText() }
-    val entry =
-        remember(templates, localizedRanges, currentId, onPick) {
-            DropdownEntry(
-                items =
-                    templates.mapIndexed { index, template ->
-                        DropdownItem(
-                            text = template.name,
-                            summary = localizedRanges[index],
-                            selected = template.id == currentId,
-                            onClick = { onPick(template.id) },
-                            icon = { iconModifier ->
-                                // DropdownItem 的 icon 槽带 minSize 约束，外层居中包裹避免 CircleShape 被拉成椭圆
-                                Box(iconModifier, contentAlignment = Alignment.Center) {
-                                    Box(
-                                        Modifier.size(14.dp)
-                                            .background(
-                                                ShiftPalette.color(template.colorArgb),
-                                                CircleShape,
-                                            ),
-                                    )
-                                }
-                            },
-                        )
-                    },
-            )
+    // 退出动画期间保留上次展示的班次列表和选中项，避免内容闪空
+    val lastTemplates = remember { mutableStateOf(templates) }
+    val lastCurrentId = remember { mutableStateOf(currentId) }
+    val displayTemplates = if (show) templates else lastTemplates.value
+    val displayCurrentId = if (show) currentId else lastCurrentId.value
+    LaunchedEffect(show, templates, currentId) {
+        if (show) {
+            lastTemplates.value = templates
+            lastCurrentId.value = currentId
         }
-    WindowDropdownDialog(
-        entry = entry,
-        title = stringResource(R.string.select_shift),
-        dialogButtonString = stringResource(R.string.action_cancel),
+    }
+    GlassDialog(
         show = show,
-        onDismiss = onDismiss,
-        onDismissFinished = {},
-        dropdownColors = DropdownDefaults.dropdownColors(),
-    )
+        backdrop = pageBackdrop,
+        title = stringResource(R.string.select_shift),
+        onDismissRequest = onDismiss,
+    ) {
+        Column(Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
+            Card(
+                modifier =
+                    Modifier.fillMaxWidth()
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState()),
+                colors =
+                    CardDefaults.defaultColors(
+                        color = MiuixTheme.colorScheme.surfaceContainer,
+                        contentColor = MiuixTheme.colorScheme.onSurface,
+                    ),
+            ) {
+                displayTemplates.forEach { template ->
+                    val selected = template.id == displayCurrentId
+                    Row(
+                        modifier =
+                            Modifier.fillMaxWidth()
+                                .clickable(onClick = { onPick(template.id) })
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            Modifier.size(14.dp)
+                                .background(
+                                    ShiftPalette.color(template.colorArgb),
+                                    CircleShape,
+                                ),
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = template.name,
+                                style = MiuixTheme.textStyles.body1,
+                                color =
+                                    if (selected) MiuixTheme.colorScheme.primary
+                                    else MiuixTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = template.localizedTimeRangeText(),
+                                style = MiuixTheme.textStyles.footnote1,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            )
+                        }
+                        if (selected) {
+                            Spacer(Modifier.width(12.dp))
+                            MiuixSymbolIcon(
+                                symbol = MiuixIcons.Symbol.Ok,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp),
+                                tint = MiuixTheme.colorScheme.primary,
+                            )
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            GlassDialogButton(
+                onClick = onDismiss,
+                role = GlassDialogButtonRole.Normal,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(text = stringResource(R.string.action_cancel), maxLines = 1)
+            }
+        }
+    }
 }
 
 @Composable
@@ -301,9 +354,9 @@ internal fun DeleteTemplateDialog(
         )
         return
     }
-    OverlayDialog(
-        cornerRadius = deviceCornerRadius(),
+    GlassDialog(
         show = show,
+        backdrop = LocalPageBackdrop.current,
         title = stringResource(R.string.delete_shift_title, template.name),
         summary =
             stringResource(

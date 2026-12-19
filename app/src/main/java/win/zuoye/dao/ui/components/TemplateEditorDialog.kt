@@ -17,6 +17,9 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -38,9 +41,9 @@ import top.yukonga.miuix.kmp.basic.ColorPalette
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.NumberPicker
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.basic.TextFieldDefaults
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.glass.GlassTextField
+import top.yukonga.miuix.kmp.glass.GlassTextFieldDefaults
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -48,6 +51,7 @@ import win.zuoye.dao.R
 import win.zuoye.dao.data.ShiftTemplate
 import win.zuoye.dao.data.UiStyle
 import win.zuoye.dao.ui.ShiftPalette
+import win.zuoye.dao.ui.theme.LocalPageBackdrop
 import win.zuoye.dao.ui.theme.LocalUiStyle
 
 @Composable
@@ -77,7 +81,7 @@ internal fun TemplateEditorDialog(
             ?: ShiftPalette.presets.firstOrNull { it !in usedColors }
             ?: ShiftPalette.presets.first()
 
-    var name by remember(existing) { mutableStateOf(existing?.name ?: "") }
+    val nameState = rememberTextFieldState(initialText = existing?.name ?: "")
     var startMinute by remember(existing) { mutableIntStateOf(existing?.startMinute ?: 8 * 60) }
     var endMinute by remember(existing) { mutableIntStateOf(existing?.endMinute ?: 15 * 60) }
     var color by remember(existing) { mutableIntStateOf(pickInitialColor()) }
@@ -89,7 +93,7 @@ internal fun TemplateEditorDialog(
     // 常驻组合以保留退出动画；每次打开时按现有值或默认新建态重置草稿
     LaunchedEffect(show, existing) {
         if (show) {
-            name = existing?.name ?: ""
+            nameState.setTextAndPlaceCursorAtEnd(existing?.name ?: "")
             startMinute = existing?.startMinute ?: 8 * 60
             endMinute = existing?.endMinute ?: 15 * 60
             color = pickInitialColor()
@@ -100,9 +104,11 @@ internal fun TemplateEditorDialog(
         }
     }
 
-    OverlayDialog(
-        cornerRadius = deviceCornerRadius(),
+    val nameText = nameState.text.toString()
+
+    GlassDialog(
         show = show,
+        backdrop = LocalPageBackdrop.current,
         title =
             stringResource(
                 if (existing == null) R.string.shift_add_title else R.string.shift_edit_title,
@@ -112,11 +118,12 @@ internal fun TemplateEditorDialog(
     ) {
         Column(Modifier.heightIn(max = 500.dp).imePadding()) {
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-                TextField(
-                    value = name,
-                    onValueChange = { name = it },
+                GlassTextField(
+                    state = nameState,
                     label = stringResource(R.string.shift_name),
-                    colors = TextFieldDefaults.textFieldColors(backgroundColor = surfaceContainer),
+                    lineLimits = TextFieldLineLimits.SingleLine,
+                    colors =
+                        GlassTextFieldDefaults.textFieldColors(backgroundColor = surfaceContainer),
                     trailingIcon = {
                         IconButton(onClick = { showColorDialog = true }) {
                             Box(
@@ -180,11 +187,11 @@ internal fun TemplateEditorDialog(
             Spacer(Modifier.height(16.dp))
             DialogActions(
                 confirmText = stringResource(R.string.action_save),
-                enabled = isRest || name.isNotBlank(),
+                enabled = isRest || nameText.isNotBlank(),
                 onDismiss = onDismiss,
                 onConfirm = {
                     onSave(
-                        name.trim().ifBlank { defaultRestName },
+                        nameText.trim().ifBlank { defaultRestName },
                         if (isRest) 0 else startMinute,
                         if (isRest) 0 else endMinute,
                         color,
@@ -274,9 +281,9 @@ private fun ShiftTimeDialog(
 ) {
     var draft by remember(currentMinute) { mutableIntStateOf(currentMinute) }
     LaunchedEffect(show, currentMinute) { if (show) draft = currentMinute }
-    OverlayDialog(
-        cornerRadius = deviceCornerRadius(),
+    GlassDialog(
         show = show,
+        backdrop = LocalPageBackdrop.current,
         title = title,
         onDismissRequest = onDismiss,
     ) {
@@ -306,9 +313,9 @@ private fun ColorDialog(
 ) {
     var draft by remember(current) { mutableStateOf(Color(current)) }
     LaunchedEffect(show, current) { if (show) draft = Color(current) }
-    OverlayDialog(
-        cornerRadius = deviceCornerRadius(),
+    GlassDialog(
         show = show,
+        backdrop = LocalPageBackdrop.current,
         title = stringResource(R.string.color_select),
         onDismissRequest = onDismiss,
     ) {

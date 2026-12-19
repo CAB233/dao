@@ -9,6 +9,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -29,6 +32,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -47,6 +51,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextLayoutResult
@@ -72,13 +78,13 @@ import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Share
+import top.yukonga.miuix.kmp.icon.symbol.Share
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -109,7 +115,15 @@ import win.zuoye.dao.ui.faded
 import win.zuoye.dao.ui.scheme.DefaultGroupDialog
 import win.zuoye.dao.ui.shiftPillBackgroundColor
 import win.zuoye.dao.ui.shiftPillTextColor
+import win.zuoye.dao.ui.theme.LocalMainBottomBarHostsTrailingAction
+import win.zuoye.dao.ui.theme.LocalMainBottomBarPadding
+import win.zuoye.dao.ui.theme.LocalMainBottomBarTrailingActions
+import win.zuoye.dao.ui.theme.LocalTopAppBarCenterObstructionStart
+import win.zuoye.dao.ui.theme.LocalTopBarStartInset
 import win.zuoye.dao.ui.theme.LocalUiStyle
+import win.zuoye.dao.ui.theme.MiuixSymbolIcon
+import win.zuoye.dao.ui.theme.optionalLayerBackdrop
+import win.zuoye.dao.ui.theme.rememberPageLayerBackdrop
 
 /** 可浏览的月份范围：2000-01 .. 2100-12 */
 internal const val BASE_YEAR = 2000
@@ -158,44 +172,90 @@ fun HomeScreen(
     val isAtTop by remember {
         derivedStateOf { scrollState.value == 0 && summaryScrollState.value == 0 }
     }
+    val localBackdrop = rememberPageLayerBackdrop()
+    val topBarStartInset = LocalTopBarStartInset.current
+    val bottomBarPadding = LocalMainBottomBarPadding.current
+    val showTodayAction = !isCurrentMonth || scheduleDate != today
+    val onTodayClick =
+        remember(coroutineScope, pagerState, initialPage) {
+            {
+                selectedDate = null
+                coroutineScope.launch { pagerState.animateScrollToPage(initialPage) }
+                Unit
+            }
+        }
+    val homeTodayAction = LocalMainBottomBarTrailingActions.current?.homeToday
+    val bottomBarHostsTrailingAction = LocalMainBottomBarHostsTrailingAction.current
+
+    LaunchedEffect(homeTodayAction, showTodayAction, onTodayClick) {
+        homeTodayAction?.let { controller ->
+            controller.visible = showTodayAction
+            controller.onClick = onTodayClick
+        }
+    }
+    DisposableEffect(homeTodayAction) {
+        onDispose {
+            homeTodayAction?.let { controller ->
+                controller.visible = false
+                controller.onClick = {}
+            }
+        }
+    }
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        popupHost = {},
         topBar = {
-            TopAppBar(
+            GlassTopAppBar(
                 title = stringResource(R.string.app_name),
                 largeTitle = stringResource(R.string.app_name),
+                progressiveBlur = true,
+                backdrop = localBackdrop,
                 scrollBehavior = scrollBehavior,
+                centerObstructionStart = LocalTopAppBarCenterObstructionStart.current,
+                contentModifier = Modifier.topBarStartInset(topBarStartInset),
                 actions = {
-                    IconButton(onClick = onSharePlan) {
-                        Icon(
-                            MiuixIcons.Regular.Share,
+                    GlassIconButton(onClick = onSharePlan) {
+                        MiuixSymbolIcon(
+                            symbol = MiuixIcons.Symbol.Share,
                             contentDescription = stringResource(R.string.share_plan_description),
+                            modifier = Modifier.size(28.dp),
                         )
                     }
                 },
             )
         },
         floatingActionButton = {
-            CornerFab(
-                visible = (!isCurrentMonth || scheduleDate != today) && isAtTop,
-                onClick = {
-                    selectedDate = null
-                    coroutineScope.launch { pagerState.animateScrollToPage(initialPage) }
-                },
-            ) {
-                Text(
-                    stringResource(R.string.today_short),
-                    style = MiuixTheme.textStyles.title3,
-                    color = MiuixTheme.colorScheme.onPrimary,
-                )
+            if (!bottomBarHostsTrailingAction) {
+                CornerFab(
+                    visible = showTodayAction && isAtTop,
+                    backdrop = localBackdrop,
+                    extraBottomPadding = bottomBarPadding,
+                    onClick = onTodayClick,
+                ) {
+                    Text(
+                        stringResource(R.string.today_short),
+                        style = MiuixTheme.textStyles.title3,
+                        color = MiuixTheme.colorScheme.onPrimary,
+                        maxLines = 1,
+                    )
+                }
             }
         },
         // 底部空间由外层底栏占据，这里不再重复算导航栏内边距
         contentWindowInsets =
             WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
     ) { padding ->
-        BoxWithConstraints(Modifier.padding(padding).fillMaxSize()) {
+        val layoutDirection = LocalLayoutDirection.current
+        val startPadding = padding.calculateStartPadding(layoutDirection)
+        val endPadding = padding.calculateEndPadding(layoutDirection)
+        val topPadding = padding.calculateTopPadding()
+        val bottomPadding = padding.calculateBottomPadding() + bottomBarPadding
+        BoxWithConstraints(
+            Modifier.fillMaxSize()
+                .optionalLayerBackdrop(localBackdrop)
+                .consumeWindowInsets(padding),
+        ) {
             val calendarPane: @Composable (Modifier) -> Unit = { modifier ->
                 HomeCalendarPane(
                     doc = doc,
@@ -228,27 +288,40 @@ fun HomeScreen(
                 )
             }
             if (maxWidth >= 720.dp) {
-                Row(Modifier.fillMaxSize().padding(horizontal = 8.dp)) {
+                Row(
+                    Modifier.fillMaxSize()
+                        .topBarStartInset(topBarStartInset)
+                        .padding(start = startPadding + 8.dp, end = endPadding + 8.dp),
+                ) {
                     calendarPane(
                         Modifier.weight(1.45f)
                             .overScrollVertical()
                             .scrollEndHaptic()
-                            .verticalScroll(scrollState, overscrollEffect = null),
+                            .verticalScroll(scrollState, overscrollEffect = null)
+                            .padding(top = topPadding, bottom = bottomPadding),
                     )
                     summaryPane(
                         Modifier.weight(1f)
                             .widthIn(max = 420.dp)
                             .overScrollVertical()
                             .scrollEndHaptic()
-                            .verticalScroll(summaryScrollState, overscrollEffect = null),
+                            .verticalScroll(summaryScrollState, overscrollEffect = null)
+                            .padding(top = topPadding, bottom = bottomPadding),
                     )
                 }
             } else {
                 Column(
                     Modifier.fillMaxSize()
+                        .topBarStartInset(topBarStartInset)
                         .overScrollVertical()
                         .scrollEndHaptic()
-                        .verticalScroll(scrollState, overscrollEffect = null),
+                        .verticalScroll(scrollState, overscrollEffect = null)
+                        .padding(
+                            start = startPadding,
+                            top = topPadding,
+                            end = endPadding,
+                            bottom = bottomPadding,
+                        ),
                 ) {
                     calendarPane(Modifier)
                     summaryPane(Modifier)
@@ -257,6 +330,34 @@ fun HomeScreen(
         }
     }
 }
+
+private fun Modifier.topBarStartInset(startInset: () -> Dp): Modifier =
+    layout { measurable, constraints ->
+        val insetPx = startInset().roundToPx().coerceAtLeast(0)
+        val innerMaxWidth =
+            if (constraints.hasBoundedWidth) {
+                (constraints.maxWidth - insetPx).coerceAtLeast(0)
+            } else {
+                constraints.maxWidth
+            }
+        val innerMinWidth =
+            if (constraints.hasBoundedWidth) {
+                (constraints.minWidth - insetPx).coerceAtMost(innerMaxWidth).coerceAtLeast(0)
+            } else {
+                constraints.minWidth
+            }
+        val placeable =
+            measurable.measure(constraints.copy(minWidth = innerMinWidth, maxWidth = innerMaxWidth))
+        val layoutWidth =
+            if (constraints.hasBoundedWidth) {
+                (placeable.width + insetPx).coerceIn(constraints.minWidth, constraints.maxWidth)
+            } else {
+                placeable.width + insetPx
+            }
+        layout(width = layoutWidth, height = placeable.height) {
+            placeable.placeRelative(insetPx, 0)
+        }
+    }
 
 @Composable
 private fun HomeCalendarPane(

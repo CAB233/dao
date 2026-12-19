@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,18 +27,20 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.ImmutableList
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDialogButton
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
+import top.yukonga.miuix.kmp.glass.GlassPopupDefaults
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Add
 import top.yukonga.miuix.kmp.icon.symbol.Delete
 import top.yukonga.miuix.kmp.icon.symbol.Edit
-import top.yukonga.miuix.kmp.icon.symbol.Ok
+import top.yukonga.miuix.kmp.preference.RadioButtonLocation
+import top.yukonga.miuix.kmp.preference.RadioButtonPreference
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import win.zuoye.dao.R
 import win.zuoye.dao.data.ShiftTemplate
@@ -219,6 +222,27 @@ internal fun AssignmentRow(
 }
 
 @Composable
+internal fun GlassDialogOptionRow(
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    summary: String? = null,
+    leading: (@Composable () -> Unit)? = null,
+) {
+    RadioButtonPreference(
+        title = text,
+        summary = summary,
+        selected = selected,
+        onClick = onClick,
+        startAction = leading,
+        radioButtonLocation = RadioButtonLocation.End,
+        insideMargin = PaddingValues(horizontal = 4.dp, vertical = 12.dp),
+        modifier = modifier.squircleClip(GlassPopupDefaults.ItemPressRadius),
+    )
+}
+
+@Composable
 internal fun TemplatePickDialog(
     templates: ImmutableList<ShiftTemplate>,
     currentId: Long?,
@@ -270,58 +294,28 @@ internal fun TemplatePickDialog(
         onDismissRequest = onDismiss,
     ) {
         Column(Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
-            Card(
+            Column(
                 modifier =
                     Modifier.fillMaxWidth()
                         .weight(1f, fill = false)
                         .verticalScroll(rememberScrollState()),
-                colors =
-                    CardDefaults.defaultColors(
-                        color = MiuixTheme.colorScheme.surfaceContainer,
-                        contentColor = MiuixTheme.colorScheme.onSurface,
-                    ),
             ) {
                 displayTemplates.forEach { template ->
-                    val selected = template.id == displayCurrentId
-                    Row(
-                        modifier =
-                            Modifier.fillMaxWidth()
-                                .clickable(onClick = { onPick(template.id) })
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(
-                            Modifier.size(14.dp)
-                                .background(
-                                    ShiftPalette.color(template.colorArgb),
-                                    CircleShape,
-                                ),
-                        )
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                text = template.name,
-                                style = MiuixTheme.textStyles.body1,
-                                color =
-                                    if (selected) MiuixTheme.colorScheme.primary
-                                    else MiuixTheme.colorScheme.onSurface,
+                    GlassDialogOptionRow(
+                        text = template.name,
+                        summary = template.localizedTimeRangeText(),
+                        selected = template.id == displayCurrentId,
+                        onClick = { onPick(template.id) },
+                        leading = {
+                            Box(
+                                Modifier.size(14.dp)
+                                    .background(
+                                        ShiftPalette.color(template.colorArgb),
+                                        CircleShape,
+                                    ),
                             )
-                            Text(
-                                text = template.localizedTimeRangeText(),
-                                style = MiuixTheme.textStyles.footnote1,
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            )
-                        }
-                        if (selected) {
-                            Spacer(Modifier.width(12.dp))
-                            MiuixSymbolIcon(
-                                symbol = MiuixIcons.Symbol.Ok,
-                                contentDescription = null,
-                                modifier = Modifier.size(20.dp),
-                                tint = MiuixTheme.colorScheme.primary,
-                            )
-                        }
-                    }
+                        },
+                    )
                 }
             }
             Spacer(Modifier.height(12.dp))

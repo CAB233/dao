@@ -1,6 +1,5 @@
 package win.zuoye.dao.ui.scheme
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
@@ -23,7 +22,6 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
@@ -83,7 +81,6 @@ import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.NumberPicker
 import top.yukonga.miuix.kmp.basic.Scaffold
@@ -92,13 +89,13 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextFieldDefaults
 import top.yukonga.miuix.kmp.blur.Backdrop
+import top.yukonga.miuix.kmp.glass.GlassCard
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDialogButton
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassTabRow
 import top.yukonga.miuix.kmp.glass.GlassTextField
-import top.yukonga.miuix.kmp.glass.GlassTextFieldDefaults
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Add
@@ -900,14 +897,10 @@ private fun GroupEditorDialog(
                 state = nameState,
                 label = stringResource(R.string.group_name),
                 lineLimits = TextFieldLineLimits.SingleLine,
-                colors =
-                    GlassTextFieldDefaults.textFieldColors(
-                        backgroundColor = MiuixTheme.colorScheme.surfaceContainer,
-                    ),
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(12.dp))
-            Card(Modifier.fillMaxWidth()) {
+            GlassCard(Modifier.fillMaxWidth()) {
                 ArrowPreference(
                     title = stringResource(R.string.group_anchor),
                     endActions = {
@@ -1122,44 +1115,18 @@ internal fun DefaultGroupDialog(
         onDismissRequest = onDismiss,
     ) {
         Column(Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
-            Card(
+            Column(
                 modifier =
                     Modifier.fillMaxWidth()
                         .weight(1f, fill = false)
                         .verticalScroll(rememberScrollState()),
-                colors =
-                    CardDefaults.defaultColors(
-                        color = MiuixTheme.colorScheme.surfaceContainer,
-                        contentColor = MiuixTheme.colorScheme.onSurface,
-                    ),
             ) {
                 displayGroups.forEach { group ->
-                    val selected = group.id == displayCurrentId
-                    Row(
-                        modifier =
-                            Modifier.fillMaxWidth()
-                                .clickable(onClick = { onSelect(group.id) })
-                                .padding(horizontal = 16.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = group.name,
-                            style = MiuixTheme.textStyles.body1,
-                            color =
-                                if (selected) MiuixTheme.colorScheme.primary
-                                else MiuixTheme.colorScheme.onSurface,
-                            modifier = Modifier.weight(1f),
-                        )
-                        if (selected) {
-                            Spacer(Modifier.width(12.dp))
-                            MiuixSymbolIcon(
-                                symbol = MiuixIcons.Symbol.Ok,
-                                contentDescription = null,
-                                modifier = Modifier.size(20.dp),
-                                tint = MiuixTheme.colorScheme.primary,
-                            )
-                        }
-                    }
+                    GlassDialogOptionRow(
+                        text = group.name,
+                        selected = group.id == displayCurrentId,
+                        onClick = { onSelect(group.id) },
+                    )
                 }
             }
             Spacer(Modifier.height(12.dp))
@@ -1295,10 +1262,6 @@ private fun NumberInputDialog(
                     if (filtered != original) replace(0, length, filtered)
                 },
                 insideMargin = DpSize(TextFieldDefaults.InsideMargin.width, 26.dp),
-                colors =
-                    GlassTextFieldDefaults.textFieldColors(
-                        backgroundColor = MiuixTheme.colorScheme.surfaceContainer,
-                    ),
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(12.dp))

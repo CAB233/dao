@@ -8,8 +8,8 @@ plugins {
     alias(libs.plugins.aboutlibraries)
 }
 
-val appVersionCode = 21
-val appVersionName = "2.1.0"
+val appVersionCode = 22
+val appVersionName = "2.2.0"
 val androidCompileSdkVersion = 37
 val androidMinSdkVersion = 24
 val androidTargetSdkVersion = 37

@@ -24,17 +24,22 @@ internal enum class WidgetLayout(
     MONTH_WITH_GROUPS(RosterWidgetKind.MONTH, hasGroups = true),
 }
 
+private const val COMPACT_WEEK_MAX_HEIGHT_DP = 130f
+private const val WEEK_MAX_HEIGHT_DP = 200f
+private const val THREE_WEEKS_MAX_HEIGHT_DP = 250f
+private const val MONTH_MAX_HEIGHT_DP = 350f
+
 internal fun widgetLayout(height: Float): WidgetLayout =
     when {
-        height < 130f -> WidgetLayout.COMPACT_WEEK
-        height < 200f -> WidgetLayout.WEEK
-        height < 250f -> WidgetLayout.THREE_WEEKS
-        height < 350f -> WidgetLayout.MONTH
+        height < COMPACT_WEEK_MAX_HEIGHT_DP -> WidgetLayout.COMPACT_WEEK
+        height < WEEK_MAX_HEIGHT_DP -> WidgetLayout.WEEK
+        height < THREE_WEEKS_MAX_HEIGHT_DP -> WidgetLayout.THREE_WEEKS
+        height < MONTH_MAX_HEIGHT_DP -> WidgetLayout.MONTH
         else -> WidgetLayout.MONTH_WITH_GROUPS
     }
 
-private const val FIRST_WIDGET_YEAR = 2000
-private const val LAST_WIDGET_YEAR = 2100
+private const val FIRST_WIDGET_YEAR = Ymd.MIN_BROWSE_YEAR
+private const val LAST_WIDGET_YEAR = Ymd.MAX_BROWSE_YEAR
 private val FIRST_WIDGET_DATE = Ymd(FIRST_WIDGET_YEAR, 1, 1)
 private val LAST_WIDGET_DATE = Ymd(LAST_WIDGET_YEAR, 12, 31)
 

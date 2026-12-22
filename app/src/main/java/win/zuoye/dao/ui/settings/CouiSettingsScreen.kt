@@ -56,6 +56,7 @@ import win.zuoye.dao.ui.coui.LocalCouiBottomBarPadding
 import win.zuoye.dao.ui.coui.couiIconDividerIndent
 import win.zuoye.dao.ui.coui.couiItemContentPadding
 import win.zuoye.dao.ui.coui.plusBottom
+import win.zuoye.dao.ui.theme.ContentMaxWidth
 import win.zuoye.dao.update.UpdateDownloadState
 import win.zuoye.dao.update.UpdateInfo
 
@@ -103,7 +104,7 @@ internal fun CouiSettingsScreen(
         Box(Modifier.fillMaxSize()) {
             LazyColumn(
                 modifier =
-                    Modifier.widthIn(max = 720.dp)
+                    Modifier.widthIn(max = ContentMaxWidth)
                         .fillMaxSize()
                         .align(Alignment.TopCenter)
                         .consumeWindowInsets(insets),

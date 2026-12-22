@@ -68,6 +68,7 @@ import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import win.zuoye.dao.R
 import win.zuoye.dao.data.UiStyle
+import win.zuoye.dao.ui.theme.ContentMaxWidth
 import win.zuoye.dao.ui.theme.LocalUiStyle
 import win.zuoye.dao.ui.theme.MiuixSymbolIcon
 import win.zuoye.dao.ui.theme.optionalLayerBackdrop
@@ -189,14 +190,14 @@ fun AboutScreen(
                 versionName = versionName,
                 scrollProgress = { heroScroll.scrollProgress },
                 modifier =
-                    Modifier.widthIn(max = 720.dp)
+                    Modifier.widthIn(max = ContentMaxWidth)
                         .fillMaxWidth()
                         .align(Alignment.TopCenter)
                         .padding(top = padding.calculateTopPadding()),
             )
             LazyColumn(
                 modifier =
-                    Modifier.widthIn(max = 720.dp)
+                    Modifier.widthIn(max = ContentMaxWidth)
                         .fillMaxSize()
                         .align(Alignment.TopCenter)
                         .consumeWindowInsets(padding)
@@ -341,7 +342,9 @@ internal fun OpenSourceLicensesScreen(onBack: () -> Unit) {
         Box(Modifier.fillMaxSize().optionalLayerBackdrop(localBackdrop)) {
             LazyColumn(
                 modifier =
-                    Modifier.fillMaxSize()
+                    Modifier.widthIn(max = ContentMaxWidth)
+                        .fillMaxSize()
+                        .align(Alignment.TopCenter)
                         .consumeWindowInsets(padding)
                         .scrollEndHaptic()
                         .overScrollVertical()

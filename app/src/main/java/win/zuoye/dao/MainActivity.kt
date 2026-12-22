@@ -126,6 +126,7 @@ import win.zuoye.dao.ui.theme.LocalTopBarStartInset
 import win.zuoye.dao.ui.theme.LocalUiStyle
 import win.zuoye.dao.ui.theme.MainBarActionStates
 import win.zuoye.dao.ui.theme.MiuixSymbolIcon
+import win.zuoye.dao.ui.theme.WideScreenBreakpoint
 import win.zuoye.dao.ui.theme.optionalLayerBackdrop
 import win.zuoye.dao.ui.theme.rememberPageLayerBackdrop
 import win.zuoye.dao.ui.theme.rememberSymbolImageVector
@@ -674,7 +675,7 @@ private fun MiuixMainTabsShell(
     val trailingActions = remember { MainBarActionStates() }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        if (maxWidth >= 600.dp) {
+        if (maxWidth >= WideScreenBreakpoint) {
             val railState = rememberGlassNavigationRailState(initialExpanded = false)
             val topBarStartInset =
                 remember(railState) {

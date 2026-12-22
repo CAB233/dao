@@ -77,6 +77,7 @@ import com.itos.coui.theme.LocalCouiContentColor
 import com.itos.coui.theme.LocalCouiTextStyle
 import com.itos.coui.topappbar.TopAppBarButton
 import win.zuoye.dao.R
+import win.zuoye.dao.ui.theme.WideScreenBreakpoint
 
 /** 紧凑宽度下 COUI 悬浮底栏占用的底部高度。 标签页列表加在底部 contentPadding，FAB 叠在底部偏移上，从而让正文滚入底栏下方参与毛玻璃采样。 */
 val LocalCouiBottomBarPadding = compositionLocalOf { 0.dp }
@@ -210,7 +211,10 @@ fun BoxScope.CouiCornerFab(
     val fabModifier =
         modifier
             .align(Alignment.BottomEnd)
-            .padding(end = 16.dp, bottom = 16.dp + extraBottomPadding)
+            .padding(
+                end = CouiPageDefaults.horizontalMargin,
+                bottom = CouiPageDefaults.horizontalMargin + extraBottomPadding,
+            )
             .couiScaleVisibility(motion)
 
     rememberStandaloneFloatingRenderer()?.let { renderer ->
@@ -269,7 +273,7 @@ fun rememberCouiDialogMaterial(): CouiDialogMaterialState {
 /** 宽屏窗口（>= 600dp，与 COUI 侧栏断点一致）使用居中弹窗，紧凑屏沿用底部弹窗。 */
 @Composable
 fun couiDialogPlacement(): CouiDialogPlacement =
-    if (LocalConfiguration.current.screenWidthDp >= 600) {
+    if (LocalConfiguration.current.screenWidthDp.dp >= WideScreenBreakpoint) {
         CouiDialogPlacement.Center
     } else {
         CouiDialogPlacement.Bottom

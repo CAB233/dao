@@ -13,6 +13,9 @@ data class Ymd(val year: Int, val month: Int, val day: Int) {
         get() = (epochDay + 3).mod(7)
 
     companion object {
+        const val MIN_BROWSE_YEAR = 2000
+        const val MAX_BROWSE_YEAR = 2100
+
         fun daysInMonth(year: Int, month: Int): Int =
             when (month) {
                 1,

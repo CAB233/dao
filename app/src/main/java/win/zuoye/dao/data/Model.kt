@@ -23,6 +23,8 @@ data class ShiftTemplate(
     fun crossesMidnight(): Boolean = !isRest && endMinute <= startMinute
 
     companion object {
+        const val MAX_MINUTE_OF_DAY = 24 * 60 - 1
+
         fun format(minuteOfDay: Int): String =
             String.format(Locale.ROOT, "%02d:%02d", minuteOfDay / 60, minuteOfDay % 60)
     }
@@ -46,7 +48,14 @@ data class Scheme(
     val createdAt: Long,
     @Serializable(with = ImmutableListSerializer::class) val groups: ImmutableList<SchemeGroup>,
     val defaultGroupId: Long,
-)
+) {
+    companion object {
+        const val MIN_COUNT = 1
+        const val MAX_COUNT = 99
+        const val MAX_COUNT_DIGITS = 2
+        val VALID_COUNT_RANGE = MIN_COUNT..MAX_COUNT
+    }
+}
 
 fun Scheme.defaultGroup(): SchemeGroup? = groups.firstOrNull { it.id == defaultGroupId }
 

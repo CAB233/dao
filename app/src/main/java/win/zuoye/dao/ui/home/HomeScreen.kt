@@ -79,6 +79,8 @@ import win.zuoye.dao.ui.theme.LocalTopAppBarCenterObstructionStart
 import win.zuoye.dao.ui.theme.LocalTopBarStartInset
 import win.zuoye.dao.ui.theme.LocalUiStyle
 import win.zuoye.dao.ui.theme.MiuixSymbolIcon
+import win.zuoye.dao.ui.theme.SummaryPaneMaxWidth
+import win.zuoye.dao.ui.theme.TwoPaneBreakpoint
 import win.zuoye.dao.ui.theme.optionalLayerBackdrop
 import win.zuoye.dao.ui.theme.rememberPageLayerBackdrop
 import win.zuoye.dao.ui.theme.topBarStartInset
@@ -189,7 +191,7 @@ fun HomeScreen(
                     modifier = modifier,
                 )
             }
-            if (maxWidth >= 720.dp) {
+            if (maxWidth >= TwoPaneBreakpoint) {
                 Row(
                     Modifier.fillMaxSize()
                         .topBarStartInset(topBarStartInset)
@@ -204,7 +206,7 @@ fun HomeScreen(
                     )
                     summaryPane(
                         Modifier.weight(1f)
-                            .widthIn(max = 420.dp)
+                            .widthIn(max = SummaryPaneMaxWidth)
                             .overScrollVertical()
                             .scrollEndHaptic()
                             .verticalScroll(state.summaryScrollState, overscrollEffect = null)

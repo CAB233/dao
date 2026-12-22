@@ -67,6 +67,7 @@ import java.util.Locale
 import kotlin.math.roundToInt
 import win.zuoye.dao.R
 import win.zuoye.dao.data.ShiftTemplate
+import win.zuoye.dao.ui.DarkInk
 import win.zuoye.dao.ui.ShiftPalette
 import win.zuoye.dao.ui.coui.CouiGroupPosition
 import win.zuoye.dao.ui.coui.CouiIcon
@@ -276,7 +277,7 @@ private fun CouiColorDotButton(
     ) {
         Box(
             modifier =
-                Modifier.size(24.dp)
+                Modifier.size(CouiPageDefaults.iconSize)
                     .background(ShiftPalette.color(colorArgb), CircleShape)
                     .border(1.dp, CouiTheme.colorScheme.outlineVariant, CircleShape),
         )
@@ -293,12 +294,14 @@ private fun CouiShiftTimeDialog(
 ) {
     val dialogMaterial = rememberCouiDialogMaterial()
     val colors = CouiPageDefaults.themeColors()
-    val draftMinutes = remember { mutableIntStateOf(currentMinute.coerceIn(0, 23 * 60 + 59)) }
+    val draftMinutes = remember {
+        mutableIntStateOf(currentMinute.coerceIn(0, ShiftTemplate.MAX_MINUTE_OF_DAY))
+    }
     val hourLabel = stringResource(R.string.hour_label)
     val minuteLabel = stringResource(R.string.minute_label)
 
     LaunchedEffect(show, currentMinute) {
-        if (show) draftMinutes.intValue = currentMinute.coerceIn(0, 23 * 60 + 59)
+        if (show) draftMinutes.intValue = currentMinute.coerceIn(0, ShiftTemplate.MAX_MINUTE_OF_DAY)
     }
 
     Dialog(
@@ -480,8 +483,7 @@ private fun CouiColorDialog(
                             val presetColor = ShiftPalette.color(presetArgb)
                             val isSelected = presetArgb == selectedArgb
                             val checkTint =
-                                if (presetColor.luminance() > 0.55f) Color(0xFF1C1B1F)
-                                else Color.White
+                                if (presetColor.luminance() > 0.55f) DarkInk else Color.White
                             val interactionSource = remember { MutableInteractionSource() }
                             Box(
                                 modifier =

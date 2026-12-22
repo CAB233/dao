@@ -64,6 +64,7 @@ import win.zuoye.dao.data.ThemeMode
 import win.zuoye.dao.data.UiStyle
 import win.zuoye.dao.data.UpdateChannel
 import win.zuoye.dao.ui.about.appVersionName
+import win.zuoye.dao.ui.theme.ContentMaxWidth
 import win.zuoye.dao.ui.theme.LocalMainBottomBarPadding
 import win.zuoye.dao.ui.theme.LocalPageBackdrop
 import win.zuoye.dao.ui.theme.LocalTopAppBarCenterObstructionStart
@@ -212,7 +213,7 @@ fun SettingsScreen(
             LazyColumn(
                 modifier =
                     Modifier.topBarStartInset(topBarStartInset)
-                        .widthIn(max = 720.dp)
+                        .widthIn(max = ContentMaxWidth)
                         .fillMaxSize()
                         .align(Alignment.TopCenter)
                         .consumeWindowInsets(padding)

@@ -55,6 +55,14 @@ internal data class WidgetRendering(
 private const val OUTSIDE_MONTH_FADE = 0.35f
 private const val HORIZONTAL_PADDING = 12f
 private const val CONTROLS_WIDTH = 80f
+private const val COMPACT_WEEKDAY_Y = 14f
+private const val REGULAR_WEEKDAY_Y = 57f
+private const val COMPACT_GRID_TOP = 24f
+private const val REGULAR_GRID_TOP = 68f
+private const val COMPACT_BOTTOM_PADDING = 6f
+private const val REGULAR_BOTTOM_PADDING = 12f
+private const val HEADER_DATE_Y = 18f
+private const val HEADER_TIME_Y = 37f
 private const val CELL_INSET = 1.5f
 private const val DAY_FONT_SIZE = 16f
 private const val SHIFT_PILL_FONT_SIZE = 10f
@@ -282,9 +290,10 @@ private fun measureGrid(
 ): WidgetGridGeometry {
     val compactWeek = layout == WidgetLayout.COMPACT_WEEK
     val contentWidth = (size.width - HORIZONTAL_PADDING * 2f).coerceAtLeast(1f)
-    val weekdayY = if (compactWeek) 14f else 57f
-    val gridTop = if (compactWeek) 24f else 68f
-    val bottomPadding = if (compactWeek || layout.hasGroups) 6f else 12f
+    val weekdayY = if (compactWeek) COMPACT_WEEKDAY_Y else REGULAR_WEEKDAY_Y
+    val gridTop = if (compactWeek) COMPACT_GRID_TOP else REGULAR_GRID_TOP
+    val bottomPadding =
+        if (compactWeek || layout.hasGroups) COMPACT_BOTTOM_PADDING else REGULAR_BOTTOM_PADDING
     val gridSpace = (size.height - gridTop - bottomPadding).coerceAtLeast(1f)
     val footerGap = if (layout.hasGroups) FOOTER_GAP else 0f
     val footerSpace =
@@ -521,7 +530,7 @@ private class WidgetPainter(
         text(
             value = date,
             x = HORIZONTAL_PADDING,
-            centerY = 18f,
+            centerY = HEADER_DATE_Y,
             size = dateSize,
             color = theme.onSurface,
             maxWidth = width,
@@ -532,7 +541,7 @@ private class WidgetPainter(
         text(
             value = time,
             x = HORIZONTAL_PADDING,
-            centerY = 37f,
+            centerY = HEADER_TIME_Y,
             size = footnote2Size,
             color = theme.summary,
             maxWidth = width,

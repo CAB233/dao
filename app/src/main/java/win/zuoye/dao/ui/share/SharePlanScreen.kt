@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -62,6 +63,7 @@ import win.zuoye.dao.data.toShare
 import win.zuoye.dao.share.ShareUtils
 import win.zuoye.dao.share.encodeQrCode
 import win.zuoye.dao.share.findComponentActivity
+import win.zuoye.dao.ui.theme.ContentMaxWidth
 import win.zuoye.dao.ui.theme.LocalUiStyle
 import win.zuoye.dao.ui.theme.MiuixSymbolIcon
 import win.zuoye.dao.ui.theme.optionalLayerBackdrop
@@ -201,7 +203,9 @@ fun SharePlanScreen(
         Box(Modifier.fillMaxSize().optionalLayerBackdrop(localBackdrop)) {
             LazyColumn(
                 modifier =
-                    Modifier.fillMaxSize()
+                    Modifier.widthIn(max = ContentMaxWidth)
+                        .fillMaxSize()
+                        .align(Alignment.TopCenter)
                         .consumeWindowInsets(padding)
                         .overScrollVertical()
                         .scrollEndHaptic()

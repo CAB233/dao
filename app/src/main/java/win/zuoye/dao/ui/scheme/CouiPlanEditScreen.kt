@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
@@ -69,6 +70,7 @@ import win.zuoye.dao.ui.coui.couiErrorColor
 import win.zuoye.dao.ui.coui.plusBottom
 import win.zuoye.dao.ui.coui.rememberCouiDialogMaterial
 import win.zuoye.dao.ui.theme.BindMainBarAction
+import win.zuoye.dao.ui.theme.ContentMaxWidth
 
 @Composable
 internal fun CouiPlanEditScreen(
@@ -161,7 +163,7 @@ internal fun CouiPlanEditScreen(
                                 CouiIcon(
                                     imageVector = CouiIcons.Outlined.Back,
                                     contentDescription = stringResource(R.string.action_back),
-                                    modifier = Modifier.size(24.dp),
+                                    modifier = Modifier.size(CouiPageDefaults.iconSize),
                                 )
                             }
                         }
@@ -179,7 +181,7 @@ internal fun CouiPlanEditScreen(
                     CouiIcon(
                         imageVector = CouiIcons.Outlined.Add,
                         contentDescription = stringResource(R.string.action_add_plan),
-                        modifier = Modifier.size(24.dp),
+                        modifier = Modifier.size(CouiPageDefaults.iconSize),
                     )
                 }
             }
@@ -195,43 +197,49 @@ internal fun CouiPlanEditScreen(
                     .plusBottom(bottomBarPadding)
             }
 
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().consumeWindowInsets(insets),
-            state = controller.listState,
-            contentPadding = contentPadding,
-            overscrollEffect = overscrollEffect,
-        ) {
-            item { Spacer(Modifier.height(8.dp)) }
-            if (controller.sortedSchemes.isEmpty()) {
-                item {
-                    Box(
-                        modifier =
-                            Modifier.fillParentMaxHeight(0.75f)
-                                .fillMaxWidth()
-                                .padding(horizontal = 24.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = stringResource(R.string.empty_plans),
-                            kind = CouiTextKind.ItemSummary,
-                            color = colors.summary,
-                            textAlign = TextAlign.Center,
-                        )
+        Box(Modifier.fillMaxSize()) {
+            LazyColumn(
+                modifier =
+                    Modifier.widthIn(max = ContentMaxWidth)
+                        .fillMaxSize()
+                        .align(Alignment.TopCenter)
+                        .consumeWindowInsets(insets),
+                state = controller.listState,
+                contentPadding = contentPadding,
+                overscrollEffect = overscrollEffect,
+            ) {
+                item { Spacer(Modifier.height(8.dp)) }
+                if (controller.sortedSchemes.isEmpty()) {
+                    item {
+                        Box(
+                            modifier =
+                                Modifier.fillParentMaxHeight(0.75f)
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 24.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.empty_plans),
+                                kind = CouiTextKind.ItemSummary,
+                                color = colors.summary,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
                     }
                 }
+                items(controller.sortedSchemes, key = { it.id }) { scheme ->
+                    CouiSchemeCard(
+                        scheme = scheme,
+                        active = scheme.id == doc.activeSchemeId,
+                        selecting = controller.selecting,
+                        selected = scheme.id in controller.selectedIds,
+                        onClick = { controller.openScheme(scheme) },
+                        onLongPress = { controller.enterSelection(scheme.id) },
+                        onToggleActive = { checked -> controller.toggleActive(scheme.id, checked) },
+                    )
+                }
+                item { Spacer(Modifier.height(24.dp)) }
             }
-            items(controller.sortedSchemes, key = { it.id }) { scheme ->
-                CouiSchemeCard(
-                    scheme = scheme,
-                    active = scheme.id == doc.activeSchemeId,
-                    selecting = controller.selecting,
-                    selected = scheme.id in controller.selectedIds,
-                    onClick = { controller.openScheme(scheme) },
-                    onLongPress = { controller.enterSelection(scheme.id) },
-                    onToggleActive = { checked -> controller.toggleActive(scheme.id, checked) },
-                )
-            }
-            item { Spacer(Modifier.height(84.dp)) }
         }
     }
 
@@ -356,7 +364,7 @@ private fun CouiSchemeCard(
             contentPadding =
                 PaddingValues(
                     horizontal = CouiPageDefaults.rowPadding,
-                    vertical = 16.dp,
+                    vertical = CouiPageDefaults.rowPadding,
                 ),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {

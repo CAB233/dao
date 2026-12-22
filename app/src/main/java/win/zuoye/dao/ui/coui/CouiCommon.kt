@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
@@ -49,6 +50,7 @@ import com.itos.coui.button.CouiButtonStyle
 import com.itos.coui.dialog.CouiDialogAction
 import com.itos.coui.dialog.CouiDialogDefaults
 import com.itos.coui.dialog.CouiDialogMaterial
+import com.itos.coui.dialog.CouiDialogPlacement
 import com.itos.coui.dialog.Dialog
 import com.itos.coui.effect.CouiFloatingRenderer
 import com.itos.coui.effect.couiButtonFeedback
@@ -270,6 +272,15 @@ fun rememberCouiDialogMaterial(): CouiDialogMaterialState {
     return remember(material, backdrop) { CouiDialogMaterialState(material, backdrop) }
 }
 
+/** 宽屏窗口（>= 600dp，与 COUI 侧栏断点一致）使用居中弹窗，紧凑屏沿用底部弹窗。 */
+@Composable
+fun couiDialogPlacement(): CouiDialogPlacement =
+    if (LocalConfiguration.current.screenWidthDp >= 600) {
+        CouiDialogPlacement.Center
+    } else {
+        CouiDialogPlacement.Bottom
+    }
+
 /** 通用 COUI 确认/提示弹窗（常驻组合，禁止外包 `if (visible)`）。 `destructive = true` 时确认按钮使用错误红主操作色。 */
 @Composable
 fun CouiConfirmDialog(
@@ -291,6 +302,7 @@ fun CouiConfirmDialog(
         onDismissRequest = onDismiss,
         title = title,
         message = message,
+        placement = couiDialogPlacement(),
         confirmAction =
             CouiDialogAction(
                 text = confirmText,

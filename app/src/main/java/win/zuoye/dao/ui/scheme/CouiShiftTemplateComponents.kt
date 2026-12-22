@@ -50,6 +50,7 @@ import win.zuoye.dao.ui.components.localizedTimeRangeText
 import win.zuoye.dao.ui.coui.CouiConfirmDialog
 import win.zuoye.dao.ui.coui.CouiGroupPosition
 import win.zuoye.dao.ui.coui.CouiIcon
+import win.zuoye.dao.ui.coui.couiDialogPlacement
 import win.zuoye.dao.ui.coui.couiGroupPosition
 import win.zuoye.dao.ui.coui.couiIconDividerIndent
 import win.zuoye.dao.ui.coui.couiItemContentPadding
@@ -362,6 +363,7 @@ internal fun CouiTemplatePickDialog(
         selectedValue = displayCurrentId,
         onItemSelected = onPick,
         onDismissRequest = onDismiss,
+        placement = couiDialogPlacement(),
         actionRows =
             listOf(
                 listOf(

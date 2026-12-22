@@ -631,6 +631,7 @@ private fun MainTabs(
             if (LocalUiStyle.current == UiStyle.COUI) {
                 CouiMainTabsShell(
                     selectedIndex = current.ordinal,
+                    pagerState = pagerState,
                     selectionActive = planSelectionActive,
                     onSelectIndex = { index -> tabs.getOrNull(index)?.let(onSelectTab) },
                     overlayContent = {

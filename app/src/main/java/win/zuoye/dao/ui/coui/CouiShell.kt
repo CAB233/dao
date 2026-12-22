@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.runtime.Composable
@@ -123,6 +124,7 @@ internal val LocalCouiBottomBarHostsRightAction = compositionLocalOf { false }
 @Composable
 fun CouiMainTabsShell(
     selectedIndex: Int,
+    pagerState: PagerState,
     selectionActive: Boolean,
     onSelectIndex: (Int) -> Unit,
     overlayContent: @Composable () -> Unit = {},
@@ -204,6 +206,7 @@ fun CouiMainTabsShell(
                 bottomBar = {
                     CouiMainBottomBar(
                         selectedIndex = selectedIndex,
+                        pagerState = pagerState,
                         items = navItems,
                         visible = !selectionActive,
                         floatingRenderer = floatingRenderer,
@@ -234,6 +237,7 @@ fun CouiMainTabsShell(
 @Composable
 private fun CouiMainBottomBar(
     selectedIndex: Int,
+    pagerState: PagerState,
     items: List<CouiNavigationItem>,
     visible: Boolean,
     floatingRenderer: CouiFloatingRenderer?,
@@ -268,8 +272,10 @@ private fun CouiMainBottomBar(
         NavigationBar(
             renderer = floatingRenderer,
             items = items,
-            selectedIndex = selectedIndex,
+            selectedIndex = pagerState.targetPage.coerceIn(items.indices),
             visible = visible,
+            showSelectionIndicator = true,
+            pagerState = pagerState,
             rightAction =
                 CouiNavigationBarAction(
                     icon = actionIcon,

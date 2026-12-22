@@ -74,6 +74,7 @@ import win.zuoye.dao.ui.coui.CouiGroupPosition
 import win.zuoye.dao.ui.coui.CouiIcon
 import win.zuoye.dao.ui.coui.CouiNavigationItemRow
 import win.zuoye.dao.ui.coui.CouiSwitchItem
+import win.zuoye.dao.ui.coui.couiDialogPlacement
 import win.zuoye.dao.ui.coui.rememberCouiDialogMaterial
 
 @Composable
@@ -129,6 +130,7 @@ internal fun CouiTemplateEditorDialog(
                 if (shownIsEdit) R.string.shift_edit_title else R.string.shift_add_title,
             ),
         message = stringResource(R.string.shift_editor_summary),
+        placement = couiDialogPlacement(),
         confirmAction =
             CouiDialogAction(
                 text = stringResource(R.string.action_save),
@@ -307,6 +309,7 @@ private fun CouiShiftTimeDialog(
         visible = show,
         onDismissRequest = onDismiss,
         title = title,
+        placement = couiDialogPlacement(),
         confirmAction =
             CouiDialogAction(
                 text = stringResource(R.string.action_confirm),
@@ -418,6 +421,7 @@ private fun CouiColorDialog(
         visible = show,
         onDismissRequest = onDismiss,
         title = stringResource(R.string.color_select),
+        placement = couiDialogPlacement(),
         confirmAction =
             CouiDialogAction(
                 text = stringResource(R.string.action_confirm),

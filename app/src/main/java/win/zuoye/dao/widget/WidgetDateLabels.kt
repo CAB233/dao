@@ -2,19 +2,18 @@ package win.zuoye.dao.widget
 
 import android.content.Context
 import win.zuoye.dao.R
+import win.zuoye.dao.data.CALENDAR_SUB_LABEL_RES_IDS
 import win.zuoye.dao.data.LegalHolidays
 import win.zuoye.dao.data.LunarStrings
 import win.zuoye.dao.data.Ymd
-import win.zuoye.dao.data.holidayNameRes
-import win.zuoye.dao.data.lunarDate
-import win.zuoye.dao.data.lunarLabel
+import win.zuoye.dao.data.calendarSubLabel
 
 internal data class WidgetDayLabels(
     val holiday: LegalHolidays.HolidayDay?,
     val detail: String?,
 )
 
-/** 缓存单次小组件更新内的节日与农历标签。 */
+/** 缓存单次小组件更新内的节日、节气与农历标签。 */
 internal class WidgetDateLabels(
     private val context: Context,
     private val showHolidays: Boolean,
@@ -30,7 +29,7 @@ internal class WidgetDateLabels(
             )
         }
 
-    private val holidayNames = HashMap<Int, String>()
+    private val labelNames = HashMap<Int, String>(CALENDAR_SUB_LABEL_RES_IDS.size)
     private val cache = HashMap<Long, WidgetDayLabels>()
 
     fun resolve(date: Ymd): WidgetDayLabels {
@@ -39,17 +38,18 @@ internal class WidgetDateLabels(
     }
 
     private fun compute(date: Ymd): WidgetDayLabels {
-        val holiday = if (showHolidays) LegalHolidays.of(date.epochDay) else null
-        val lunar = lunarDate(date)
-        val holidayName =
-            if (showHolidays) {
-                holidayNameRes(date, lunar, holiday)?.let { resId ->
-                    holidayNames.getOrPut(resId) { context.getString(resId) }
-                }
-            } else {
-                null
-            }
-        val detail = holidayName ?: if (showLunar) lunarLabel(lunar, strings) else null
+        val holiday = if (showHolidays) LegalHolidays.of(date) else null
+        val detail =
+            calendarSubLabel(
+                date = date,
+                showHolidays = showHolidays,
+                showLunar = showLunar,
+                lunarStrings = strings,
+                resolveString = { resId ->
+                    labelNames.getOrPut(resId) { context.getString(resId) }
+                },
+                holiday = holiday,
+            )
         return WidgetDayLabels(holiday = holiday, detail = detail)
     }
 

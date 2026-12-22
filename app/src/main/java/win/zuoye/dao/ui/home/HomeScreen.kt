@@ -92,6 +92,7 @@ import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import win.zuoye.dao.R
+import win.zuoye.dao.data.CALENDAR_SUB_LABEL_RES_IDS
 import win.zuoye.dao.data.LegalHolidays
 import win.zuoye.dao.data.LunarStrings
 import win.zuoye.dao.data.PlanDocument
@@ -99,10 +100,8 @@ import win.zuoye.dao.data.Scheme
 import win.zuoye.dao.data.ShiftTemplate
 import win.zuoye.dao.data.UiStyle
 import win.zuoye.dao.data.Ymd
+import win.zuoye.dao.data.calendarSubLabel
 import win.zuoye.dao.data.defaultGroup
-import win.zuoye.dao.data.holidayNameRes
-import win.zuoye.dao.data.lunarDate
-import win.zuoye.dao.data.lunarLabel
 import win.zuoye.dao.data.stringRes
 import win.zuoye.dao.domain.ResolvedShift
 import win.zuoye.dao.domain.Roster
@@ -711,8 +710,9 @@ internal fun rememberCalendarStrings(): CalendarStrings {
                     leap = resources.getString(R.string.lunar_leap),
                     format = resources.getString(R.string.lunar_date, "%1\$s", "%2\$s", "%3\$s"),
                 ),
-            holidayNames =
-                HOLIDAY_NAME_IDS.associateWith { resources.getString(it) }.toImmutableMap(),
+            subLabelNames =
+                CALENDAR_SUB_LABEL_RES_IDS.associateWith { resources.getString(it) }
+                    .toImmutableMap(),
         )
     }
 }
@@ -1038,22 +1038,24 @@ internal fun buildMonthSlots(
             }
         }
         val date = Ymd(y, m, day)
-        val lunar = if (showHolidays || showLunar) lunarDate(date) else null
         val isToday = date == today
-        val holidayName =
-            lunar
-                ?.takeIf { showHolidays }
-                ?.let { holidayNameRes(date, it) }
-                ?.let(strings.holidayNames::get)
+        val holiday = LegalHolidays.of(date).takeIf { showHolidays }
         val subLabel =
-            holidayName ?: lunar?.takeIf { showLunar }?.let { lunarLabel(it, strings.lunar) }
+            calendarSubLabel(
+                date = date,
+                showHolidays = showHolidays,
+                showLunar = showLunar,
+                lunarStrings = strings.lunar,
+                resolveString = strings.subLabelNames::get,
+                holiday = holiday,
+            )
         slots +=
             DaySlot(
                 date = date,
                 template = roster.templateFor(date.epochDay),
                 isToday = isToday,
                 fade = if (!inMonth && !isToday) OUT_OF_MONTH_FADE else 1f,
-                holiday = LegalHolidays.of(date.epochDay).takeIf { showHolidays },
+                holiday = holiday,
                 subLabel = subLabel,
                 reserveShiftSlot = false,
             )
@@ -1080,35 +1082,8 @@ internal fun buildMonthSlots(
 internal data class CalendarStrings(
     val weekdays: ImmutableList<String>,
     val lunar: LunarStrings,
-    val holidayNames: ImmutableMap<Int, String>,
+    val subLabelNames: ImmutableMap<Int, String>,
 )
-
-private val HOLIDAY_NAME_IDS =
-    listOf(
-        R.string.holiday_new_year,
-        R.string.holiday_spring_festival,
-        R.string.holiday_lantern_festival,
-        R.string.holiday_dragon_heads_raising,
-        R.string.holiday_qingming,
-        R.string.holiday_labor_day,
-        R.string.holiday_dragon_boat,
-        R.string.holiday_qixi,
-        R.string.holiday_ghost_festival,
-        R.string.holiday_mid_autumn,
-        R.string.holiday_double_ninth,
-        R.string.holiday_laba,
-        R.string.holiday_new_year_eve,
-        R.string.holiday_national_day,
-        R.string.holiday_valentines,
-        R.string.holiday_womens_day,
-        R.string.holiday_april_fools,
-        R.string.holiday_childrens_day,
-        R.string.holiday_halloween,
-        R.string.holiday_christmas,
-        R.string.holiday_mothers_day,
-        R.string.holiday_fathers_day,
-        R.string.holiday_thanksgiving,
-    )
 
 @Immutable
 internal class MeasuredCellText(

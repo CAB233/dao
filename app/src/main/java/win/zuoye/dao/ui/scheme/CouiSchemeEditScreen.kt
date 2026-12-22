@@ -569,11 +569,16 @@ private fun CouiGroupEditorDialog(
             clearContentDescription = stringResource(R.string.action_clear),
             minLines = 1,
             maxLines = 1,
-            contentPadding = PaddingValues(top = 10.dp, bottom = 11.dp),
             modifier =
-                Modifier.fillMaxWidth().padding(horizontal = CouiDialogDefaults.contentPadding),
+                Modifier.fillMaxWidth().padding(horizontal = CouiPageDefaults.horizontalMargin),
         )
-        Group(colors = insetGroupColors) {
+        Group(
+            modifier =
+                Modifier.padding(
+                    bottom = CouiPageDefaults.groupSpacing - CouiDialogDefaults.buttonTopPadding,
+                ),
+            colors = insetGroupColors,
+        ) {
             CouiNavigationItemRow(
                 title = stringResource(R.string.group_anchor),
                 value = formatYmd(Ymd.fromEpochDay(anchorEpochDay)),
@@ -625,11 +630,15 @@ private fun CouiNumberInputDialog(
             minLines = 1,
             maxLines = 1,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            contentPadding = PaddingValues(top = 10.dp, bottom = 11.dp),
+            contentPadding =
+                PaddingValues(
+                    top = CouiTextFieldDefaults.titledContentPadding.calculateTopPadding(),
+                    bottom = CouiTextFieldDefaults.titledContentPadding.calculateBottomPadding(),
+                ),
             modifier =
                 Modifier.fillMaxWidth()
                     .padding(horizontal = CouiDialogDefaults.contentPadding)
-                    .padding(bottom = 18.dp),
+                    .padding(bottom = CouiDialogDefaults.messageBottom),
         )
     }
 }

@@ -13,7 +13,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -163,7 +162,6 @@ internal fun CouiTemplateEditorDialog(
             clearContentDescription = stringResource(R.string.action_clear),
             minLines = 1,
             maxLines = 1,
-            contentPadding = PaddingValues(top = 10.dp, bottom = 11.dp),
             trailing = {
                 CouiColorDotButton(
                     colorArgb = color,
@@ -171,10 +169,16 @@ internal fun CouiTemplateEditorDialog(
                 )
             },
             modifier =
-                Modifier.fillMaxWidth().padding(horizontal = CouiDialogDefaults.contentPadding),
+                Modifier.fillMaxWidth().padding(horizontal = CouiPageDefaults.horizontalMargin),
         )
 
-        Group(colors = insetGroupColors) {
+        Group(
+            modifier =
+                Modifier.padding(
+                    bottom = CouiPageDefaults.groupSpacing - CouiDialogDefaults.buttonTopPadding,
+                ),
+            colors = insetGroupColors,
+        ) {
             CouiSwitchItem(
                 title = stringResource(R.string.shift_rest),
                 checked = isRest,

@@ -31,17 +31,16 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Style
 import androidx.compose.material.icons.rounded.Update
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -73,8 +72,68 @@ import win.zuoye.dao.ui.theme.LocalUiStyle
 import win.zuoye.dao.ui.theme.isCouiSupported
 import win.zuoye.dao.ui.theme.optionalLayerBackdrop
 import win.zuoye.dao.ui.theme.rememberPageLayerBackdrop
+import win.zuoye.dao.ui.theme.topBarStartInset
 import win.zuoye.dao.update.UpdateDownloadState
 import win.zuoye.dao.update.UpdateInfo
+
+private val SettingsCardModifier =
+    Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)
+
+@Immutable
+internal data class SettingsOptions(
+    val versionName: String,
+    val showUiStyle: Boolean,
+    val themeModeOptions: List<String>,
+    val selectedThemeModeIndex: Int,
+    val uiStyleOptions: List<String>,
+    val selectedUiStyleIndex: Int,
+    val weekdayOptions: List<String>,
+    val selectedWeekStartDay: Int,
+    val calendarViewOptions: List<String>,
+    val selectedCalendarViewIndex: Int,
+    val updateChannelOptions: List<String>,
+    val selectedUpdateChannelIndex: Int,
+)
+
+@Composable
+internal fun rememberSettingsOptions(doc: PlanDocument): SettingsOptions {
+    val context = LocalContext.current
+    val versionName = remember(context) { context.appVersionName() }
+    val showUiStyle = remember { isCouiSupported() }
+    val themeModeArray = stringArrayResource(R.array.theme_mode_options)
+    val uiStyleArray = stringArrayResource(R.array.ui_style_options)
+    val weekdayArray = stringArrayResource(R.array.weekday_full)
+    val calendarViewArray = stringArrayResource(R.array.calendar_view_options)
+    val updateChannelArray = stringArrayResource(R.array.update_channel_options)
+
+    val themeModeOptions = remember(themeModeArray) { themeModeArray.toList() }
+    val uiStyleOptions = remember(uiStyleArray) { uiStyleArray.toList() }
+    val weekdayOptions = remember(weekdayArray) { weekdayArray.toList() }
+    val calendarViewOptions = remember(calendarViewArray) { calendarViewArray.toList() }
+    val updateChannelOptions = remember(updateChannelArray) { updateChannelArray.toList() }
+
+    return SettingsOptions(
+        versionName = versionName,
+        showUiStyle = showUiStyle,
+        themeModeOptions = themeModeOptions,
+        selectedThemeModeIndex = ThemeMode.entries.indexOf(doc.themeMode).coerceAtLeast(0),
+        uiStyleOptions = uiStyleOptions,
+        selectedUiStyleIndex = UiStyle.entries.indexOf(doc.uiStyle).coerceAtLeast(0),
+        weekdayOptions = weekdayOptions,
+        selectedWeekStartDay = doc.weekStartDay.coerceIn(0, weekdayOptions.lastIndex),
+        calendarViewOptions = calendarViewOptions,
+        selectedCalendarViewIndex =
+            CalendarViewMode.entries.indexOf(doc.calendarViewMode).coerceAtLeast(0),
+        updateChannelOptions = updateChannelOptions,
+        selectedUpdateChannelIndex =
+            UpdateChannel.entries.indexOf(doc.updateChannel).coerceAtLeast(0),
+    )
+}
+
+@Composable
+internal fun UpdateDownloadState.Running.progressSummary(): String =
+    progress?.let { stringResource(R.string.update_notification_downloading_progress, it) }
+        ?: stringResource(R.string.update_notification_downloading)
 
 @Composable
 private fun SettingsIcon(imageVector: ImageVector) {
@@ -119,20 +178,7 @@ fun SettingsScreen(
         return
     }
 
-    val context = LocalContext.current
-    val versionName = remember(context) { context.appVersionName() }
-    val showUiStyle = remember { isCouiSupported() }
-    val themeModeOptions = stringArrayResource(R.array.theme_mode_options)
-    val themeModes = ThemeMode.entries
-    val uiStyleOptions = stringArrayResource(R.array.ui_style_options)
-    val uiStyles = UiStyle.entries
-    val weekdays = stringArrayResource(R.array.weekday_full)
-    val weekStartDay = doc.weekStartDay.coerceIn(0, weekdays.lastIndex)
-    val calendarViewOptions = stringArrayResource(R.array.calendar_view_options)
-    val calendarViewModes = CalendarViewMode.entries
-    val updateChannelOptions = stringArrayResource(R.array.update_channel_options)
-    val updateChannels = UpdateChannel.entries
-
+    val options = rememberSettingsOptions(doc)
     val scrollBehavior = MiuixScrollBehavior()
     val localBackdrop = rememberPageLayerBackdrop()
     val pageBackdrop = LocalPageBackdrop.current
@@ -180,31 +226,29 @@ fun SettingsScreen(
 
                 item { SmallTitle(text = stringResource(R.string.settings_section_appearance)) }
                 item {
-                    Card(
-                        Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp),
-                    ) {
+                    Card(SettingsCardModifier) {
                         GlassDropdownPreference(
                             title = stringResource(R.string.settings_theme_mode),
                             summary = stringResource(R.string.settings_theme_mode_summary),
                             backdrop = pageBackdrop,
                             startAction = { SettingsIcon(Icons.Rounded.Palette) },
-                            items = themeModeOptions.toList(),
-                            selectedIndex = themeModes.indexOf(doc.themeMode).coerceAtLeast(0),
+                            items = options.themeModeOptions,
+                            selectedIndex = options.selectedThemeModeIndex,
                             onSelectedIndexChange = { index ->
-                                themeModes.getOrNull(index)?.let(onThemeModeChange)
+                                ThemeMode.entries.getOrNull(index)?.let(onThemeModeChange)
                             },
                             modifier = Modifier.fillMaxWidth(),
                         )
-                        if (showUiStyle) {
+                        if (options.showUiStyle) {
                             GlassDropdownPreference(
                                 title = stringResource(R.string.settings_ui_style),
                                 summary = stringResource(R.string.settings_ui_style_summary),
                                 backdrop = pageBackdrop,
                                 startAction = { SettingsIcon(Icons.Rounded.Style) },
-                                items = uiStyleOptions.toList(),
-                                selectedIndex = uiStyles.indexOf(doc.uiStyle).coerceAtLeast(0),
+                                items = options.uiStyleOptions,
+                                selectedIndex = options.selectedUiStyleIndex,
                                 onSelectedIndexChange = { index ->
-                                    uiStyles.getOrNull(index)?.let(onUiStyleChange)
+                                    UiStyle.entries.getOrNull(index)?.let(onUiStyleChange)
                                 },
                                 modifier = Modifier.fillMaxWidth(),
                             )
@@ -214,8 +258,8 @@ fun SettingsScreen(
                             summary = stringResource(R.string.settings_week_start_summary),
                             backdrop = pageBackdrop,
                             startAction = { SettingsIcon(Icons.Rounded.CalendarViewWeek) },
-                            items = weekdays.toList(),
-                            selectedIndex = weekStartDay,
+                            items = options.weekdayOptions,
+                            selectedIndex = options.selectedWeekStartDay,
                             onSelectedIndexChange = onWeekStartDayChange,
                             modifier = Modifier.fillMaxWidth(),
                         )
@@ -224,10 +268,12 @@ fun SettingsScreen(
                             summary = stringResource(R.string.settings_calendar_view_summary),
                             backdrop = pageBackdrop,
                             startAction = { SettingsIcon(Icons.Rounded.Celebration) },
-                            items = calendarViewOptions.toList(),
-                            selectedIndex = calendarViewModes.indexOf(doc.calendarViewMode),
+                            items = options.calendarViewOptions,
+                            selectedIndex = options.selectedCalendarViewIndex,
                             onSelectedIndexChange = { index ->
-                                calendarViewModes.getOrNull(index)?.let(onCalendarViewModeChange)
+                                CalendarViewMode.entries
+                                    .getOrNull(index)
+                                    ?.let(onCalendarViewModeChange)
                             },
                             modifier = Modifier.fillMaxWidth(),
                         )
@@ -237,11 +283,7 @@ fun SettingsScreen(
                 item { SmallTitle(text = stringResource(R.string.settings_section_update)) }
                 if (download !is UpdateDownloadState.Idle) {
                     item {
-                        Card(
-                            Modifier.fillMaxWidth()
-                                .padding(horizontal = 12.dp)
-                                .padding(bottom = 12.dp),
-                        ) {
+                        Card(SettingsCardModifier) {
                             when (download) {
                                 is UpdateDownloadState.Running ->
                                     BasicComponent(
@@ -249,17 +291,7 @@ fun SettingsScreen(
                                             stringResource(
                                                 R.string.update_notification_downloading_title,
                                             ),
-                                        summary =
-                                            download.progress?.let {
-                                                stringResource(
-                                                    R.string
-                                                        .update_notification_downloading_progress,
-                                                    it,
-                                                )
-                                            }
-                                                ?: stringResource(
-                                                    R.string.update_notification_downloading,
-                                                ),
+                                        summary = download.progressSummary(),
                                         startAction = { SettingsIcon(Icons.Rounded.Downloading) },
                                     )
                                 is UpdateDownloadState.Succeeded ->
@@ -289,11 +321,7 @@ fun SettingsScreen(
                 }
                 if (updateInfo != null) {
                     item {
-                        Card(
-                            Modifier.fillMaxWidth()
-                                .padding(horizontal = 12.dp)
-                                .padding(bottom = 12.dp),
-                        ) {
+                        Card(SettingsCardModifier) {
                             BasicComponent(
                                 title = stringResource(R.string.update_available_title),
                                 summary =
@@ -314,9 +342,7 @@ fun SettingsScreen(
                     }
                 }
                 item {
-                    Card(
-                        Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp),
-                    ) {
+                    Card(SettingsCardModifier) {
                         SwitchPreference(
                             checked = doc.checkUpdatesOnLaunch,
                             onCheckedChange = onCheckUpdatesOnLaunchChange,
@@ -329,10 +355,10 @@ fun SettingsScreen(
                             summary = stringResource(R.string.settings_update_channel_summary),
                             backdrop = pageBackdrop,
                             startAction = { SettingsIcon(Icons.Rounded.Cloud) },
-                            items = updateChannelOptions.toList(),
-                            selectedIndex = updateChannels.indexOf(doc.updateChannel),
+                            items = options.updateChannelOptions,
+                            selectedIndex = options.selectedUpdateChannelIndex,
                             onSelectedIndexChange = { index ->
-                                updateChannels.getOrNull(index)?.let(onUpdateChannelChange)
+                                UpdateChannel.entries.getOrNull(index)?.let(onUpdateChannelChange)
                             },
                             modifier = Modifier.fillMaxWidth(),
                         )
@@ -341,50 +367,19 @@ fun SettingsScreen(
 
                 item { SmallTitle(text = stringResource(R.string.settings_section_other)) }
                 item {
-                    Card(
-                        Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp),
-                    ) {
+                    Card(SettingsCardModifier) {
                         ArrowPreference(
                             title = stringResource(R.string.settings_about),
-                            summary = stringResource(R.string.version_text, versionName),
+                            summary = stringResource(R.string.version_text, options.versionName),
                             startAction = { SettingsIcon(Icons.Rounded.Info) },
                             onClick = onOpenAbout,
                         )
                     }
                 }
 
-                // 紧凑宽度下外层已消费底部系统栏 inset 并通过 bottomBarPadding 预留悬浮底栏高度，
-                // 宽屏下 bottomBarPadding 为 0.dp，这里保留 navigationBarsPadding() 避让手势条。
+                // 宽屏下 bottomBarPadding 为 0，保留 navigationBarsPadding() 避让手势条。
                 item { Spacer(Modifier.height(24.dp).navigationBarsPadding()) }
             }
         }
     }
 }
-
-private fun Modifier.topBarStartInset(startInset: () -> Dp): Modifier =
-    layout { measurable, constraints ->
-        val insetPx = startInset().roundToPx().coerceAtLeast(0)
-        val innerMaxWidth =
-            if (constraints.hasBoundedWidth) {
-                (constraints.maxWidth - insetPx).coerceAtLeast(0)
-            } else {
-                constraints.maxWidth
-            }
-        val innerMinWidth =
-            if (constraints.hasBoundedWidth) {
-                (constraints.minWidth - insetPx).coerceAtMost(innerMaxWidth).coerceAtLeast(0)
-            } else {
-                constraints.minWidth
-            }
-        val placeable =
-            measurable.measure(constraints.copy(minWidth = innerMinWidth, maxWidth = innerMaxWidth))
-        val layoutWidth =
-            if (constraints.hasBoundedWidth) {
-                (placeable.width + insetPx).coerceIn(constraints.minWidth, constraints.maxWidth)
-            } else {
-                placeable.width + insetPx
-            }
-        layout(width = layoutWidth, height = placeable.height) {
-            placeable.placeRelative(insetPx, 0)
-        }
-    }

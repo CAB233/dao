@@ -81,7 +81,7 @@ import win.zuoye.dao.R
 /** 紧凑宽度下 COUI 悬浮底栏占用的底部高度。 标签页列表加在底部 contentPadding，FAB 叠在底部偏移上，从而让正文滚入底栏下方参与毛玻璃采样。 */
 val LocalCouiBottomBarPadding = compositionLocalOf { 0.dp }
 
-/** ColorOS 语义破坏/错误红（coui 17.0.0 未内置 error token）。 */
+/** ColorOS 语义破坏/错误红（COUI 未内置 error token）。 */
 fun couiErrorColor(dark: Boolean): Color = if (dark) Color(0xFFFF5A5F) else Color(0xFFEA3447)
 
 @Composable fun couiErrorColor(): Color = couiErrorColor(CouiTheme.isDark)
@@ -90,10 +90,7 @@ fun couiErrorColor(dark: Boolean): Color = if (dark) Color(0xFFFF5A5F) else Colo
 val couiIconDividerIndent: Dp
     get() = CouiPageDefaults.rowPadding + CouiPageDefaults.iconSize + CouiPageDefaults.iconSpacing
 
-/**
- * COUI 矢量图标渲染器（coui 17.0.0 核心未提供 com.itos.coui.icon.Icon）。 默认跟随 `CouiTheme.contentColor`；传
- * `Color.Unspecified` 保留原色。
- */
+/** COUI 矢量图标渲染器，默认跟随 `LocalCouiContentColor`；传 `Color.Unspecified` 保留原色。 */
 @Composable
 fun CouiIcon(
     imageVector: ImageVector,
@@ -109,7 +106,6 @@ fun CouiIcon(
     )
 }
 
-/** 列表行前导图标（24dp，禁用态自动切到 `CouiPageDefaults.themeColors().disabled`）。 */
 @Composable
 fun CouiLeadingIcon(
     imageVector: ImageVector,
@@ -140,10 +136,15 @@ fun CouiTopBarTitle(
     )
 }
 
-/**
- * 顶栏图标按钮：API 34+ 且存在正文 backdrop 时使用 COUI `TopAppBarButton`， API 31–33 或无 backdrop 时回退到 40dp
- * 圆形按钮并保持内容色语义一致。
- */
+@Composable
+private fun rememberStandaloneFloatingRenderer(): CouiFloatingRenderer? =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+        remember { runCatching { CouiFloatingRenderer.standalone() }.getOrNull() }
+    } else {
+        null
+    }
+
+/** 顶栏图标按钮：API 34+ 且独立 renderer 可用时使用 COUI `TopAppBarButton`，否则回退到 40dp 圆形按钮。 */
 @Composable
 fun CouiTopBarIconButton(
     onClick: () -> Unit,
@@ -151,18 +152,15 @@ fun CouiTopBarIconButton(
     enabled: Boolean = true,
     content: @Composable RowScope.() -> Unit,
 ) {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-        val renderer = remember { runCatching { CouiFloatingRenderer.standalone() }.getOrNull() }
-        if (renderer != null) {
-            TopAppBarButton(
-                modifier = modifier,
-                onClick = onClick,
-                enabled = enabled,
-                renderer = renderer,
-                content = content,
-            )
-            return
-        }
+    rememberStandaloneFloatingRenderer()?.let { renderer ->
+        TopAppBarButton(
+            modifier = modifier,
+            onClick = onClick,
+            enabled = enabled,
+            renderer = renderer,
+            content = content,
+        )
+        return
     }
     val colors = CouiPageDefaults.themeColors()
     val interactionSource = remember { MutableInteractionSource() }
@@ -196,8 +194,7 @@ fun CouiTopBarIconButton(
 /**
  * COUI 右下角悬浮按钮（供 COUI `Scaffold.floatingActionButton` 的 `BoxScope` 调用）。
  * - 使用 `rememberCouiScaleVisibility` 保留缩放淡出动画。
- * - API 34+ 且有正文 backdrop 且独立 renderer 创建成功时使用 COUI `Fab`；
- * - API 31–33 或 renderer 不可用时回退到 54dp 圆形主题强调按钮。
+ * - API 34+ 且独立 renderer 可用时使用 COUI `Fab`，否则回退到 54dp 圆形强调按钮。
  */
 @Composable
 fun BoxScope.CouiCornerFab(
@@ -216,17 +213,14 @@ fun BoxScope.CouiCornerFab(
             .padding(end = 16.dp, bottom = 16.dp + extraBottomPadding)
             .couiScaleVisibility(motion)
 
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-        val renderer = remember { runCatching { CouiFloatingRenderer.standalone() }.getOrNull() }
-        if (renderer != null) {
-            Fab(
-                modifier = fabModifier,
-                renderer = renderer,
-                onClick = { if (visible) onClick() },
-                content = content,
-            )
-            return
-        }
+    rememberStandaloneFloatingRenderer()?.let { renderer ->
+        Fab(
+            modifier = fabModifier,
+            renderer = renderer,
+            onClick = { if (visible) onClick() },
+            content = content,
+        )
+        return
     }
 
     val interactionSource = remember { MutableInteractionSource() }
@@ -357,6 +351,21 @@ fun Modifier.couiItemMinHeight(position: CouiGroupPosition): Modifier =
         this
     }
 
+private fun couiSummarySlot(
+    summary: String?,
+    enabled: Boolean,
+    summaryColor: Color,
+    disabledColor: Color,
+): (@Composable () -> Unit)? = summary?.let {
+    {
+        Text(
+            text = it,
+            kind = CouiTextKind.ItemSummary,
+            color = if (enabled) summaryColor else disabledColor,
+        )
+    }
+}
+
 /**
  * 整行开关设置项：严格按 COUI 规范共享 `MutableInteractionSource`、触觉反馈、 整行 `toggleable(Role.Switch)` 与尾部
  * `Switch(onCheckedChange = null, onDragCheckedChange = ...)`。
@@ -398,16 +407,7 @@ fun CouiSwitchItem(
                     },
                 ),
         icon = icon,
-        summary =
-            summary?.let {
-                {
-                    Text(
-                        text = it,
-                        kind = CouiTextKind.ItemSummary,
-                        color = if (enabled) colors.summary else colors.disabled,
-                    )
-                }
-            },
+        summary = couiSummarySlot(summary, enabled, colors.summary, colors.disabled),
         trailing = {
             Switch(
                 checked = checked,
@@ -480,16 +480,7 @@ fun CouiMenuItemRow(
                         onClick = { anchor.open { expanded = true } },
                     ),
             icon = icon,
-            summary =
-                summary?.let {
-                    {
-                        Text(
-                            text = it,
-                            kind = CouiTextKind.ItemSummary,
-                            color = if (enabled) colors.summary else colors.disabled,
-                        )
-                    }
-                },
+            summary = couiSummarySlot(summary, enabled, colors.summary, colors.disabled),
             trailing = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (selectedText.isNotEmpty()) {
@@ -533,7 +524,6 @@ fun CouiMenuItemRow(
     }
 }
 
-/** 跳转/操作列表行（右侧可选当前值与 `CouiIcons.Outlined.Next` 箭头，支持弹窗打开期 `hoverLocked`）。 */
 @Composable
 fun CouiNavigationItemRow(
     title: String,
@@ -576,16 +566,7 @@ fun CouiNavigationItemRow(
                     onClick = onClick,
                 ),
         icon = icon,
-        summary =
-            summary?.let {
-                {
-                    Text(
-                        text = it,
-                        kind = CouiTextKind.ItemSummary,
-                        color = if (enabled) colors.summary else colors.disabled,
-                    )
-                }
-            },
+        summary = couiSummarySlot(summary, enabled, colors.summary, colors.disabled),
         trailing =
             if (value != null || showArrow) {
                 {
@@ -624,7 +605,6 @@ fun CouiNavigationItemRow(
     }
 }
 
-/** 叠加额外底部间距（如 `LocalCouiBottomBarPadding.current`），用于 `LargeTopAppBar` 的 `contentPadding`。 */
 @Composable
 fun PaddingValues.plusBottom(extra: Dp): PaddingValues {
     val layoutDirection = LocalLayoutDirection.current

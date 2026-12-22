@@ -19,13 +19,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
@@ -51,57 +47,21 @@ import com.itos.coui.text.Text
 import com.itos.coui.theme.CouiTheme
 import com.itos.coui.topappbar.TopAppBar
 import win.zuoye.dao.R
-import win.zuoye.dao.data.PlanDocument
-import win.zuoye.dao.data.PlanShare
-import win.zuoye.dao.share.clipboardText
-import win.zuoye.dao.ui.components.rememberPlanImportActions
 import win.zuoye.dao.ui.coui.CouiIcon
 import win.zuoye.dao.ui.coui.CouiTopBarTitle
 import win.zuoye.dao.ui.coui.couiGroupPosition
 import win.zuoye.dao.ui.coui.couiIconDividerIndent
 import win.zuoye.dao.ui.coui.couiItemContentPadding
 import win.zuoye.dao.ui.coui.couiItemMinHeight
-import win.zuoye.dao.ui.scheme.SchemeEditScreen
-import win.zuoye.dao.ui.scheme.createDefaultScheme
 
 @Composable
 internal fun CouiOnboardingScreen(
-    doc: PlanDocument,
-    onImportPlan: (PlanShare) -> Unit,
-    onSaveDocument: (PlanDocument) -> Unit,
+    selected: CreateMethod?,
+    onSelect: (CreateMethod) -> Unit,
+    onNext: () -> Unit,
     onSkip: (() -> Unit)?,
 ) {
-    val context = LocalContext.current
     val colors = CouiPageDefaults.themeColors()
-    val defaultPlanName = stringResource(R.string.default_plan_name, doc.schemes.size + 1)
-    val defaultGroupName = stringResource(R.string.default_group_name, 1)
-    var createMethod by remember { mutableStateOf<CreateMethod?>(null) }
-    var manualMode by remember { mutableStateOf(false) }
-    val manualScheme =
-        remember(doc, defaultPlanName, defaultGroupName) {
-            doc.createDefaultScheme(defaultPlanName, defaultGroupName)
-        }
-    if (manualMode) {
-        SchemeEditScreen(
-            doc = doc,
-            scheme = manualScheme,
-            autoFocusName = true,
-            onBack = { manualMode = false },
-            onSave = { savedDocument ->
-                onSaveDocument(
-                    savedDocument.copy(
-                        activeSchemeId = manualScheme.id,
-                        onboardingDone = true,
-                    ),
-                )
-            },
-            onDelete = {},
-            onboardingMode = true,
-        )
-        return
-    }
-
-    val planImport = rememberPlanImportActions(onImportPlan)
     val scrollState = rememberScrollState()
 
     Box(
@@ -147,16 +107,8 @@ internal fun CouiOnboardingScreen(
                     }
                     Button(
                         modifier = Modifier.weight(1f),
-                        onClick = {
-                            when (createMethod) {
-                                CreateMethod.MANUAL -> manualMode = true
-                                CreateMethod.CLIPBOARD ->
-                                    planImport.importText(context.clipboardText())
-                                CreateMethod.QR_CODE -> planImport.scan()
-                                null -> Unit
-                            }
-                        },
-                        enabled = createMethod != null,
+                        onClick = onNext,
+                        enabled = selected != null,
                         backdrop = null,
                         style = CouiButtonStyle.Primary,
                     ) {
@@ -178,10 +130,7 @@ internal fun CouiOnboardingScreen(
                         .consumeWindowInsets(padding),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                CouiCreateMethodStep(
-                    selected = createMethod,
-                    onSelect = { createMethod = it },
-                )
+                CouiCreateMethodStep(selected = selected, onSelect = onSelect)
             }
         }
     }

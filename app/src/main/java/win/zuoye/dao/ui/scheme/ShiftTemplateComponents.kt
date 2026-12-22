@@ -18,9 +18,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -28,16 +25,13 @@ import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.ImmutableList
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDialogButton
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.glass.GlassPopupDefaults
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Add
 import top.yukonga.miuix.kmp.icon.symbol.Delete
-import top.yukonga.miuix.kmp.icon.symbol.Edit
 import top.yukonga.miuix.kmp.preference.RadioButtonLocation
 import top.yukonga.miuix.kmp.preference.RadioButtonPreference
 import top.yukonga.miuix.kmp.squircle.squircleClip
@@ -49,6 +43,7 @@ import win.zuoye.dao.ui.ShiftPalette
 import win.zuoye.dao.ui.components.DialogActions
 import win.zuoye.dao.ui.components.localizedTimeRangeText
 import win.zuoye.dao.ui.components.rememberHoldDownSource
+import win.zuoye.dao.ui.components.rememberRetainedWhileHidden
 import win.zuoye.dao.ui.theme.LocalPageBackdrop
 import win.zuoye.dao.ui.theme.LocalUiStyle
 import win.zuoye.dao.ui.theme.MiuixSymbolIcon
@@ -56,106 +51,63 @@ import win.zuoye.dao.ui.theme.MiuixSymbolIcon
 @Composable
 internal fun TemplatesStep(
     templates: ImmutableList<ShiftTemplate>,
-    onAdd: (() -> Unit)?,
     onEdit: (ShiftTemplate) -> Unit,
     onDelete: (ShiftTemplate) -> Unit,
-    title: String?,
-    showEditAction: Boolean = true,
-    addHoldDown: Boolean = false,
     editHoldDown: (ShiftTemplate) -> Boolean = { false },
     deleteHoldDown: (ShiftTemplate) -> Boolean = { false },
 ) {
     if (LocalUiStyle.current == UiStyle.COUI) {
         CouiTemplatesStep(
             templates = templates,
-            onAdd = onAdd,
             onEdit = onEdit,
             onDelete = onDelete,
-            title = title,
-            showEditAction = showEditAction,
-            addHoldDown = addHoldDown,
             editHoldDown = editHoldDown,
             deleteHoldDown = deleteHoldDown,
         )
         return
     }
-    Column(Modifier.fillMaxWidth()) {
-        if (title != null) {
+    Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
+        if (templates.isEmpty()) {
+            Text(
+                stringResource(R.string.empty_shifts),
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
+            )
+        }
+        templates.forEach { template ->
+            val editInteractionSource = rememberHoldDownSource(editHoldDown(template))
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                Modifier.fillMaxWidth()
+                    .clickable(
+                        interactionSource = editInteractionSource,
+                        indication = LocalIndication.current,
+                        onClick = { onEdit(template) },
+                    )
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                SmallTitle(text = title, modifier = Modifier.weight(1f))
-                if (onAdd != null) {
-                    IconButton(onClick = onAdd, holdDownState = addHoldDown) {
-                        MiuixSymbolIcon(
-                            symbol = MiuixIcons.Symbol.Add,
-                            contentDescription = stringResource(R.string.action_add_shift),
-                        )
-                    }
-                }
-            }
-        }
-        Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
-            if (templates.isEmpty()) {
-                Text(
-                    stringResource(R.string.empty_shifts),
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
+                Box(
+                    Modifier.size(14.dp)
+                        .background(ShiftPalette.color(template.colorArgb), CircleShape),
                 )
-            }
-            templates.forEach { template ->
-                val editInteractionSource = rememberHoldDownSource(editHoldDown(template))
-                Row(
-                    Modifier.fillMaxWidth()
-                        .let { modifier ->
-                            if (showEditAction) {
-                                modifier
-                            } else {
-                                modifier.clickable(
-                                    interactionSource = editInteractionSource,
-                                    indication = LocalIndication.current,
-                                    onClick = { onEdit(template) },
-                                )
-                            }
-                        }
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(
-                        Modifier.size(14.dp)
-                            .background(ShiftPalette.color(template.colorArgb), CircleShape),
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(template.name, style = MiuixTheme.textStyles.body1)
+                    Text(
+                        template.localizedTimeRangeText(),
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )
-                    Spacer(Modifier.width(10.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(template.name, style = MiuixTheme.textStyles.body1)
-                        Text(
-                            template.localizedTimeRangeText(),
-                            style = MiuixTheme.textStyles.footnote1,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        )
-                    }
-                    if (showEditAction) {
-                        IconButton(
-                            onClick = { onEdit(template) },
-                            holdDownState = editHoldDown(template),
-                        ) {
-                            MiuixSymbolIcon(
-                                symbol = MiuixIcons.Symbol.Edit,
-                                contentDescription = stringResource(R.string.action_edit),
-                            )
-                        }
-                    }
-                    IconButton(
-                        onClick = { onDelete(template) },
-                        holdDownState = deleteHoldDown(template),
-                    ) {
-                        MiuixSymbolIcon(
-                            symbol = MiuixIcons.Symbol.Delete,
-                            contentDescription = stringResource(R.string.action_delete),
-                        )
-                    }
+                }
+                IconButton(
+                    onClick = { onDelete(template) },
+                    holdDownState = deleteHoldDown(template),
+                ) {
+                    MiuixSymbolIcon(
+                        symbol = MiuixIcons.Symbol.Delete,
+                        contentDescription = stringResource(R.string.action_delete),
+                    )
                 }
             }
         }
@@ -170,16 +122,6 @@ internal fun AssignmentRow(
     modifier: Modifier = Modifier,
     holdDownState: Boolean = false,
 ) {
-    if (LocalUiStyle.current == UiStyle.COUI) {
-        CouiAssignmentRow(
-            day = day,
-            template = template,
-            onClick = onClick,
-            modifier = modifier,
-            holdDownState = holdDownState,
-        )
-        return
-    }
     val interactionSource = rememberHoldDownSource(holdDownState)
     Row(
         modifier
@@ -276,17 +218,8 @@ internal fun TemplatePickDialog(
         }
         return
     }
-    // 退出动画期间保留上次展示的班次列表和选中项，避免内容闪空
-    val lastTemplates = remember { mutableStateOf(templates) }
-    val lastCurrentId = remember { mutableStateOf(currentId) }
-    val displayTemplates = if (show) templates else lastTemplates.value
-    val displayCurrentId = if (show) currentId else lastCurrentId.value
-    LaunchedEffect(show, templates, currentId) {
-        if (show) {
-            lastTemplates.value = templates
-            lastCurrentId.value = currentId
-        }
-    }
+    val displayTemplates = rememberRetainedWhileHidden(show, templates)
+    val displayCurrentId = rememberRetainedWhileHidden(show, currentId)
     GlassDialog(
         show = show,
         backdrop = pageBackdrop,

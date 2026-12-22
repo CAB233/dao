@@ -12,11 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -27,8 +23,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.Lucide
-import com.composables.icons.lucide.Pencil
-import com.composables.icons.lucide.Plus
 import com.composables.icons.lucide.Trash2
 import com.itos.coui.dialog.CouiDialogAction
 import com.itos.coui.dialog.CouiSingleChoiceItem
@@ -47,6 +41,7 @@ import win.zuoye.dao.R
 import win.zuoye.dao.data.ShiftTemplate
 import win.zuoye.dao.ui.ShiftPalette
 import win.zuoye.dao.ui.components.localizedTimeRangeText
+import win.zuoye.dao.ui.components.rememberRetainedWhileHidden
 import win.zuoye.dao.ui.coui.CouiConfirmDialog
 import win.zuoye.dao.ui.coui.CouiGroupPosition
 import win.zuoye.dao.ui.coui.CouiIcon
@@ -59,32 +54,15 @@ import win.zuoye.dao.ui.coui.couiItemMinHeight
 @Composable
 internal fun CouiTemplatesStep(
     templates: ImmutableList<ShiftTemplate>,
-    onAdd: (() -> Unit)?,
     onEdit: (ShiftTemplate) -> Unit,
     onDelete: (ShiftTemplate) -> Unit,
-    title: String?,
-    showEditAction: Boolean = true,
-    addHoldDown: Boolean = false,
     editHoldDown: (ShiftTemplate) -> Boolean = { false },
     deleteHoldDown: (ShiftTemplate) -> Boolean = { false },
 ) {
     val colors = CouiPageDefaults.themeColors()
     val dark = CouiTheme.isDark
 
-    Group(
-        title = title,
-        headerActions = {
-            if (title != null && onAdd != null) {
-                CouiRowActionIconButton(
-                    imageVector = Lucide.Plus,
-                    contentDescription = stringResource(R.string.action_add_shift),
-                    tint = colors.title,
-                    hoverLocked = addHoldDown,
-                    onClick = onAdd,
-                )
-            }
-        },
-    ) {
+    Group {
         if (templates.isEmpty()) {
             Text(
                 text = stringResource(R.string.empty_shifts),
@@ -104,10 +82,8 @@ internal fun CouiTemplatesStep(
                 }
                 val position = couiGroupPosition(index, templates.size)
                 val rowInteraction = remember { MutableInteractionSource() }
-                val rowModifier =
-                    if (showEditAction) {
-                        Modifier.couiItemMinHeight(position)
-                    } else {
+                Item(
+                    modifier =
                         Modifier.couiItemMinHeight(position)
                             .couiButtonFeedback(
                                 dark = dark,
@@ -121,11 +97,7 @@ internal fun CouiTemplatesStep(
                                 indication = null,
                                 role = Role.Button,
                                 onClick = { onEdit(template) },
-                            )
-                    }
-
-                Item(
-                    modifier = rowModifier,
+                            ),
                     icon = {
                         Box(
                             modifier = Modifier.size(CouiPageDefaults.iconSize),
@@ -150,25 +122,13 @@ internal fun CouiTemplatesStep(
                         )
                     },
                     trailing = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (showEditAction) {
-                                CouiRowActionIconButton(
-                                    imageVector = Lucide.Pencil,
-                                    contentDescription = stringResource(R.string.action_edit),
-                                    tint = colors.summary,
-                                    hoverLocked = editHoldDown(template),
-                                    onClick = { onEdit(template) },
-                                )
-                                Spacer(Modifier.width(4.dp))
-                            }
-                            CouiRowActionIconButton(
-                                imageVector = Lucide.Trash2,
-                                contentDescription = stringResource(R.string.action_delete),
-                                tint = colors.summary,
-                                hoverLocked = deleteHoldDown(template),
-                                onClick = { onDelete(template) },
-                            )
-                        }
+                        CouiRowActionIconButton(
+                            imageVector = Lucide.Trash2,
+                            contentDescription = stringResource(R.string.action_delete),
+                            tint = colors.summary,
+                            hoverLocked = deleteHoldDown(template),
+                            onClick = { onDelete(template) },
+                        )
                     },
                     contentPadding = couiItemContentPadding(position),
                 ) {
@@ -310,17 +270,8 @@ internal fun CouiTemplatePickDialog(
     onPick: (Long) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    // 退场动画期间保留快照，避免列表闪烁
-    var snapshotTemplates by remember { mutableStateOf(templates) }
-    var snapshotCurrentId by remember { mutableStateOf(currentId) }
-    LaunchedEffect(show, templates, currentId) {
-        if (show) {
-            snapshotTemplates = templates
-            snapshotCurrentId = currentId
-        }
-    }
-    val displayTemplates = if (show) templates else snapshotTemplates
-    val displayCurrentId = if (show) currentId else snapshotCurrentId
+    val displayTemplates = rememberRetainedWhileHidden(show, templates)
+    val displayCurrentId = rememberRetainedWhileHidden(show, currentId)
 
     CouiConfirmDialog(
         visible = show && displayTemplates.isEmpty(),

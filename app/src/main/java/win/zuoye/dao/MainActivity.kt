@@ -1,8 +1,6 @@
 package win.zuoye.dao
 
 import android.Manifest
-import android.content.Context
-import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Resources
@@ -78,6 +76,7 @@ import kotlinx.coroutines.delay
 import kotlinx.serialization.Serializable
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassFloatingActionButton
 import top.yukonga.miuix.kmp.glass.GlassNavigationBar
 import top.yukonga.miuix.kmp.glass.GlassNavigationBarDefaults
@@ -107,6 +106,7 @@ import win.zuoye.dao.data.Scheme
 import win.zuoye.dao.data.ThemeMode
 import win.zuoye.dao.data.UiStyle
 import win.zuoye.dao.domain.ImportResult
+import win.zuoye.dao.share.findComponentActivity
 import win.zuoye.dao.ui.about.AboutScreen
 import win.zuoye.dao.ui.about.OpenSourceLicensesScreen
 import win.zuoye.dao.ui.coui.CouiMainTabsShell
@@ -124,7 +124,7 @@ import win.zuoye.dao.ui.theme.LocalPageBackdrop
 import win.zuoye.dao.ui.theme.LocalTopAppBarCenterObstructionStart
 import win.zuoye.dao.ui.theme.LocalTopBarStartInset
 import win.zuoye.dao.ui.theme.LocalUiStyle
-import win.zuoye.dao.ui.theme.MainBottomBarTrailingActions
+import win.zuoye.dao.ui.theme.MainBarActionStates
 import win.zuoye.dao.ui.theme.MiuixSymbolIcon
 import win.zuoye.dao.ui.theme.optionalLayerBackdrop
 import win.zuoye.dao.ui.theme.rememberPageLayerBackdrop
@@ -210,14 +210,8 @@ class MainActivity : ComponentActivity() {
     private fun handleUpdateInstallIntent(intent: Intent?) {
         if (intent?.action != UpdateDownloadWorker.ACTION_CONFIRM_UPDATE_INSTALL) return
         val path = intent.getStringExtra(UpdateDownloadWorker.EXTRA_APK_PATH) ?: return
-        val updateDirectory =
-            runCatching { File(cacheDir, "updates").canonicalFile }.getOrNull() ?: return
-        val apk = runCatching { File(path).canonicalFile }.getOrNull() ?: return
-        if (
-            apk.parentFile == updateDirectory &&
-                apk.isFile &&
-                apk.extension.equals("apk", ignoreCase = true)
-        ) {
+        val apk = AppUpdater.resolveCachedApk(this, path) ?: return
+        if (apk.extension.equals("apk", ignoreCase = true)) {
             installRequestState.value = apk
         }
     }
@@ -276,14 +270,14 @@ private fun DaoApp(
     val startUpdateDownload =
         rememberUpdateDownloadStarter(onStartDownload = mainViewModel::startUpdateDownload)
 
-    fun navigateTo(route: AppRoute) {
-        if (route == AppRoute.Main || route in navBackStack) return
-        while (navBackStack.size > 1) navBackStack.removeLastOrNull()
-        navBackStack.add(route)
-    }
-
     fun popToMain() {
         while (navBackStack.size > 1) navBackStack.removeLastOrNull()
+    }
+
+    fun navigateTo(route: AppRoute) {
+        if (route == AppRoute.Main || route in navBackStack) return
+        popToMain()
+        navBackStack.add(route)
     }
 
     val rootNavigationContent: @Composable () -> Unit = {
@@ -308,7 +302,6 @@ private fun DaoApp(
                             onOpenAbout = { navigateTo(AppRoute.About) },
                             onImportPlan = { mainViewModel.importPlan(it) },
                             onMutate = mainViewModel::mutate,
-                            onUiStyleChange = mainViewModel::setUiStyle,
                             onDefaultGroupChange = mainViewModel::setDefaultGroup,
                             onSaveScheme = mainViewModel::saveScheme,
                             onDeleteScheme = mainViewModel::deleteScheme,
@@ -351,13 +344,17 @@ private fun DaoApp(
         }
     }
 
+    val installHost: @Composable () -> Unit = {
+        UpdateInstallHost(
+            requestedInstallApk = requestedInstallApk,
+            onRequestInstallApk = onRequestInstallApk,
+        )
+    }
+
     if (LocalUiStyle.current == UiStyle.COUI) {
         Box(Modifier.fillMaxSize()) {
             rootNavigationContent()
-            UpdateInstallHost(
-                requestedInstallApk = requestedInstallApk,
-                onRequestInstallApk = onRequestInstallApk,
-            )
+            installHost()
         }
     } else {
         // Miuix 模式下根 Scaffold 提供常驻弹层宿主，覆盖首次引导和主界面两种状态；
@@ -369,10 +366,7 @@ private fun DaoApp(
                     Box(Modifier.fillMaxSize().optionalLayerBackdrop(pageBackdrop)) {
                         rootNavigationContent()
                     }
-                    UpdateInstallHost(
-                        requestedInstallApk = requestedInstallApk,
-                        onRequestInstallApk = onRequestInstallApk,
-                    )
+                    installHost()
                 }
             }
         }
@@ -418,16 +412,22 @@ private fun UpdateInstallHost(
     var pendingPermissionInstall by remember { mutableStateOf<File?>(null) }
     var shownInstallApk by remember { mutableStateOf<File?>(null) }
 
+    fun canInstallPackages(): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
+            context.packageManager.canRequestPackageInstalls()
+
+    fun showPermissionToast() {
+        Toast.makeText(context, R.string.update_install_permission_required, Toast.LENGTH_LONG)
+            .show()
+    }
+
     LaunchedEffect(requestedInstallApk) {
         if (requestedInstallApk != null) shownInstallApk = requestedInstallApk
     }
 
     // 缺少通知权限时无法看到完成通知，冷启动时仅在已授权安装未知应用时补弹安装提示。
     LaunchedEffect(Unit) {
-        val canInstall =
-            Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
-                context.packageManager.canRequestPackageInstalls()
-        if (canInstall) {
+        if (canInstallPackages()) {
             UpdateDownloadStore.pending(context)?.let(onRequestInstallApk)
         }
     }
@@ -444,30 +444,17 @@ private fun UpdateInstallHost(
         rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
             val apk = pendingPermissionInstall
             pendingPermissionInstall = null
-            if (
-                apk != null &&
-                    (Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
-                        context.packageManager.canRequestPackageInstalls())
-            ) {
+            if (apk != null && canInstallPackages()) {
                 openInstaller(apk)
             } else {
-                Toast.makeText(
-                        context,
-                        R.string.update_install_permission_required,
-                        Toast.LENGTH_LONG,
-                    )
-                    .show()
+                showPermissionToast()
             }
         }
 
     fun requestInstall(apk: File) {
-        if (
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-                !context.packageManager.canRequestPackageInstalls()
-        ) {
+        if (!canInstallPackages()) {
             pendingPermissionInstall = apk
-            Toast.makeText(context, R.string.update_install_permission_required, Toast.LENGTH_LONG)
-                .show()
+            showPermissionToast()
             runCatching {
                 unknownSourcesLauncher.launch(
                     Intent(
@@ -476,15 +463,7 @@ private fun UpdateInstallHost(
                     ),
                 )
             }
-                .onFailure {
-                    pendingPermissionInstall = null
-                    Toast.makeText(
-                            context,
-                            R.string.update_install_permission_required,
-                            Toast.LENGTH_LONG,
-                        )
-                        .show()
-                }
+                .onFailure { pendingPermissionInstall = null }
         } else {
             openInstaller(apk)
         }
@@ -514,7 +493,6 @@ private fun MainTabs(
     onOpenAbout: () -> Unit,
     onImportPlan: (PlanShare) -> Unit,
     onMutate: (transform: (PlanDocument) -> PlanDocument) -> Unit,
-    onUiStyleChange: (UiStyle) -> Unit,
     onDefaultGroupChange: (schemeId: Long, groupId: Long) -> Unit,
     onSaveScheme: (schemeId: Long, editedDocument: PlanDocument) -> Unit,
     onDeleteScheme: (schemeId: Long) -> Unit,
@@ -610,7 +588,9 @@ private fun MainTabs(
                                 onThemeModeChange = { themeMode ->
                                     onMutate { plan -> plan.copy(themeMode = themeMode) }
                                 },
-                                onUiStyleChange = onUiStyleChange,
+                                onUiStyleChange = { style ->
+                                    onMutate { plan -> plan.copy(uiStyle = style) }
+                                },
                                 onWeekStartDayChange = { weekStartDay ->
                                     onMutate { plan -> plan.copy(weekStartDay = weekStartDay) }
                                 },
@@ -628,235 +608,36 @@ private fun MainTabs(
                 }
             }
 
+            val updateOverlay: @Composable () -> Unit = {
+                UpdateDialog(
+                    show = showUpdateDialog,
+                    update = updateInfo,
+                    onDismiss = onDismissUpdate,
+                    onUpdate = onStartUpdate,
+                )
+            }
+            val selectIndex: (Int) -> Unit = { index ->
+                if (!planSelectionActive) tabs.getOrNull(index)?.let(onSelectTab)
+            }
+
             if (LocalUiStyle.current == UiStyle.COUI) {
                 CouiMainTabsShell(
                     selectedIndex = current.ordinal,
                     pagerState = pagerState,
                     selectionActive = planSelectionActive,
-                    onSelectIndex = { index -> tabs.getOrNull(index)?.let(onSelectTab) },
-                    overlayContent = {
-                        UpdateDialog(
-                            show = showUpdateDialog,
-                            update = updateInfo,
-                            onDismiss = onDismissUpdate,
-                            onUpdate = onStartUpdate,
-                        )
-                    },
+                    onSelectIndex = selectIndex,
+                    overlayContent = updateOverlay,
                 ) {
                     pagerContent(Modifier.fillMaxSize())
                 }
             } else {
-                val navItems = rememberMainNavItems()
-                val tabsBackdrop = rememberPageLayerBackdrop()
-                val trailingActions = remember { MainBottomBarTrailingActions() }
-                BoxWithConstraints(Modifier.fillMaxSize()) {
-                    val useNavigationRail = maxWidth >= 600.dp
-                    if (useNavigationRail) {
-                        val railState = rememberGlassNavigationRailState(initialExpanded = false)
-                        val topBarStartInset =
-                            remember(railState) {
-                                {
-                                    lerp(
-                                        railState.collapsedWidth + railState.collapsedStart,
-                                        GlassNavigationRailDefaults.ExpandedWidth +
-                                            GlassNavigationRailDefaults.Margin,
-                                        railState.progress,
-                                    )
-                                }
-                            }
-                        Box(Modifier.fillMaxSize()) {
-                            CompositionLocalProvider(
-                                LocalMainBottomBarPadding provides 0.dp,
-                                LocalMainBottomBarHostsTrailingAction provides false,
-                                LocalMainBottomBarTrailingActions provides trailingActions,
-                                LocalTopBarStartInset provides topBarStartInset,
-                                LocalTopAppBarCenterObstructionStart provides
-                                    railState.collapsedStart,
-                            ) {
-                                Box(Modifier.fillMaxSize().optionalLayerBackdrop(tabsBackdrop)) {
-                                    pagerContent(Modifier.fillMaxSize())
-                                }
-                            }
-                            GlassNavigationRail(
-                                items = navItems,
-                                selectedIndex = current.ordinal,
-                                onSelect = { index ->
-                                    if (!planSelectionActive) {
-                                        tabs.getOrNull(index)?.let(onSelectTab)
-                                    }
-                                },
-                                backdrop = tabsBackdrop,
-                                state = railState,
-                            )
-                            UpdateDialog(
-                                show = showUpdateDialog,
-                                update = updateInfo,
-                                onDismiss = onDismissUpdate,
-                                onUpdate = onStartUpdate,
-                            )
-                        }
-                    } else {
-                        val consumedBottomInsets =
-                            WindowInsets.systemBars
-                                .union(WindowInsets.displayCutout)
-                                .only(WindowInsetsSides.Bottom)
-                        val activeActionTab =
-                            when {
-                                planSelectionActive -> null
-                                current == MainTab.Home && trailingActions.homeToday.visible ->
-                                    MainTab.Home
-                                current == MainTab.Config && trailingActions.planAdd.visible ->
-                                    MainTab.Config
-                                else -> null
-                            }
-                        var lastActionTab by remember { mutableStateOf(MainTab.Home) }
-                        val displayedActionTab = activeActionTab ?: lastActionTab
-                        SideEffect {
-                            if (activeActionTab != null) {
-                                lastActionTab = activeActionTab
-                            }
-                        }
-                        val latestActiveActionTab by rememberUpdatedState(activeActionTab)
-                        val latestDisplayedActionTab by rememberUpdatedState(displayedActionTab)
-                        Scaffold(
-                            popupHost = {},
-                            bottomBar = {
-                                Box(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    contentAlignment = Alignment.BottomCenter,
-                                ) {
-                                    GlassNavigationBar(
-                                        items = navItems,
-                                        selectedIndex = current.ordinal,
-                                        onSelect = { index ->
-                                            if (!planSelectionActive) {
-                                                tabs.getOrNull(index)?.let(onSelectTab)
-                                            }
-                                        },
-                                        backdrop = tabsBackdrop,
-                                        modifier =
-                                            Modifier.widthIn(max = 420.dp)
-                                                .padding(horizontal = 24.dp),
-                                        visible = !planSelectionActive,
-                                        trailingAction =
-                                            if (activeActionTab != null) {
-                                                {
-                                                    GlassFloatingActionButton(
-                                                        onClick = {
-                                                            when (latestActiveActionTab) {
-                                                                MainTab.Home ->
-                                                                    if (
-                                                                        trailingActions.homeToday
-                                                                            .visible
-                                                                    ) {
-                                                                        trailingActions.homeToday
-                                                                            .onClick()
-                                                                    }
-                                                                MainTab.Config ->
-                                                                    if (
-                                                                        trailingActions.planAdd
-                                                                            .visible
-                                                                    ) {
-                                                                        trailingActions.planAdd
-                                                                            .onClick()
-                                                                    }
-                                                                MainTab.Settings,
-                                                                null -> Unit
-                                                            }
-                                                        },
-                                                        backdrop = tabsBackdrop,
-                                                        size = GlassNavigationBarDefaults.Height,
-                                                        fill = MiuixTheme.colorScheme.primary,
-                                                    ) {
-                                                        AnimatedContent(
-                                                            targetState = latestDisplayedActionTab,
-                                                            transitionSpec = {
-                                                                (fadeIn(tween(150)) +
-                                                                        scaleIn(
-                                                                            initialScale = 0.85f,
-                                                                            animationSpec =
-                                                                                tween(150),
-                                                                        ))
-                                                                    .togetherWith(
-                                                                        fadeOut(tween(100)) +
-                                                                            scaleOut(
-                                                                                targetScale = 0.85f,
-                                                                                animationSpec =
-                                                                                    tween(100),
-                                                                            ),
-                                                                    )
-                                                                    .using(
-                                                                        SizeTransform(clip = false),
-                                                                    )
-                                                            },
-                                                            contentAlignment = Alignment.Center,
-                                                            label = "bottomBarTrailingAction",
-                                                        ) { actionTab ->
-                                                            when (actionTab) {
-                                                                MainTab.Config ->
-                                                                    MiuixSymbolIcon(
-                                                                        symbol =
-                                                                            MiuixIcons.Symbol.Add,
-                                                                        contentDescription =
-                                                                            stringResource(
-                                                                                R.string
-                                                                                    .action_add_plan,
-                                                                            ),
-                                                                        modifier =
-                                                                            Modifier.size(28.dp),
-                                                                        tint =
-                                                                            MiuixTheme.colorScheme
-                                                                                .onPrimary,
-                                                                    )
-                                                                MainTab.Home,
-                                                                MainTab.Settings ->
-                                                                    Text(
-                                                                        text =
-                                                                            stringResource(
-                                                                                R.string
-                                                                                    .today_short,
-                                                                            ),
-                                                                        style =
-                                                                            MiuixTheme.textStyles
-                                                                                .title3,
-                                                                        color =
-                                                                            MiuixTheme.colorScheme
-                                                                                .onPrimary,
-                                                                        maxLines = 1,
-                                                                    )
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            } else {
-                                                null
-                                            },
-                                    )
-                                }
-                            },
-                            contentWindowInsets = WindowInsets(0, 0, 0, 0),
-                        ) { padding ->
-                            CompositionLocalProvider(
-                                LocalMainBottomBarPadding provides padding.calculateBottomPadding(),
-                                LocalMainBottomBarHostsTrailingAction provides true,
-                                LocalMainBottomBarTrailingActions provides trailingActions,
-                            ) {
-                                Box(
-                                    Modifier.fillMaxSize()
-                                        .optionalLayerBackdrop(tabsBackdrop)
-                                        .consumeWindowInsets(consumedBottomInsets),
-                                ) {
-                                    pagerContent(Modifier.fillMaxSize())
-                                }
-                            }
-                            UpdateDialog(
-                                show = showUpdateDialog,
-                                update = updateInfo,
-                                onDismiss = onDismissUpdate,
-                                onUpdate = onStartUpdate,
-                            )
-                        }
-                    }
+                MiuixMainTabsShell(
+                    current = current,
+                    selectionActive = planSelectionActive,
+                    onSelectIndex = selectIndex,
+                    overlayContent = updateOverlay,
+                ) {
+                    pagerContent(Modifier.fillMaxSize())
                 }
             }
         }
@@ -866,7 +647,7 @@ private fun MainTabs(
                 doc = doc,
                 scheme = editorScheme,
                 autoFocusName = route.autoFocusName,
-                onBack = { closeSchemeEditor() },
+                onBack = ::closeSchemeEditor,
                 onSave = { editedDocument ->
                     onSaveScheme(editorScheme.id, editedDocument)
                     closeSchemeEditor()
@@ -880,35 +661,190 @@ private fun MainTabs(
     }
 }
 
-private enum class MainTab {
-    Home,
-    Config,
-    Settings,
+@Composable
+private fun MiuixMainTabsShell(
+    current: MainTab,
+    selectionActive: Boolean,
+    onSelectIndex: (Int) -> Unit,
+    overlayContent: @Composable () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val navItems = rememberMainNavItems()
+    val tabsBackdrop = rememberPageLayerBackdrop()
+    val trailingActions = remember { MainBarActionStates() }
+
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        if (maxWidth >= 600.dp) {
+            val railState = rememberGlassNavigationRailState(initialExpanded = false)
+            val topBarStartInset =
+                remember(railState) {
+                    {
+                        lerp(
+                            railState.collapsedWidth + railState.collapsedStart,
+                            GlassNavigationRailDefaults.ExpandedWidth +
+                                GlassNavigationRailDefaults.Margin,
+                            railState.progress,
+                        )
+                    }
+                }
+            Box(Modifier.fillMaxSize()) {
+                CompositionLocalProvider(
+                    LocalMainBottomBarPadding provides 0.dp,
+                    LocalMainBottomBarHostsTrailingAction provides false,
+                    LocalMainBottomBarTrailingActions provides trailingActions,
+                    LocalTopBarStartInset provides topBarStartInset,
+                    LocalTopAppBarCenterObstructionStart provides railState.collapsedStart,
+                ) {
+                    Box(Modifier.fillMaxSize().optionalLayerBackdrop(tabsBackdrop)) { content() }
+                }
+                GlassNavigationRail(
+                    items = navItems,
+                    selectedIndex = current.ordinal,
+                    onSelect = onSelectIndex,
+                    backdrop = tabsBackdrop,
+                    state = railState,
+                )
+                overlayContent()
+            }
+        } else {
+            val consumedBottomInsets =
+                WindowInsets.systemBars
+                    .union(WindowInsets.displayCutout)
+                    .only(WindowInsetsSides.Bottom)
+            val activeActionTab =
+                when {
+                    selectionActive -> null
+                    current == MainTab.Home && trailingActions.homeToday.visible -> MainTab.Home
+                    current == MainTab.Config && trailingActions.planAdd.visible -> MainTab.Config
+                    else -> null
+                }
+            var lastActionTab by remember { mutableStateOf(MainTab.Home) }
+            val displayedActionTab = activeActionTab ?: lastActionTab
+            SideEffect { if (activeActionTab != null) lastActionTab = activeActionTab }
+            val latestActiveActionTab by rememberUpdatedState(activeActionTab)
+
+            Scaffold(
+                popupHost = {},
+                bottomBar = {
+                    Box(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.BottomCenter,
+                    ) {
+                        GlassNavigationBar(
+                            items = navItems,
+                            selectedIndex = current.ordinal,
+                            onSelect = onSelectIndex,
+                            backdrop = tabsBackdrop,
+                            modifier = Modifier.widthIn(max = 420.dp).padding(horizontal = 24.dp),
+                            visible = !selectionActive,
+                            trailingAction =
+                                if (activeActionTab != null) {
+                                    {
+                                        MainBottomBarTrailingFab(
+                                            displayedTab = displayedActionTab,
+                                            backdrop = tabsBackdrop,
+                                            onClick = {
+                                                when (latestActiveActionTab) {
+                                                    MainTab.Home ->
+                                                        if (trailingActions.homeToday.visible) {
+                                                            trailingActions.homeToday.onClick()
+                                                        }
+                                                    MainTab.Config ->
+                                                        if (trailingActions.planAdd.visible) {
+                                                            trailingActions.planAdd.onClick()
+                                                        }
+                                                    MainTab.Settings,
+                                                    null -> Unit
+                                                }
+                                            },
+                                        )
+                                    }
+                                } else {
+                                    null
+                                },
+                        )
+                    }
+                },
+                contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            ) { padding ->
+                CompositionLocalProvider(
+                    LocalMainBottomBarPadding provides padding.calculateBottomPadding(),
+                    LocalMainBottomBarHostsTrailingAction provides true,
+                    LocalMainBottomBarTrailingActions provides trailingActions,
+                ) {
+                    Box(
+                        Modifier.fillMaxSize()
+                            .optionalLayerBackdrop(tabsBackdrop)
+                            .consumeWindowInsets(consumedBottomInsets),
+                    ) {
+                        content()
+                    }
+                }
+                overlayContent()
+            }
+        }
+    }
 }
 
-private data class MainTabItem(val tab: MainTab, val symbol: VariableSymbol, val labelRes: Int)
+@Composable
+private fun MainBottomBarTrailingFab(
+    displayedTab: MainTab,
+    backdrop: LayerBackdrop?,
+    onClick: () -> Unit,
+) {
+    GlassFloatingActionButton(
+        onClick = onClick,
+        backdrop = backdrop,
+        size = GlassNavigationBarDefaults.Height,
+        fill = MiuixTheme.colorScheme.primary,
+    ) {
+        AnimatedContent(
+            targetState = displayedTab,
+            transitionSpec = {
+                (fadeIn(tween(150)) + scaleIn(initialScale = 0.85f, animationSpec = tween(150)))
+                    .togetherWith(
+                        fadeOut(tween(100)) +
+                            scaleOut(targetScale = 0.85f, animationSpec = tween(100)),
+                    )
+                    .using(SizeTransform(clip = false))
+            },
+            contentAlignment = Alignment.Center,
+            label = "bottomBarTrailingAction",
+        ) { actionTab ->
+            when (actionTab) {
+                MainTab.Config ->
+                    MiuixSymbolIcon(
+                        symbol = MiuixIcons.Symbol.Add,
+                        contentDescription = stringResource(R.string.action_add_plan),
+                        modifier = Modifier.size(28.dp),
+                        tint = MiuixTheme.colorScheme.onPrimary,
+                    )
+                MainTab.Home,
+                MainTab.Settings ->
+                    Text(
+                        text = stringResource(R.string.today_short),
+                        style = MiuixTheme.textStyles.title3,
+                        color = MiuixTheme.colorScheme.onPrimary,
+                        maxLines = 1,
+                    )
+            }
+        }
+    }
+}
 
-private val MAIN_TAB_ITEMS =
-    listOf(
-        MainTabItem(MainTab.Home, MiuixIcons.Symbol.HomeScreen, R.string.nav_home),
-        MainTabItem(MainTab.Config, MiuixIcons.Symbol.Edit, R.string.nav_config),
-        MainTabItem(MainTab.Settings, MiuixIcons.Symbol.Settings, R.string.nav_settings),
-    )
+private enum class MainTab(val symbol: VariableSymbol, val labelRes: Int) {
+    Home(MiuixIcons.Symbol.HomeScreen, R.string.nav_home),
+    Config(MiuixIcons.Symbol.Edit, R.string.nav_config),
+    Settings(MiuixIcons.Symbol.Settings, R.string.nav_settings),
+}
 
 @Composable
 private fun rememberMainNavItems(): List<GlassNavigationItem> {
-    val homeLabel = stringResource(MAIN_TAB_ITEMS[0].labelRes)
-    val configLabel = stringResource(MAIN_TAB_ITEMS[1].labelRes)
-    val settingsLabel = stringResource(MAIN_TAB_ITEMS[2].labelRes)
-    val homeIcon = rememberSymbolImageVector(MAIN_TAB_ITEMS[0].symbol)
-    val configIcon = rememberSymbolImageVector(MAIN_TAB_ITEMS[1].symbol)
-    val settingsIcon = rememberSymbolImageVector(MAIN_TAB_ITEMS[2].symbol)
-    return remember(homeLabel, configLabel, settingsLabel, homeIcon, configIcon, settingsIcon) {
-        listOf(
-            GlassNavigationItem(icon = homeIcon, label = homeLabel),
-            GlassNavigationItem(icon = configIcon, label = configLabel),
-            GlassNavigationItem(icon = settingsIcon, label = settingsLabel),
-        )
+    val entries = MainTab.entries
+    val labels = entries.map { stringResource(it.labelRes) }
+    val icons = entries.map { rememberSymbolImageVector(it.symbol) }
+    return remember(labels, icons) {
+        entries.indices.map { i -> GlassNavigationItem(icon = icons[i], label = labels[i]) }
     }
 }
 
@@ -930,13 +866,6 @@ private fun rememberIsInMultiWindowMode(): Boolean {
     }
     return inMultiWindow
 }
-
-private tailrec fun Context.findComponentActivity(): ComponentActivity? =
-    when (this) {
-        is ComponentActivity -> this
-        is ContextWrapper -> baseContext.findComponentActivity()
-        else -> null
-    }
 
 // 被覆盖页面留在原地，仅顶层页面随手势或转场平移。
 private val CardTransition =

@@ -22,19 +22,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.PagerState
-import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,7 +45,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -76,17 +68,12 @@ import com.itos.coui.theme.LocalCouiTextStyle
 import com.itos.coui.topappbar.CouiTopAppBarDefaults
 import com.itos.coui.topappbar.LargeTopAppBar
 import kotlinx.collections.immutable.ImmutableList
-import kotlinx.coroutines.launch
 import win.zuoye.dao.R
-import win.zuoye.dao.data.LegalHolidays
 import win.zuoye.dao.data.PlanDocument
 import win.zuoye.dao.data.Scheme
-import win.zuoye.dao.data.ShiftTemplate
 import win.zuoye.dao.data.Ymd
 import win.zuoye.dao.data.defaultGroup
-import win.zuoye.dao.domain.ResolvedShift
 import win.zuoye.dao.domain.Roster
-import win.zuoye.dao.ui.HolidayPalette
 import win.zuoye.dao.ui.ShiftPalette
 import win.zuoye.dao.ui.components.localizedTimeRangeText
 import win.zuoye.dao.ui.coui.CouiCornerFab
@@ -97,10 +84,8 @@ import win.zuoye.dao.ui.coui.LocalCouiBottomBarHostsRightAction
 import win.zuoye.dao.ui.coui.LocalCouiBottomBarPadding
 import win.zuoye.dao.ui.coui.LocalCouiMainRightActions
 import win.zuoye.dao.ui.coui.plusBottom
-import win.zuoye.dao.ui.faded
 import win.zuoye.dao.ui.scheme.DefaultGroupDialog
-
-private val CALENDAR_CELL_PADDING = 1.5.dp
+import win.zuoye.dao.ui.theme.BindMainBarAction
 
 @Composable
 internal fun CouiHomeScreen(
@@ -109,60 +94,19 @@ internal fun CouiHomeScreen(
     onOpenPlan: () -> Unit,
     onDefaultGroupChange: (Long, Long) -> Unit,
 ) {
-    val today = rememberToday()
-    val initialPage = (today.year - BASE_YEAR) * 12 + today.month - 1
-    val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { MONTH_COUNT })
-    val coroutineScope = rememberCoroutineScope()
-    var selectedDate by remember { mutableStateOf<Ymd?>(null) }
-    val scheduleDate = selectedDate ?: today
-    val onDayClick =
-        remember(today) { { date: Ymd -> selectedDate = date.takeUnless { it == today } } }
-
-    val settledIndex = pagerState.settledPage
-    val viewYear = BASE_YEAR + settledIndex / 12
-    val viewMonth = settledIndex % 12 + 1
-    val isCurrentMonth = viewYear == today.year && viewMonth == today.month
-    val showHolidays = doc.calendarViewMode.showHolidays
-    val showLunar = doc.calendarViewMode.showLunar
-    val calendarStrings = rememberCalendarStrings()
-    val weekStartDay = doc.weekStartDay.coerceIn(0, calendarStrings.weekdays.lastIndex)
-
-    val roster = remember(doc) { Roster.of(doc) }
-    val textMeasurer = rememberTextMeasurer(cacheSize = 512)
+    val state = rememberHomeCalendarState(doc)
     val scrollBehavior = CouiTopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    val scrollState = rememberScrollState()
-    val summaryScrollState = rememberScrollState()
-
     val pageColors = CouiPageDefaults.themeColors()
     val density = LocalDensity.current
     val layoutDirection = LocalLayoutDirection.current
     val bottomBarPadding = LocalCouiBottomBarPadding.current
-    val showTodayAction = !isCurrentMonth || scheduleDate != today
-    val onTodayClick =
-        remember(coroutineScope, pagerState, initialPage) {
-            {
-                selectedDate = null
-                coroutineScope.launch { pagerState.animateScrollToPage(initialPage) }
-                Unit
-            }
-        }
-    val homeTodayAction = LocalCouiMainRightActions.current?.homeToday
     val bottomBarHostsRightAction = LocalCouiBottomBarHostsRightAction.current
 
-    LaunchedEffect(homeTodayAction, showTodayAction, onTodayClick) {
-        homeTodayAction?.let { controller ->
-            controller.visible = showTodayAction
-            controller.onClick = onTodayClick
-        }
-    }
-    DisposableEffect(homeTodayAction) {
-        onDispose {
-            homeTodayAction?.let { controller ->
-                controller.visible = false
-                controller.onClick = {}
-            }
-        }
-    }
+    BindMainBarAction(
+        action = LocalCouiMainRightActions.current?.homeToday,
+        visible = state.showTodayAction,
+        onClick = state.onTodayClick,
+    )
 
     Scaffold(
         modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -185,8 +129,8 @@ internal fun CouiHomeScreen(
         floatingActionButton = {
             if (!bottomBarHostsRightAction) {
                 CouiCornerFab(
-                    visible = showTodayAction,
-                    onClick = onTodayClick,
+                    visible = state.showTodayAction,
+                    onClick = state.onTodayClick,
                 ) {
                     val fabTextColor = LocalCouiContentColor.current.takeOrElse { Color.White }
                     BasicText(
@@ -213,31 +157,20 @@ internal fun CouiHomeScreen(
             val calendarPane: @Composable (Modifier) -> Unit = { modifier ->
                 CouiHomeCalendarPane(
                     doc = doc,
-                    today = today,
+                    state = state,
                     onOpenPlan = onOpenPlan,
                     onDefaultGroupChange = onDefaultGroupChange,
-                    viewYear = viewYear,
-                    viewMonth = viewMonth,
-                    pagerState = pagerState,
-                    roster = roster,
-                    textMeasurer = textMeasurer,
-                    weekStartDay = weekStartDay,
-                    strings = calendarStrings,
-                    showHolidays = showHolidays,
-                    showLunar = showLunar,
-                    selectedDate = selectedDate,
-                    onDayClick = onDayClick,
                     modifier = modifier,
                 )
             }
             val summaryPane: @Composable (Modifier, Boolean) -> Unit = { modifier, isWide ->
                 CouiHomeSummaryPane(
                     doc = doc,
-                    roster = roster,
-                    today = today,
-                    date = scheduleDate,
-                    weekdays = calendarStrings.weekdays,
-                    showHolidays = showHolidays,
+                    roster = state.roster,
+                    today = state.today,
+                    date = state.scheduleDate,
+                    weekdays = state.strings.weekdays,
+                    showHolidays = state.showHolidays,
                     isWide = isWide,
                     modifier = modifier,
                 )
@@ -252,7 +185,7 @@ internal fun CouiHomeScreen(
                     calendarPane(
                         Modifier.weight(1.45f)
                             .fillMaxHeight()
-                            .couiVerticalScroll(scrollState)
+                            .couiVerticalScroll(state.scrollState)
                             .padding(
                                 start = startPadding,
                                 top = topPadding,
@@ -263,7 +196,7 @@ internal fun CouiHomeScreen(
                         Modifier.weight(1f)
                             .widthIn(max = 420.dp)
                             .fillMaxHeight()
-                            .couiVerticalScroll(summaryScrollState)
+                            .couiVerticalScroll(state.summaryScrollState)
                             .padding(
                                 top = topPadding,
                                 end = endPadding,
@@ -275,7 +208,7 @@ internal fun CouiHomeScreen(
             } else {
                 Column(
                     Modifier.fillMaxSize()
-                        .couiVerticalScroll(scrollState)
+                        .couiVerticalScroll(state.scrollState)
                         .padding(contentPadding)
                         .consumeWindowInsets(insets),
                 ) {
@@ -290,20 +223,9 @@ internal fun CouiHomeScreen(
 @Composable
 private fun CouiHomeCalendarPane(
     doc: PlanDocument,
-    today: Ymd,
+    state: HomeCalendarState,
     onOpenPlan: () -> Unit,
     onDefaultGroupChange: (Long, Long) -> Unit,
-    viewYear: Int,
-    viewMonth: Int,
-    pagerState: PagerState,
-    roster: Roster,
-    textMeasurer: TextMeasurer,
-    weekStartDay: Int,
-    strings: CalendarStrings,
-    showHolidays: Boolean,
-    showLunar: Boolean,
-    selectedDate: Ymd?,
-    onDayClick: (Ymd) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val pageColors = CouiPageDefaults.themeColors()
@@ -326,8 +248,8 @@ private fun CouiHomeCalendarPane(
     Column(modifier) {
         CouiRosterStatusCard(
             doc = doc,
-            roster = roster,
-            today = today,
+            roster = state.roster,
+            today = state.today,
             onClick = onOpenPlan,
             onDefaultGroupChange = onDefaultGroupChange,
         )
@@ -335,12 +257,7 @@ private fun CouiHomeCalendarPane(
         Group(colors = pageColors) {
             Column(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 8.dp)) {
                 BasicText(
-                    text =
-                        if (viewYear == today.year) {
-                            stringResource(R.string.month_title, viewMonth)
-                        } else {
-                            stringResource(R.string.month_title_year, viewYear, viewMonth)
-                        },
+                    text = monthTitle(state.viewYear, state.viewMonth, state.today.year),
                     style =
                         baseTextStyle.merge(
                             fontSize = 20.sp,
@@ -351,50 +268,31 @@ private fun CouiHomeCalendarPane(
                         Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 10.dp),
                     maxLines = 1,
                 )
-                BoxWithConstraints(Modifier.fillMaxWidth()) {
-                    val page = pagerState.currentPage
-                    val year = BASE_YEAR + page / 12
-                    val month = page % 12 + 1
-                    val pagerHeight =
-                        monthPagerHeight(
-                            maxWidth = maxWidth,
-                            year = year,
-                            month = month,
-                            weekStartDay = weekStartDay,
-                            horizontalInset = CALENDAR_CARD_GRID_PADDING * 2,
-                        )
-                    HorizontalPager(
-                        state = pagerState,
-                        modifier = Modifier.fillMaxWidth().height(pagerHeight),
-                        beyondViewportPageCount = 1,
-                    ) { pageIndex ->
-                        MonthGrid(
-                            roster = roster,
-                            measurer = textMeasurer,
-                            year = BASE_YEAR + pageIndex / 12,
-                            month = pageIndex % 12 + 1,
-                            today = today,
-                            weekStartDay = weekStartDay,
-                            strings = strings,
-                            showHolidays = showHolidays,
-                            showLunar = showLunar,
-                            selected = selectedDate,
-                            onDayClick = onDayClick,
-                            colors = gridColors,
-                            baseTextStyle = baseTextStyle,
-                            weekdayTextStyle = weekdayTextStyle,
-                            modifier = Modifier.padding(horizontal = CALENDAR_CARD_GRID_PADDING),
-                        ) { slot, cellText, cellMeasurer, isActive, onClick, cellModifier ->
-                            CouiCalendarCell(
-                                slot = slot,
-                                text = cellText,
-                                measurer = cellMeasurer,
-                                isActive = isActive,
-                                onClick = onClick,
-                                modifier = cellModifier,
-                            )
-                        }
-                    }
+                MonthPager(
+                    pagerState = state.pagerState,
+                    roster = state.roster,
+                    measurer = state.textMeasurer,
+                    today = state.today,
+                    weekStartDay = state.weekStartDay,
+                    strings = state.strings,
+                    showHolidays = state.showHolidays,
+                    showLunar = state.showLunar,
+                    selected = state.selectedDate,
+                    onDayClick = state.onDayClick,
+                    colors = gridColors,
+                    baseTextStyle = baseTextStyle,
+                    weekdayTextStyle = weekdayTextStyle,
+                ) { slot, reserveShiftSlot, cellText, cellMeasurer, isActive, onClick, cellModifier
+                    ->
+                    CouiCalendarCell(
+                        slot = slot,
+                        reserveShiftSlot = reserveShiftSlot,
+                        text = cellText,
+                        measurer = cellMeasurer,
+                        isActive = isActive,
+                        onClick = onClick,
+                        modifier = cellModifier,
+                    )
                 }
             }
         }
@@ -436,12 +334,7 @@ private fun CouiGroupsScheduleCard(
     showHolidays: Boolean,
 ) {
     val pageColors = CouiPageDefaults.themeColors()
-    val holiday =
-        remember(date, showHolidays) { LegalHolidays.of(date.epochDay).takeIf { showHolidays } }
-    val isOverride =
-        remember(date, doc.overrides, doc.templates) {
-            doc.overrides[date.epochDay.toString()]?.let(doc::templateById) != null
-        }
+    val meta = rememberScheduleCardMeta(doc, date, showHolidays)
 
     Group(colors = pageColors) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp)) {
@@ -457,7 +350,7 @@ private fun CouiGroupsScheduleCard(
                 overflow = TextOverflow.Ellipsis,
             )
             Spacer(Modifier.height(12.dp))
-            holiday?.let {
+            meta.holiday?.let {
                 Text(
                     text = holidaySubtitle(it),
                     kind = CouiTextKind.ItemSummary,
@@ -466,7 +359,7 @@ private fun CouiGroupsScheduleCard(
                 Spacer(Modifier.height(12.dp))
             }
             CouiGroupScheduleRows(doc = doc, roster = roster, epochDay = date.epochDay)
-            if (isOverride) {
+            if (meta.isOverride) {
                 Spacer(Modifier.height(8.dp))
                 Text(
                     text = stringResource(R.string.shift_override),
@@ -559,15 +452,14 @@ private fun CouiRosterStatusCard(
     val currentMinute = rememberCurrentMinute()
     val activeScheme = doc.activeScheme()
     var showDefaultGroupDialog by remember(activeScheme?.id) { mutableStateOf(false) }
-    // 保留打开时的方案，供弹窗关闭动画继续显示，并固定本次选择对应的方案 id。
     var shownScheme by remember { mutableStateOf<Scheme?>(null) }
     val (todayShift, previousShift) =
         remember(roster, today) {
             roster.resolve(today.epochDay) to roster.resolve(today.epochDay - 1)
         }
     val status = resolveRosterStatus(todayShift, previousShift, currentMinute)
-    val activeShift = activeRunningShift(todayShift, previousShift, currentMinute)
-    val displayShift = activeShift ?: todayShift?.template
+    val displayShift =
+        activeRunningShift(todayShift, previousShift, currentMinute) ?: todayShift?.template
     val currentGroupName = activeScheme?.defaultGroup()?.name
     val cycleDay = roster.cycleDay(today.epochDay)
     val hasActiveScheme = activeScheme != null
@@ -653,7 +545,7 @@ private fun CouiRosterStatusCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                if (hasActiveScheme || currentGroupName != null) {
+                if (hasActiveScheme) {
                     Spacer(Modifier.width(8.dp))
                     Box(
                         modifier =
@@ -680,21 +572,17 @@ private fun CouiRosterStatusCard(
             if (hasActiveScheme) {
                 val totalDays = roster.cycleLength.coerceAtLeast(1)
                 val currentDay = (cycleDay ?: 1).coerceIn(1, totalDays)
-                val progressFraction = cycleProgressFraction(currentDay, totalDays)
+                val progressFraction = (currentDay.toFloat() / totalDays.toFloat()).coerceIn(0f, 1f)
                 val progressColor =
-                    displayShift?.let { ShiftPalette.color(it.colorArgb) }
-                        ?: if (status == RosterStatus.RESTING) HolidayPalette.restBadge
-                        else controlAccent
-                val leftLabel = stringResource(R.string.cycle_day, currentDay)
-                val rightLabel = pluralStringResource(R.plurals.days_count, totalDays, totalDays)
+                    displayShift?.let { ShiftPalette.color(it.colorArgb) } ?: controlAccent
 
                 Spacer(Modifier.height(12.dp))
                 CouiStatusProgressBar(
                     progress = progressFraction,
                     playing = status == RosterStatus.ON_SHIFT,
                     color = progressColor,
-                    leftLabel = leftLabel,
-                    rightLabel = rightLabel,
+                    leftLabel = stringResource(R.string.cycle_day, currentDay),
+                    rightLabel = pluralStringResource(R.plurals.days_count, totalDays, totalDays),
                     dark = dark,
                     summaryColor = pageColors.summary,
                 )
@@ -730,7 +618,7 @@ private fun CouiStatusProgressBar(
     dark: Boolean,
     summaryColor: Color,
 ) {
-    val safeProgress = if (progress.isFinite()) progress.coerceIn(0f, 1f) else 0f
+    val safeProgress = progress.coerceIn(0f, 1f)
     val trackColor = CouiProgressBarDefaults.trackColor(dark = dark)
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         val renderer = remember { runCatching { CouiConicProgressRenderer() }.getOrNull() }
@@ -803,39 +691,10 @@ private fun CouiStatusProgressBar(
     }
 }
 
-private fun activeRunningShift(
-    todayShift: ResolvedShift?,
-    previousShift: ResolvedShift?,
-    currentMinute: Int,
-): ShiftTemplate? {
-    todayShift?.template?.let { template ->
-        val running =
-            !template.isRest &&
-                if (template.crossesMidnight()) {
-                    currentMinute >= template.startMinute
-                } else {
-                    currentMinute in template.startMinute until template.endMinute
-                }
-        if (running) return template
-    }
-    previousShift?.template?.let { template ->
-        if (!template.isRest && template.crossesMidnight() && currentMinute < template.endMinute) {
-            return template
-        }
-    }
-    return null
-}
-
-private fun cycleProgressFraction(cycleDay: Int?, cycleLength: Int): Float {
-    val safeLength = cycleLength.coerceAtLeast(1)
-    val safeDay = (cycleDay ?: 1).coerceIn(1, safeLength)
-    val raw = safeDay.toFloat() / safeLength.toFloat()
-    return if (raw.isFinite()) raw.coerceIn(0f, 1f) else 0f
-}
-
 @Composable
 private fun CouiCalendarCell(
     slot: DaySlot,
+    reserveShiftSlot: Boolean,
     text: CellTextStyles,
     measurer: TextMeasurer,
     isActive: Boolean,
@@ -843,8 +702,7 @@ private fun CouiCalendarCell(
     modifier: Modifier = Modifier,
 ) {
     val dark = CouiTheme.isDark
-    val fade = slot.fade
-    val measured = rememberMeasuredCellText(slot, text, measurer, isActive)
+    val measured = rememberMeasuredCellText(slot, reserveShiftSlot, text, measurer, isActive)
     val cellShape = remember { CouiShape(CELL_RADIUS) }
     val interactionSource = remember { MutableInteractionSource() }
 
@@ -869,29 +727,20 @@ private fun CouiCalendarCell(
         contentAlignment = Alignment.Center,
     ) {
         slot.holiday?.let { holiday ->
-            val badge =
-                remember(holiday.isMakeupWorkday, fade) {
-                    if (holiday.isMakeupWorkday) {
-                        HolidayPalette.makeupBadge.faded(fade) to
-                            HolidayPalette.makeupOnBadge.faded(fade)
-                    } else {
-                        HolidayPalette.restBadge.faded(fade) to
-                            HolidayPalette.restOnBadge.faded(fade)
-                    }
-                }
+            val badge = rememberHolidayBadgeColors(holiday.isMakeupWorkday, slot.fade)
             val badgeShape = remember { CouiShape(3.dp) }
             val badgeStyle =
-                remember(badge.second) {
+                remember(badge.content) {
                     TextStyle(
                         fontSize = 9.sp,
                         fontWeight = FontWeight.Bold,
-                        color = badge.second,
+                        color = badge.content,
                     )
                 }
             Box(
                 Modifier.align(Alignment.TopEnd)
                     .padding(2.dp)
-                    .background(color = badge.first, shape = badgeShape)
+                    .background(color = badge.background, shape = badgeShape)
                     .padding(horizontal = 2.5.dp, vertical = 0.5.dp),
             ) {
                 BasicText(

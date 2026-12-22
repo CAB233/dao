@@ -20,7 +20,8 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import win.zuoye.dao.data.UpdateChannel
 
-private const val latestReleaseUrl = "https://api.github.com/repos/CAB233/dao/releases/latest"
+private const val LATEST_RELEASE_URL = "https://api.github.com/repos/CAB233/dao/releases/latest"
+private const val UPDATES_DIR_NAME = "updates"
 
 @Immutable
 data class UpdateInfo(
@@ -56,9 +57,9 @@ object AppUpdater : UpdateChecker {
         channel: UpdateChannel,
     ): UpdateInfo? =
         withContext(Dispatchers.IO) {
-            val response = requestText(channel.resolve(latestReleaseUrl))
+            val response = requestText(channel.resolve(LATEST_RELEASE_URL))
             val release = json.decodeFromString<ReleaseResponse>(response)
-            val versionName = release.tagName.removePrefix("v").removePrefix("V")
+            val versionName = normalizeVersion(release.tagName)
             if (!isNewerVersion(versionName, currentVersionName)) return@withContext null
 
             val asset =
@@ -75,50 +76,24 @@ object AppUpdater : UpdateChecker {
             )
         }
 
+    internal fun updatesDir(context: Context): File = File(context.cacheDir, UPDATES_DIR_NAME)
+
+    internal fun resolveCachedApk(context: Context, path: String): File? {
+        val canonicalDir = runCatching { updatesDir(context).canonicalFile }.getOrNull()
+        val apk = runCatching { File(path).canonicalFile }.getOrNull()
+        return apk?.takeIf { it.parentFile == canonicalDir && it.isFile }
+    }
+
     suspend fun downloadApk(
         context: Context,
         update: UpdateInfo,
         onProgress: suspend (Int?) -> Unit,
     ): File =
         withContext(Dispatchers.IO) {
-            val directory = File(context.cacheDir, "updates").apply { mkdirs() }
-            val canonicalDirectory = directory.canonicalFile
-            val target = File(directory, "Dao-${update.versionName}.apk")
-            val temporary = File(directory, "Dao-${update.versionName}.download")
-            if (
-                target.canonicalFile.parentFile != canonicalDirectory ||
-                    temporary.canonicalFile.parentFile != canonicalDirectory
-            ) {
-                throw IOException("Invalid update version name")
-            }
+            val (target, temporary) = prepareDownloadFiles(context, update.versionName)
             val connection = openConnection(update.downloadUrl, isGitHubApi = false)
             try {
-                val totalBytes = connection.contentLengthLong.takeIf { it > 0L }
-                val digest = MessageDigest.getInstance("SHA-256")
-                var copiedBytes = 0L
-                var lastProgress: Int? = null
-                connection.inputStream.buffered().use { input ->
-                    FileOutputStream(temporary).buffered().use { output ->
-                        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-                        while (true) {
-                            currentCoroutineContext().ensureActive()
-                            val count = input.read(buffer)
-                            if (count < 0) break
-                            output.write(buffer, 0, count)
-                            digest.update(buffer, 0, count)
-                            copiedBytes += count
-                            val progress = totalBytes?.let {
-                                ((copiedBytes * 100L) / it).toInt().coerceAtMost(100)
-                            }
-                            if (progress != lastProgress) {
-                                lastProgress = progress
-                                onProgress(progress)
-                            }
-                        }
-                    }
-                }
-                val actualSha256 =
-                    digest.digest().joinToString("") { String.format(Locale.ROOT, "%02x", it) }
+                val actualSha256 = copyAndHash(connection, temporary, onProgress)
                 if (
                     update.sha256 != null && !actualSha256.equals(update.sha256, ignoreCase = true)
                 ) {
@@ -156,6 +131,52 @@ object AppUpdater : UpdateChecker {
         )
     }
 
+    private fun prepareDownloadFiles(context: Context, versionName: String): Pair<File, File> {
+        val directory = updatesDir(context).apply { mkdirs() }
+        val canonicalDirectory = directory.canonicalFile
+        val target = File(directory, "Dao-$versionName.apk")
+        val temporary = File(directory, "Dao-$versionName.download")
+        if (
+            target.canonicalFile.parentFile != canonicalDirectory ||
+                temporary.canonicalFile.parentFile != canonicalDirectory
+        ) {
+            throw IOException("Invalid update version name")
+        }
+        return target to temporary
+    }
+
+    private suspend fun copyAndHash(
+        connection: HttpURLConnection,
+        destination: File,
+        onProgress: suspend (Int?) -> Unit,
+    ): String {
+        val totalBytes = connection.contentLengthLong.takeIf { it > 0L }
+        val digest = MessageDigest.getInstance("SHA-256")
+        var copiedBytes = 0L
+        var lastProgress: Int? = null
+        connection.inputStream.buffered().use { input ->
+            FileOutputStream(destination).buffered().use { output ->
+                val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                while (true) {
+                    currentCoroutineContext().ensureActive()
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    output.write(buffer, 0, count)
+                    digest.update(buffer, 0, count)
+                    copiedBytes += count
+                    val progress = totalBytes?.let {
+                        ((copiedBytes * 100L) / it).toInt().coerceAtMost(100)
+                    }
+                    if (progress != lastProgress) {
+                        lastProgress = progress
+                        onProgress(progress)
+                    }
+                }
+            }
+        }
+        return digest.digest().joinToString("") { String.format(Locale.ROOT, "%02x", it) }
+    }
+
     private fun requestText(url: String): String {
         val connection = openConnection(url, isGitHubApi = true)
         return try {
@@ -189,15 +210,13 @@ object AppUpdater : UpdateChecker {
     }
 }
 
+private fun normalizeVersion(value: String): String = value.removePrefix("v").removePrefix("V")
+
 internal fun isNewerVersion(candidate: String, current: String): Boolean {
     fun components(value: String): List<Int> =
-        value
-            .removePrefix("v")
-            .removePrefix("V")
-            .substringBefore('-')
-            .substringBefore('+')
-            .split('.')
-            .map { it.toIntOrNull() ?: return emptyList() }
+        normalizeVersion(value).substringBefore('-').substringBefore('+').split('.').map {
+            it.toIntOrNull() ?: return emptyList()
+        }
 
     val candidateParts = components(candidate)
     val currentParts = components(current)

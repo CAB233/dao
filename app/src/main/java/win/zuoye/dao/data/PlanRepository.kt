@@ -17,7 +17,7 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import win.zuoye.dao.widget.RosterWidgets
 
-object PlanDocumentSerializer : Serializer<PlanDocument> {
+private object PlanDocumentSerializer : Serializer<PlanDocument> {
     private val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
@@ -37,7 +37,6 @@ object PlanDocumentSerializer : Serializer<PlanDocument> {
     }
 }
 
-/** 排班文档读写接口。 */
 interface PlanStore {
     val document: Flow<PlanDocument>
     val corruptionRecovery: StateFlow<String?>
@@ -93,8 +92,8 @@ class PlanRepository private constructor(context: Context) : PlanStore {
     }
 }
 
-internal fun backupCorruptPlan(planFile: File, now: Long = System.currentTimeMillis()): File? {
+private fun backupCorruptPlan(planFile: File): File? {
     if (!planFile.isFile) return null
-    val backup = File(planFile.parentFile, "plan.corrupt-$now.json")
+    val backup = File(planFile.parentFile, "plan.corrupt-${System.currentTimeMillis()}.json")
     return runCatching { planFile.copyTo(backup, overwrite = false) }.getOrNull()
 }

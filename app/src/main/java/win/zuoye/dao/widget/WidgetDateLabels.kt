@@ -1,7 +1,6 @@
 package win.zuoye.dao.widget
 
 import android.content.Context
-import win.zuoye.dao.R
 import win.zuoye.dao.data.CALENDAR_SUB_LABEL_RES_IDS
 import win.zuoye.dao.data.LegalHolidays
 import win.zuoye.dao.data.LunarStrings
@@ -13,22 +12,12 @@ internal data class WidgetDayLabels(
     val detail: String?,
 )
 
-/** 缓存单次小组件更新内的节日、节气与农历标签。 */
 internal class WidgetDateLabels(
     private val context: Context,
     private val showHolidays: Boolean,
     private val showLunar: Boolean,
 ) {
-    private val strings by
-        lazy(LazyThreadSafetyMode.NONE) {
-            LunarStrings(
-                months = context.resources.getStringArray(R.array.lunar_month_names).toList(),
-                days = context.resources.getStringArray(R.array.lunar_day_names).toList(),
-                leap = context.getString(R.string.lunar_leap),
-                format = context.getString(R.string.lunar_date, "%1\$s", "%2\$s", "%3\$s"),
-            )
-        }
-
+    private val strings by lazy(LazyThreadSafetyMode.NONE) { LunarStrings.from(context.resources) }
     private val labelNames = HashMap<Int, String>(CALENDAR_SUB_LABEL_RES_IDS.size)
     private val cache = HashMap<Long, WidgetDayLabels>()
 

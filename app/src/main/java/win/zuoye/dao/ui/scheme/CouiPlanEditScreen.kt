@@ -1,6 +1,5 @@
 package win.zuoye.dao.ui.scheme
 
-import android.widget.Toast
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -16,19 +15,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -39,9 +30,6 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.navigationevent.NavigationEventInfo
-import androidx.navigationevent.compose.NavigationBackHandler
-import androidx.navigationevent.compose.rememberNavigationEventState
 import com.composables.icons.lucide.Copy
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Trash2
@@ -66,13 +54,8 @@ import com.itos.coui.topappbar.LargeTopAppBar
 import com.itos.coui.topappbar.TopAppBar
 import win.zuoye.dao.R
 import win.zuoye.dao.data.PlanDocument
-import win.zuoye.dao.data.PlanShare
 import win.zuoye.dao.data.Scheme
 import win.zuoye.dao.data.defaultGroup
-import win.zuoye.dao.data.withoutSchemes
-import win.zuoye.dao.share.clipboardText
-import win.zuoye.dao.ui.components.rememberFabVisible
-import win.zuoye.dao.ui.components.rememberPlanImportActions
 import win.zuoye.dao.ui.coui.CouiConfirmDialog
 import win.zuoye.dao.ui.coui.CouiCornerFab
 import win.zuoye.dao.ui.coui.CouiIcon
@@ -85,88 +68,36 @@ import win.zuoye.dao.ui.coui.couiDialogPlacement
 import win.zuoye.dao.ui.coui.couiErrorColor
 import win.zuoye.dao.ui.coui.plusBottom
 import win.zuoye.dao.ui.coui.rememberCouiDialogMaterial
+import win.zuoye.dao.ui.theme.BindMainBarAction
 
 @Composable
 internal fun CouiPlanEditScreen(
     doc: PlanDocument,
+    controller: PlanEditController,
     onBack: () -> Unit,
-    onMutate: (transform: (PlanDocument) -> PlanDocument) -> Unit,
-    onImportPlan: (PlanShare) -> Unit,
     showBackButton: Boolean = true,
-    backEnabled: Boolean = true,
-    onSelectionChange: (Boolean) -> Unit = {},
-    onEditScheme: (scheme: Scheme, autoFocusName: Boolean) -> Unit,
 ) {
-    val context = LocalContext.current
     val density = LocalDensity.current
     val colors = CouiPageDefaults.themeColors()
     val errorColor = couiErrorColor()
-    val defaultPlanName = stringResource(R.string.default_plan_name, doc.schemes.size + 1)
-    val defaultGroupName = stringResource(R.string.default_group_name, 1)
-    val activePlanRequired = stringResource(R.string.active_plan_required)
-    val copySuffix = stringResource(R.string.plan_copy_suffix)
-    var selecting by remember { mutableStateOf(false) }
-    var selectedIds by remember { mutableStateOf(emptySet<Long>()) }
-    var showDeleteSelected by remember { mutableStateOf(false) }
-    var shownDeleteCount by remember { mutableIntStateOf(0) }
-    var showAddMenu by remember { mutableStateOf(false) }
-    val scrollBehavior = CouiTopAppBarDefaults.exitUntilCollapsedScrollBehavior { !selecting }
-    val listState = rememberLazyListState()
+    val scrollBehavior = CouiTopAppBarDefaults.exitUntilCollapsedScrollBehavior {
+        !controller.selecting
+    }
     val overscrollEffect = rememberCouiOverscrollEffect()
-    val fabVisible = rememberFabVisible {
-        listState.firstVisibleItemIndex * 1_000_000 + listState.firstVisibleItemScrollOffset
-    }
-    val sortedSchemes = remember(doc.schemes) { doc.schemes.sortedByDescending { it.createdAt } }
-
-    DisposableEffect(Unit) { onDispose { onSelectionChange(false) } }
-
-    fun exitSelection() {
-        selecting = false
-        selectedIds = emptySet()
-        onSelectionChange(false)
-    }
-
-    fun toggleSelection(id: Long) {
-        selectedIds = if (id in selectedIds) selectedIds - id else selectedIds + id
-    }
-
-    val planImport = rememberPlanImportActions { payload ->
-        showAddMenu = false
-        onImportPlan(payload)
-    }
-
-    NavigationBackHandler(
-        state = rememberNavigationEventState(currentInfo = NavigationEventInfo.None),
-        isBackEnabled = backEnabled,
-        onBackCompleted = { if (selecting) exitSelection() else onBack() },
-    )
-
     val bottomBarPadding = LocalCouiBottomBarPadding.current
-    val showAddAction = !selecting && fabVisible
-    val onAddClick = remember { { showAddMenu = true } }
-    val planAddAction = LocalCouiMainRightActions.current?.planAdd
     val bottomBarHostsRightAction = LocalCouiBottomBarHostsRightAction.current
 
-    LaunchedEffect(planAddAction, showAddAction, onAddClick) {
-        planAddAction?.let { controller ->
-            controller.visible = showAddAction
-            controller.onClick = onAddClick
-        }
-    }
-    DisposableEffect(planAddAction) {
-        onDispose {
-            planAddAction?.let { controller ->
-                controller.visible = false
-                controller.onClick = {}
-            }
-        }
-    }
+    BindMainBarAction(
+        action = LocalCouiMainRightActions.current?.planAdd,
+        visible = controller.showAddAction,
+        onClick = controller.onAddClick,
+    )
 
     Scaffold(
         modifier =
             Modifier.fillMaxSize()
                 .then(
-                    if (!selecting) {
+                    if (!controller.selecting) {
                         Modifier.nestedScroll(scrollBehavior.nestedScrollConnection)
                     } else {
                         Modifier
@@ -174,19 +105,19 @@ internal fun CouiPlanEditScreen(
                 ),
         containerColor = colors.background,
         topBar = {
-            if (selecting) {
+            if (controller.selecting) {
                 TopAppBar(
                     title = {
                         CouiTopBarTitle(
                             pluralStringResource(
                                 R.plurals.plans_selected,
-                                selectedIds.size,
-                                selectedIds.size,
+                                controller.selectedIds.size,
+                                controller.selectedIds.size,
                             ),
                         )
                     },
                     navigationIcon = {
-                        CouiTopBarIconButton(onClick = ::exitSelection) {
+                        CouiTopBarIconButton(onClick = controller::exitSelection) {
                             CouiIcon(
                                 imageVector = Lucide.X,
                                 contentDescription =
@@ -196,13 +127,9 @@ internal fun CouiPlanEditScreen(
                         }
                     },
                     actions = {
-                        val hasSelection = selectedIds.isNotEmpty()
+                        val hasSelection = controller.hasSelection
                         CouiTopBarIconButton(
-                            onClick = {
-                                val ids = selectedIds
-                                onMutate { plan -> plan.duplicateSchemes(ids, copySuffix) }
-                                exitSelection()
-                            },
+                            onClick = controller::duplicateSelected,
                             enabled = hasSelection,
                         ) {
                             CouiIcon(
@@ -213,10 +140,7 @@ internal fun CouiPlanEditScreen(
                         }
                         Spacer(Modifier.width(4.dp))
                         CouiTopBarIconButton(
-                            onClick = {
-                                shownDeleteCount = selectedIds.size
-                                showDeleteSelected = true
-                            },
+                            onClick = controller::openDeleteSelected,
                             enabled = hasSelection,
                         ) {
                             CouiIcon(
@@ -249,8 +173,8 @@ internal fun CouiPlanEditScreen(
         floatingActionButton = {
             if (!bottomBarHostsRightAction) {
                 CouiCornerFab(
-                    visible = showAddAction,
-                    onClick = onAddClick,
+                    visible = controller.showAddAction,
+                    onClick = controller.onAddClick,
                 ) {
                     CouiIcon(
                         imageVector = CouiIcons.Outlined.Add,
@@ -262,7 +186,7 @@ internal fun CouiPlanEditScreen(
         },
     ) { insets ->
         val contentPadding =
-            if (selecting) {
+            if (controller.selecting) {
                 insets.plusBottom(bottomBarPadding)
             } else {
                 remember(scrollBehavior.state, insets, density) {
@@ -273,12 +197,12 @@ internal fun CouiPlanEditScreen(
 
         LazyColumn(
             modifier = Modifier.fillMaxSize().consumeWindowInsets(insets),
-            state = listState,
+            state = controller.listState,
             contentPadding = contentPadding,
             overscrollEffect = overscrollEffect,
         ) {
             item { Spacer(Modifier.height(8.dp)) }
-            if (sortedSchemes.isEmpty()) {
+            if (controller.sortedSchemes.isEmpty()) {
                 item {
                     Box(
                         modifier =
@@ -296,27 +220,15 @@ internal fun CouiPlanEditScreen(
                     }
                 }
             }
-            items(sortedSchemes, key = { it.id }) { scheme ->
+            items(controller.sortedSchemes, key = { it.id }) { scheme ->
                 CouiSchemeCard(
                     scheme = scheme,
                     active = scheme.id == doc.activeSchemeId,
-                    selecting = selecting,
-                    selected = scheme.id in selectedIds,
-                    onEnter = {
-                        if (selecting) toggleSelection(scheme.id) else onEditScheme(scheme, false)
-                    },
-                    onLongPress = {
-                        selecting = true
-                        selectedIds = selectedIds + scheme.id
-                        onSelectionChange(true)
-                    },
-                    onToggleActive = { checked ->
-                        if (checked) {
-                            onMutate { plan -> plan.copy(activeSchemeId = scheme.id) }
-                        } else {
-                            Toast.makeText(context, activePlanRequired, Toast.LENGTH_SHORT).show()
-                        }
-                    },
+                    selecting = controller.selecting,
+                    selected = scheme.id in controller.selectedIds,
+                    onClick = { controller.openScheme(scheme) },
+                    onLongPress = { controller.enterSelection(scheme.id) },
+                    onToggleActive = { checked -> controller.toggleActive(scheme.id, checked) },
                 )
             }
             item { Spacer(Modifier.height(84.dp)) }
@@ -325,8 +237,8 @@ internal fun CouiPlanEditScreen(
 
     val dialogMaterial = rememberCouiDialogMaterial()
     Dialog(
-        visible = showAddMenu,
-        onDismissRequest = { showAddMenu = false },
+        visible = controller.showAddMenu,
+        onDismissRequest = { controller.showAddMenu = false },
         title = stringResource(R.string.add_plan_title),
         placement = couiDialogPlacement(),
         actionRows =
@@ -334,34 +246,28 @@ internal fun CouiPlanEditScreen(
                 listOf(
                     CouiDialogAction(
                         text = stringResource(R.string.create_manual),
-                        onClick = {
-                            showAddMenu = false
-                            onEditScheme(
-                                doc.createDefaultScheme(defaultPlanName, defaultGroupName),
-                                true,
-                            )
-                        },
+                        onClick = controller::createManualScheme,
                         style = CouiButtonStyle.Secondary,
                     ),
                 ),
                 listOf(
                     CouiDialogAction(
                         text = stringResource(R.string.create_clipboard),
-                        onClick = { planImport.importText(context.clipboardText()) },
+                        onClick = controller::importFromClipboard,
                         style = CouiButtonStyle.Secondary,
                     ),
                 ),
                 listOf(
                     CouiDialogAction(
                         text = stringResource(R.string.create_qr),
-                        onClick = { planImport.scan() },
+                        onClick = controller::importFromQr,
                         style = CouiButtonStyle.Secondary,
                     ),
                 ),
                 listOf(
                     CouiDialogAction(
                         text = stringResource(R.string.action_cancel),
-                        onClick = { showAddMenu = false },
+                        onClick = { controller.showAddMenu = false },
                         style = CouiButtonStyle.Primary,
                     ),
                 ),
@@ -372,24 +278,18 @@ internal fun CouiPlanEditScreen(
     )
 
     CouiConfirmDialog(
-        visible = showDeleteSelected,
+        visible = controller.showDeleteSelected,
         title =
             pluralStringResource(
                 R.plurals.delete_selected_plans_title,
-                shownDeleteCount,
-                shownDeleteCount,
+                controller.shownDeleteCount,
+                controller.shownDeleteCount,
             ),
         message = stringResource(R.string.delete_irreversible),
         confirmText = stringResource(R.string.action_delete),
         destructive = true,
-        onDismiss = { showDeleteSelected = false },
-        onConfirm = {
-            // 先捕获选中集合，避免 exitSelection 清空后异步更新读空
-            val ids = selectedIds
-            showDeleteSelected = false
-            onMutate { plan -> plan.withoutSchemes(ids) }
-            exitSelection()
-        },
+        onDismiss = { controller.showDeleteSelected = false },
+        onConfirm = controller::confirmDeleteSelected,
     )
 }
 
@@ -399,7 +299,7 @@ private fun CouiSchemeCard(
     active: Boolean,
     selecting: Boolean,
     selected: Boolean,
-    onEnter: () -> Unit,
+    onClick: () -> Unit,
     onLongPress: () -> Unit,
     onToggleActive: (Boolean) -> Unit,
 ) {
@@ -427,7 +327,7 @@ private fun CouiSchemeCard(
                         interactionSource = interactionSource,
                         indication = null,
                         role = if (selecting) Role.Checkbox else Role.Button,
-                        onClick = onEnter,
+                        onClick = onClick,
                         onLongClick = if (!selecting) onLongPress else null,
                     ),
             icon =

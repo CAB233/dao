@@ -36,7 +36,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -91,17 +90,18 @@ internal fun CouiTemplateEditorDialog(
     val insetGroupColors =
         CouiPageDefaults.themeColors().copy(card = CouiTheme.colorScheme.container)
 
-    fun pickInitialColor(): Int =
-        existing?.colorArgb
-            ?: ShiftPalette.presets.firstOrNull { it !in usedColors }
-            ?: ShiftPalette.presets.first()
-
     // 关闭动画期间保留标题与编辑态，避免退场闪空或文案突变
     var shownIsEdit by remember { mutableStateOf(existing != null) }
     var name by remember { mutableStateOf(existing?.name ?: "") }
-    var startMinute by remember { mutableIntStateOf(existing?.startMinute ?: 8 * 60) }
-    var endMinute by remember { mutableIntStateOf(existing?.endMinute ?: 15 * 60) }
-    var color by remember { mutableIntStateOf(pickInitialColor()) }
+    var startMinute by remember {
+        mutableIntStateOf(existing?.startMinute ?: DEFAULT_SHIFT_START_MINUTE)
+    }
+    var endMinute by remember {
+        mutableIntStateOf(existing?.endMinute ?: DEFAULT_SHIFT_END_MINUTE)
+    }
+    var color by remember {
+        mutableIntStateOf(existing?.colorArgb ?: ShiftPalette.pickUnusedColor(usedColors))
+    }
     var isRest by remember { mutableStateOf(existing?.isRest == true) }
     var editingEnd by remember { mutableStateOf(false) }
     var shownEditingEnd by remember { mutableStateOf(false) }
@@ -112,9 +112,9 @@ internal fun CouiTemplateEditorDialog(
         if (show) {
             shownIsEdit = existing != null
             name = existing?.name ?: ""
-            startMinute = existing?.startMinute ?: 8 * 60
-            endMinute = existing?.endMinute ?: 15 * 60
-            color = pickInitialColor()
+            startMinute = existing?.startMinute ?: DEFAULT_SHIFT_START_MINUTE
+            endMinute = existing?.endMinute ?: DEFAULT_SHIFT_END_MINUTE
+            color = existing?.colorArgb ?: ShiftPalette.pickUnusedColor(usedColors)
             isRest = existing?.isRest == true
             editingEnd = false
             showTimeDialog = false
@@ -201,16 +201,9 @@ internal fun CouiTemplateEditorDialog(
                         },
                     )
                     Divider()
-                    val end = ShiftTemplate.format(endMinute)
-                    val endText =
-                        if (endMinute <= startMinute) {
-                            stringResource(R.string.shift_next_day, end)
-                        } else {
-                            end
-                        }
                     CouiNavigationItemRow(
                         title = stringResource(R.string.shift_end_time),
-                        value = endText,
+                        value = formatShiftEndTime(startMinute, endMinute),
                         enabled = !isRest,
                         hoverLocked = showTimeDialog && editingEnd,
                         position = CouiGroupPosition.Last,
@@ -297,7 +290,6 @@ private fun CouiShiftTimeDialog(
     val dialogMaterial = rememberCouiDialogMaterial()
     val colors = CouiPageDefaults.themeColors()
     val draftMinutes = remember { mutableIntStateOf(currentMinute.coerceIn(0, 23 * 60 + 59)) }
-    val twoDigits = remember { { value: Int -> String.format(Locale.ROOT, "%02d", value) } }
     val hourLabel = stringResource(R.string.hour_label)
     val minuteLabel = stringResource(R.string.minute_label)
 
@@ -362,7 +354,7 @@ private fun CouiShiftTimeDialog(
                     valueRange = 0..23,
                     label = hourLabel,
                     wrap = true,
-                    formatter = twoDigits,
+                    formatter = ::formatTwoDigits,
                 )
                 WheelPicker(
                     modifier = Modifier.weight(1f),
@@ -374,7 +366,7 @@ private fun CouiShiftTimeDialog(
                     label = minuteLabel,
                     wrap = true,
                     repeatIntervalMillis = 100L,
-                    formatter = twoDigits,
+                    formatter = ::formatTwoDigits,
                 )
             }
         }
@@ -425,8 +417,7 @@ private fun CouiColorDialog(
         confirmAction =
             CouiDialogAction(
                 text = stringResource(R.string.action_confirm),
-                // 班次色画在日历浅底上，收成不透明避免与底色混合失真
-                onClick = { onConfirm(selectedColor.copy(alpha = 1f).toArgb()) },
+                onClick = { onConfirm(selectedArgb) },
                 style = CouiButtonStyle.Primary,
             ),
         dismissAction =

@@ -13,8 +13,7 @@ import io.nayuki.qrcodegen.QrSegment
 private const val QUIET_ZONE_MODULES = 4
 private const val UTF8_ECI = 26
 
-/** 文本 → 原始二维码模块（M 级纠错与 UTF-8 ECI），内容为空或过长时返回 null。 */
-fun encodeQrMatrix(content: String): QrCode? {
+private fun encodeQrMatrix(content: String): QrCode? {
     if (content.isEmpty()) return null
     val segments = QrSegment.makeSegments(content)
     if (segments.any { it.mode == QrSegment.Mode.BYTE }) {

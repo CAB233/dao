@@ -15,14 +15,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -66,23 +60,8 @@ internal fun CouiAboutScreen(
     val context = LocalContext.current
     val versionName = remember(context) { context.appVersionName() }
     val colors = CouiPageDefaults.themeColors()
-    val listState = rememberLazyListState()
+    val heroScroll = rememberAboutHeroScrollState()
     val overscrollEffect = rememberCouiOverscrollEffect()
-    var heroHeightPx by remember { mutableIntStateOf(0) }
-    val scrollProgress by remember {
-        derivedStateOf {
-            if (heroHeightPx <= 0) {
-                0f
-            } else {
-                val index = listState.firstVisibleItemIndex
-                val offset = listState.firstVisibleItemScrollOffset
-                if (index > 0) 1f else (offset.toFloat() / heroHeightPx).coerceIn(0f, 1f)
-            }
-        }
-    }
-    val collapseProgress by remember {
-        derivedStateOf { ((scrollProgress - 0.80f) / 0.20f).coerceIn(0f, 1f) }
-    }
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -92,7 +71,7 @@ internal fun CouiAboutScreen(
                 title = {
                     CouiTopBarTitle(
                         text = stringResource(R.string.about_title),
-                        modifier = Modifier.graphicsLayer { alpha = collapseProgress },
+                        modifier = Modifier.graphicsLayer { alpha = heroScroll.collapseProgress },
                     )
                 },
                 navigationIcon = {
@@ -110,7 +89,7 @@ internal fun CouiAboutScreen(
         Box(Modifier.fillMaxSize()) {
             CouiAboutHero(
                 versionName = versionName,
-                scrollProgress = { scrollProgress },
+                scrollProgress = { heroScroll.scrollProgress },
                 modifier =
                     Modifier.widthIn(max = 720.dp)
                         .fillMaxWidth()
@@ -123,14 +102,14 @@ internal fun CouiAboutScreen(
                         .fillMaxSize()
                         .align(Alignment.TopCenter)
                         .consumeWindowInsets(padding),
-                state = listState,
+                state = heroScroll.listState,
                 contentPadding = padding,
                 overscrollEffect = overscrollEffect,
             ) {
                 item(key = "heroSpacer") {
                     Spacer(
                         Modifier.fillMaxWidth().height(AboutHeroHeight).onSizeChanged {
-                            heroHeightPx = it.height
+                            heroScroll.heroHeightPx = it.height
                         },
                     )
                 }
@@ -155,18 +134,11 @@ internal fun CouiAboutScreen(
                             CouiNavigationItemRow(
                                 title = stringResource(R.string.about_check_update),
                                 summary =
-                                    when {
-                                        updateCheckInProgress ->
-                                            stringResource(R.string.about_check_update_checking)
-                                        updateInfo != null ->
-                                            stringResource(
-                                                R.string.about_check_update_available,
-                                                updateInfo.versionName,
-                                            )
-                                        updateChecked ->
-                                            stringResource(R.string.about_check_update_latest)
-                                        else -> stringResource(R.string.about_check_update_summary)
-                                    },
+                                    updateCheckSummary(
+                                        updateInfo = updateInfo,
+                                        updateCheckInProgress = updateCheckInProgress,
+                                        updateChecked = updateChecked,
+                                    ),
                                 onClick = onCheckForUpdate,
                                 position = CouiGroupPosition.Last,
                             )
@@ -194,58 +166,29 @@ private fun CouiAboutHero(
         Image(
             painter = painterResource(R.drawable.ic_launcher_foreground),
             contentDescription = stringResource(R.string.app_name),
-            modifier =
-                Modifier.size(156.dp).graphicsLayer {
-                    val progress = ((scrollProgress() - 0.35f) / 0.15f).coerceIn(0f, 1f)
-                    alpha = 1f - progress
-                    scaleX = 1f - progress * 0.05f
-                    scaleY = 1f - progress * 0.05f
-                },
+            modifier = Modifier.size(156.dp).aboutHeroFadeScale(scrollProgress, 0.35f),
         )
         Spacer(Modifier.height(8.dp))
-        Box(
-            modifier =
-                Modifier.graphicsLayer {
-                    val progress = ((scrollProgress() - 0.20f) / 0.15f).coerceIn(0f, 1f)
-                    alpha = 1f - progress
-                    scaleX = 1f - progress * 0.05f
-                    scaleY = 1f - progress * 0.05f
-                },
-        ) {
-            Text(
-                text = stringResource(R.string.app_name),
-                kind = CouiTextKind.HomeTitle,
-                color = colors.title,
-            )
-        }
+        Text(
+            text = stringResource(R.string.app_name),
+            kind = CouiTextKind.HomeTitle,
+            color = colors.title,
+            modifier = Modifier.aboutHeroFadeScale(scrollProgress, 0.20f),
+        )
         Spacer(Modifier.height(5.dp))
-        Box(
-            modifier =
-                Modifier.graphicsLayer {
-                    val progress = ((scrollProgress() - 0.05f) / 0.15f).coerceIn(0f, 1f)
-                    alpha = 1f - progress
-                    scaleX = 1f - progress * 0.05f
-                    scaleY = 1f - progress * 0.05f
-                },
-        ) {
-            Text(
-                text = stringResource(R.string.version_text, versionName),
-                kind = CouiTextKind.ItemSummary,
-                color = colors.summary,
-            )
-        }
+        Text(
+            text = stringResource(R.string.version_text, versionName),
+            kind = CouiTextKind.ItemSummary,
+            color = colors.summary,
+            modifier = Modifier.aboutHeroFadeScale(scrollProgress, 0.05f),
+        )
     }
 }
 
 @Composable
 internal fun CouiOpenSourceLicensesScreen(onBack: () -> Unit) {
-    val context = LocalContext.current
-    val libraries by
-        produceState<List<Library>>(initialValue = emptyList(), context) {
-            value = context.loadOpenSourceLibraries()
-        }
+    val libraries = rememberOpenSourceLibraries()
     val colors = CouiPageDefaults.themeColors()
-    val listState = rememberLazyListState()
     val scrollBehavior = CouiTopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val density = LocalDensity.current
     val overscrollEffect = rememberCouiOverscrollEffect()
@@ -280,7 +223,6 @@ internal fun CouiOpenSourceLicensesScreen(onBack: () -> Unit) {
                         .fillMaxSize()
                         .align(Alignment.TopCenter)
                         .consumeWindowInsets(insets),
-                state = listState,
                 contentPadding = contentPadding,
                 overscrollEffect = overscrollEffect,
             ) {
@@ -309,26 +251,24 @@ private fun CouiLicenseItemContent(library: Library) {
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(Modifier.weight(1f)) {
-                Text(
-                    text = library.name,
-                    kind = CouiTextKind.ItemTitle,
-                    color = colors.title,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+            Text(
+                text = library.name,
+                modifier = Modifier.weight(1f),
+                kind = CouiTextKind.ItemTitle,
+                color = colors.title,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
             library.artifactVersion
                 ?.takeIf { it.isNotBlank() }
                 ?.let { version ->
-                    Box(Modifier.padding(start = 12.dp)) {
-                        Text(
-                            text = version,
-                            kind = CouiTextKind.ItemValue,
-                            color = colors.summary,
-                            maxLines = 1,
-                        )
-                    }
+                    Text(
+                        text = version,
+                        modifier = Modifier.padding(start = 12.dp),
+                        kind = CouiTextKind.ItemValue,
+                        color = colors.summary,
+                        maxLines = 1,
+                    )
                 }
         }
         Text(

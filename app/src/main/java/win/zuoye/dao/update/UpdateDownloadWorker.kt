@@ -70,21 +70,20 @@ class UpdateDownloadWorker(
             )
         return try {
             trySetForeground(progress = null)
-            // 按 5% 节流（首帧与 100% 除外），减少通知与 WorkManager DB 写入。
+            // 按 5% 节流（首帧与 100% 除外），减少前台通知刷新频率。
             var lastReported = -1
             val apk =
                 AppUpdater.downloadApk(applicationContext, update) { progress ->
                     val value = progress ?: -1
                     if (value < 0 || value == 100 || value - lastReported >= 5) {
                         lastReported = value
-                        setProgress(workDataOf(KEY_PROGRESS to value))
                         trySetForeground(progress)
                         UpdateDownloadStore.running(progress)
                     }
                 }
             UpdateDownloadStore.record(applicationContext, apk)
             showDownloadComplete(version, apk)
-            Result.success(workDataOf(KEY_OUTPUT_PATH to apk.absolutePath))
+            Result.success()
         } catch (error: CancellationException) {
             throw error
         } catch (_: Exception) {
@@ -154,7 +153,6 @@ class UpdateDownloadWorker(
     }
 
     private fun showDownloadComplete(version: String, apk: File) {
-        ensureNotificationChannels()
         val installIntent =
             Intent(applicationContext, MainActivity::class.java).apply {
                 action = ACTION_CONFIRM_UPDATE_INSTALL
@@ -171,43 +169,44 @@ class UpdateDownloadWorker(
                 installIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
-        notificationManager?.notify(
-            NOTIFICATION_ID_RESULT,
-            NotificationCompat.Builder(applicationContext, CHANNEL_RESULT)
-                .setSmallIcon(R.drawable.ic_launcher_monochrome)
-                .setContentTitle(
-                    applicationContext.getString(R.string.update_notification_complete_title),
-                )
-                .setContentText(
-                    applicationContext.getString(R.string.update_notification_complete, version),
-                )
-                .setContentIntent(pendingIntent)
-                .setAutoCancel(true)
-                .setCategory(NotificationCompat.CATEGORY_STATUS)
-                .build(),
+        notifyResult(
+            title = applicationContext.getString(R.string.update_notification_complete_title),
+            text = applicationContext.getString(R.string.update_notification_complete, version),
+            category = NotificationCompat.CATEGORY_STATUS,
+            contentIntent = pendingIntent,
         )
     }
 
     private fun showDownloadFailed() {
+        notifyResult(
+            title = applicationContext.getString(R.string.update_notification_failed_title),
+            text = applicationContext.getString(R.string.update_download_failed),
+            category = NotificationCompat.CATEGORY_ERROR,
+        )
+    }
+
+    private fun notifyResult(
+        title: String,
+        text: String,
+        category: String,
+        contentIntent: PendingIntent? = null,
+    ) {
         ensureNotificationChannels()
         notificationManager?.notify(
             NOTIFICATION_ID_RESULT,
             NotificationCompat.Builder(applicationContext, CHANNEL_RESULT)
                 .setSmallIcon(R.drawable.ic_launcher_monochrome)
-                .setContentTitle(
-                    applicationContext.getString(R.string.update_notification_failed_title),
-                )
-                .setContentText(applicationContext.getString(R.string.update_download_failed))
+                .setContentTitle(title)
+                .setContentText(text)
+                .apply { contentIntent?.let(::setContentIntent) }
                 .setAutoCancel(true)
-                .setCategory(NotificationCompat.CATEGORY_ERROR)
+                .setCategory(category)
                 .build(),
         )
     }
 
     private val notificationManager: NotificationManager?
         get() = applicationContext.getSystemService(NotificationManager::class.java)
-
-    @Volatile private var channelsReady = false
 
     private fun ensureNotificationChannels() {
         if (channelsReady || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -229,15 +228,14 @@ class UpdateDownloadWorker(
     }
 
     companion object {
-        const val UNIQUE_WORK_NAME = "app-update-download"
+        internal const val UNIQUE_WORK_NAME = "app-update-download"
         const val ACTION_CONFIRM_UPDATE_INSTALL = "win.zuoye.dao.action.CONFIRM_UPDATE_INSTALL"
         const val EXTRA_APK_PATH = "apk_path"
-        const val KEY_VERSION = "version"
-        const val KEY_URL = "url"
-        const val KEY_SHA256 = "sha256"
-        const val KEY_PROGRESS = "progress"
-        const val KEY_OUTPUT_PATH = "output_path"
+        internal const val KEY_VERSION = "version"
+        internal const val KEY_URL = "url"
+        internal const val KEY_SHA256 = "sha256"
 
+        @Volatile private var channelsReady = false
         private const val CHANNEL_DOWNLOAD = "update_download"
         private const val CHANNEL_RESULT = "update_result"
         private const val NOTIFICATION_ID_PROGRESS = 10_001

@@ -23,8 +23,6 @@ object LegalHolidays {
         val isNameDay: Boolean = false,
     )
 
-    fun of(epochDay: Long): HolidayDay? = of(Ymd.fromEpochDay(epochDay))
-
     fun of(date: Ymd): HolidayDay? {
         val solar = SolarDay.fromYmd(date.year, date.month, date.day)
         val holiday = solar.getLegalHoliday() ?: return null
@@ -48,24 +46,23 @@ object LegalHolidays {
         return HolidayDay(
             name = name,
             isMakeupWorkday = isWork,
-            isNameDay = !isWork && isHolidayNameDay(solar, rawName),
+            isNameDay = !isWork && isHolidayNameDay(solar, name),
         )
     }
 
     private fun isMidAutumn(solar: SolarDay): Boolean =
         solar.getLunarDay().let { it.month == 8 && it.day == 15 }
 
-    private fun isHolidayNameDay(solar: SolarDay, rawName: String): Boolean =
-        when (rawName) {
-            "元旦" -> solar.month == 1 && solar.day == 1
-            "春节" -> solar.getLunarDay().let { it.month == 1 && it.day == 1 }
-            "清明节" ->
+    private fun isHolidayNameDay(solar: SolarDay, name: HolidayName): Boolean =
+        when (name) {
+            HolidayName.NEW_YEAR -> solar.month == 1 && solar.day == 1
+            HolidayName.SPRING_FESTIVAL -> solar.getLunarDay().let { it.month == 1 && it.day == 1 }
+            HolidayName.QINGMING ->
                 solar.getTermDay().let { it.dayIndex == 0 && it.getSolarTerm().getName() == "清明" }
-            "劳动节" -> solar.month == 5 && solar.day == 1
-            "端午节" -> solar.getLunarDay().let { it.month == 5 && it.day == 5 }
-            "中秋节" -> isMidAutumn(solar)
-            "国庆节" -> solar.month == 10 && solar.day == 1
-            else -> false
+            HolidayName.LABOR_DAY -> solar.month == 5 && solar.day == 1
+            HolidayName.DRAGON_BOAT -> solar.getLunarDay().let { it.month == 5 && it.day == 5 }
+            HolidayName.MID_AUTUMN -> isMidAutumn(solar)
+            HolidayName.NATIONAL_DAY -> solar.month == 10 && solar.day == 1
         }
 
     private fun String.toHolidayName(): HolidayName? =

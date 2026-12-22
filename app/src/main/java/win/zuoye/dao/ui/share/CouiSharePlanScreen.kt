@@ -1,6 +1,5 @@
 package win.zuoye.dao.ui.share
 
-import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -19,16 +18,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -51,8 +45,6 @@ import com.itos.coui.text.Text
 import com.itos.coui.theme.CouiTheme
 import com.itos.coui.topappbar.TopAppBar
 import win.zuoye.dao.R
-import win.zuoye.dao.data.PlanDocument
-import win.zuoye.dao.share.ShareUtils
 import win.zuoye.dao.ui.coui.CouiGroupPosition
 import win.zuoye.dao.ui.coui.CouiIcon
 import win.zuoye.dao.ui.coui.CouiLeadingIcon
@@ -66,18 +58,13 @@ import win.zuoye.dao.ui.coui.couiItemMinHeight
 
 @Composable
 internal fun CouiSharePlanScreen(
-    doc: PlanDocument,
+    isEmpty: Boolean,
+    state: SharePlanState,
     onBack: () -> Unit,
+    onSelectScheme: (Long) -> Unit,
+    onCopyClipboard: () -> Unit,
+    onSystemShare: () -> Unit,
 ) {
-    val context = LocalContext.current
-    KeepFullScreenBrightness()
-    val appName = stringResource(R.string.app_name)
-    val copiedMessage = stringResource(R.string.copied_plan)
-    val shareSubject = stringResource(R.string.share_subject, appName)
-    var selectedSchemeId by rememberSaveable {
-        mutableStateOf(doc.activeSchemeId ?: doc.schemes.firstOrNull()?.id)
-    }
-    val state = rememberSharePlanState(doc, selectedSchemeId, shareSubject)
     val colors = CouiPageDefaults.themeColors()
     val dark = CouiTheme.isDark
     val overscrollEffect = rememberCouiOverscrollEffect()
@@ -111,16 +98,15 @@ internal fun CouiSharePlanScreen(
                 contentPadding = padding,
                 overscrollEffect = overscrollEffect,
             ) {
-                if (doc.schemes.isEmpty()) {
+                if (isEmpty) {
                     item(key = "empty_spacer") { Spacer(Modifier.height(24.dp)) }
                     item(key = "empty_message") {
-                        Box(Modifier.padding(horizontal = 24.dp)) {
-                            Text(
-                                text = stringResource(R.string.share_empty),
-                                kind = CouiTextKind.ItemSummary,
-                                color = colors.summary,
-                            )
-                        }
+                        Text(
+                            text = stringResource(R.string.share_empty),
+                            modifier = Modifier.padding(horizontal = 24.dp),
+                            kind = CouiTextKind.ItemSummary,
+                            color = colors.summary,
+                        )
                     }
                 } else {
                     item(key = "select_plan") {
@@ -148,7 +134,7 @@ internal fun CouiSharePlanScreen(
                                                     interactionSource = interactionSource,
                                                     indication = null,
                                                     role = Role.RadioButton,
-                                                    onClick = { selectedSchemeId = scheme.id },
+                                                    onClick = { onSelectScheme(scheme.id) },
                                                 ),
                                         summary = {
                                             Text(
@@ -241,12 +227,7 @@ internal fun CouiSharePlanScreen(
                                     )
                                 },
                                 enabled = shareEnabled,
-                                onClick = {
-                                    val text = state.shareText ?: return@CouiNavigationItemRow
-                                    context.copyToClipboard(text)
-                                    Toast.makeText(context, copiedMessage, Toast.LENGTH_SHORT)
-                                        .show()
-                                },
+                                onClick = onCopyClipboard,
                                 position = CouiGroupPosition.First,
                             )
                             Divider(startIndent = couiIconDividerIndent)
@@ -260,10 +241,7 @@ internal fun CouiSharePlanScreen(
                                     )
                                 },
                                 enabled = shareEnabled,
-                                onClick = {
-                                    val text = state.shareText ?: return@CouiNavigationItemRow
-                                    ShareUtils.shareText(context, shareSubject, text)
-                                },
+                                onClick = onSystemShare,
                                 position = CouiGroupPosition.Last,
                             )
                         }

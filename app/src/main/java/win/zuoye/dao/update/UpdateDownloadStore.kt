@@ -7,7 +7,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** 应用内更新下载状态。 */
 sealed interface UpdateDownloadState {
     data object Idle : UpdateDownloadState
 

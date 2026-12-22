@@ -86,6 +86,7 @@ import kotlin.math.abs
 import kotlin.math.sqrt
 import win.zuoye.dao.R
 import win.zuoye.dao.ui.theme.MainBarActionStates
+import win.zuoye.dao.ui.theme.WideScreenBreakpoint
 
 private const val HOME_TAB_INDEX = 0
 private const val CONFIG_TAB_INDEX = 1
@@ -155,7 +156,7 @@ fun CouiMainTabsShell(
 
     val colors = CouiPageDefaults.themeColors()
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val useNavigationRail = maxWidth >= 600.dp
+        val useNavigationRail = maxWidth >= WideScreenBreakpoint
         if (useNavigationRail) {
             Row(Modifier.fillMaxSize().background(colors.background)) {
                 CouiMainNavigationRail(

@@ -10,6 +10,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import com.itos.coui.layout.CouiPageDefaults
 import com.itos.coui.menu.ProvideCouiMenuBackdrop
 import com.itos.coui.theme.CouiTheme
@@ -20,6 +21,18 @@ import win.zuoye.dao.data.ThemeMode
 import win.zuoye.dao.data.UiStyle
 
 val LocalUiStyle = staticCompositionLocalOf { UiStyle.MIUIX }
+
+/** 紧凑屏/宽屏导航栏与居中弹窗断点。 */
+internal val WideScreenBreakpoint = 600.dp
+
+/** 首页单栏/双栏断点。 */
+internal val TwoPaneBreakpoint = 720.dp
+
+/** 宽屏单列正文最大宽度。 */
+internal val ContentMaxWidth = 720.dp
+
+/** 首页双栏右侧排班详情栏最大宽度。 */
+internal val SummaryPaneMaxWidth = 420.dp
 
 /** COUI-Kit 要求 Android 12（API 31）及以上设备；低版本始终保持 Miuix。 */
 fun isCouiSupported(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S

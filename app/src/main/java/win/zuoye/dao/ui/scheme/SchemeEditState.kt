@@ -41,16 +41,20 @@ import win.zuoye.dao.ui.components.TemplateEditorDialog
 import win.zuoye.dao.ui.components.rememberFabVisible
 
 internal fun isValidPositiveTwoDigitCount(text: String): Boolean =
-    text.toIntOrNull()?.let { it in 1..99 } == true
+    text.toIntOrNull()?.let { it in Scheme.VALID_COUNT_RANGE } == true
 
 @Composable
 internal fun cycleDaysText(cycleDays: Int): String =
-    cycleDays.takeIf { it in 1..99 }?.let { pluralStringResource(R.plurals.days_count, it, it) }
+    cycleDays
+        .takeIf { it in Scheme.VALID_COUNT_RANGE }
+        ?.let { pluralStringResource(R.plurals.days_count, it, it) }
         ?: stringResource(R.string.status_not_set)
 
 @Composable
 internal fun groupCountText(count: Int): String =
-    count.takeIf { it in 1..99 }?.let { pluralStringResource(R.plurals.groups_count, it, it) }
+    count
+        .takeIf { it in Scheme.VALID_COUNT_RANGE }
+        ?.let { pluralStringResource(R.plurals.groups_count, it, it) }
         ?: stringResource(R.string.status_not_set)
 
 @Stable
@@ -170,7 +174,7 @@ internal class SchemeEditController(
             when (tabIndex) {
                 0 -> draftDocument.templates.isNotEmpty()
                 1 ->
-                    draftScheme.cycleDays in 1..99 &&
+                    draftScheme.cycleDays in Scheme.VALID_COUNT_RANGE &&
                         draftScheme.dayTemplateIds.size == draftScheme.cycleDays &&
                         draftScheme.dayTemplateIds.all { id ->
                             draftDocument.templates.any { it.id == id }
@@ -221,7 +225,7 @@ internal class SchemeEditController(
     }
 
     fun updateCycle(input: String) {
-        val days = input.toIntOrNull()?.takeIf { it in 1..99 } ?: return
+        val days = input.toIntOrNull()?.takeIf { it in Scheme.VALID_COUNT_RANGE } ?: return
         updateScheme { current ->
             current.copy(
                 cycleDays = days,
@@ -233,7 +237,7 @@ internal class SchemeEditController(
     }
 
     fun updateGroupCount(input: String) {
-        val count = input.toIntOrNull()?.takeIf { it in 1..99 } ?: return
+        val count = input.toIntOrNull()?.takeIf { it in Scheme.VALID_COUNT_RANGE } ?: return
         updateScheme { current ->
             val existing = current.groups
             val newIds = draftDocument.idSource()

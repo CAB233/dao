@@ -5,12 +5,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 
+internal val DarkInk = Color(0xFF1C1B1F)
+
 /** 节假日角标数据色（休=放假日绿、班=调休上班橙），与主题色无关 */
 object HolidayPalette {
     val restBadge = Color(0xFF34A853)
     val restOnBadge = Color.White
     val makeupBadge = Color(0xFFF9A825)
-    val makeupOnBadge = Color(0xFF1C1B1F)
+    val makeupOnBadge = DarkInk
 }
 
 @Immutable internal data class StatusCardTone(val background: Color, val icon: Color)

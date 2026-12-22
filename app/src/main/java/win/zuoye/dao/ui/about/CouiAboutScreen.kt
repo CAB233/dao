@@ -46,6 +46,7 @@ import win.zuoye.dao.ui.coui.CouiIcon
 import win.zuoye.dao.ui.coui.CouiNavigationItemRow
 import win.zuoye.dao.ui.coui.CouiTopBarIconButton
 import win.zuoye.dao.ui.coui.CouiTopBarTitle
+import win.zuoye.dao.ui.theme.ContentMaxWidth
 import win.zuoye.dao.update.UpdateInfo
 
 @Composable
@@ -79,7 +80,7 @@ internal fun CouiAboutScreen(
                         CouiIcon(
                             imageVector = CouiIcons.Outlined.Back,
                             contentDescription = stringResource(R.string.action_back),
-                            modifier = Modifier.size(24.dp),
+                            modifier = Modifier.size(CouiPageDefaults.iconSize),
                         )
                     }
                 },
@@ -91,14 +92,14 @@ internal fun CouiAboutScreen(
                 versionName = versionName,
                 scrollProgress = { heroScroll.scrollProgress },
                 modifier =
-                    Modifier.widthIn(max = 720.dp)
+                    Modifier.widthIn(max = ContentMaxWidth)
                         .fillMaxWidth()
                         .align(Alignment.TopCenter)
                         .padding(top = padding.calculateTopPadding()),
             )
             LazyColumn(
                 modifier =
-                    Modifier.widthIn(max = 720.dp)
+                    Modifier.widthIn(max = ContentMaxWidth)
                         .fillMaxSize()
                         .align(Alignment.TopCenter)
                         .consumeWindowInsets(padding),
@@ -205,7 +206,7 @@ internal fun CouiOpenSourceLicensesScreen(onBack: () -> Unit) {
                         CouiIcon(
                             imageVector = CouiIcons.Outlined.Back,
                             contentDescription = stringResource(R.string.action_back),
-                            modifier = Modifier.size(24.dp),
+                            modifier = Modifier.size(CouiPageDefaults.iconSize),
                         )
                     }
                 },
@@ -219,7 +220,7 @@ internal fun CouiOpenSourceLicensesScreen(onBack: () -> Unit) {
         Box(Modifier.fillMaxSize()) {
             LazyColumn(
                 modifier =
-                    Modifier.widthIn(max = 720.dp)
+                    Modifier.widthIn(max = ContentMaxWidth)
                         .fillMaxSize()
                         .align(Alignment.TopCenter)
                         .consumeWindowInsets(insets),

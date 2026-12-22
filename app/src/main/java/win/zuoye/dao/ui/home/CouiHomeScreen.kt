@@ -34,7 +34,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
@@ -51,6 +50,7 @@ import androidx.compose.ui.unit.sp
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Share2
 import com.itos.coui.effect.couiButtonFeedback
+import com.itos.coui.floatingactionbutton.CouiFabDefaults
 import com.itos.coui.layout.CouiPageDefaults
 import com.itos.coui.layout.Group
 import com.itos.coui.layout.Scaffold
@@ -86,6 +86,8 @@ import win.zuoye.dao.ui.coui.LocalCouiMainRightActions
 import win.zuoye.dao.ui.coui.plusBottom
 import win.zuoye.dao.ui.scheme.DefaultGroupDialog
 import win.zuoye.dao.ui.theme.BindMainBarAction
+import win.zuoye.dao.ui.theme.SummaryPaneMaxWidth
+import win.zuoye.dao.ui.theme.TwoPaneBreakpoint
 
 @Composable
 internal fun CouiHomeScreen(
@@ -132,7 +134,8 @@ internal fun CouiHomeScreen(
                     visible = state.showTodayAction,
                     onClick = state.onTodayClick,
                 ) {
-                    val fabTextColor = LocalCouiContentColor.current.takeOrElse { Color.White }
+                    val fabTextColor =
+                        LocalCouiContentColor.current.takeOrElse { CouiFabDefaults.contentColor }
                     BasicText(
                         text = stringResource(R.string.today_short),
                         style =
@@ -163,7 +166,7 @@ internal fun CouiHomeScreen(
                     modifier = modifier,
                 )
             }
-            val summaryPane: @Composable (Modifier, Boolean) -> Unit = { modifier, isWide ->
+            val summaryPane: @Composable (Modifier) -> Unit = { modifier ->
                 CouiHomeSummaryPane(
                     doc = doc,
                     roster = state.roster,
@@ -171,12 +174,11 @@ internal fun CouiHomeScreen(
                     date = state.scheduleDate,
                     weekdays = state.strings.weekdays,
                     showHolidays = state.showHolidays,
-                    isWide = isWide,
                     modifier = modifier,
                 )
             }
 
-            if (maxWidth >= 720.dp) {
+            if (maxWidth >= TwoPaneBreakpoint) {
                 val topPadding = contentPadding.calculateTopPadding()
                 val bottomPadding = contentPadding.calculateBottomPadding()
                 val startPadding = contentPadding.calculateStartPadding(layoutDirection)
@@ -194,7 +196,7 @@ internal fun CouiHomeScreen(
                     )
                     summaryPane(
                         Modifier.weight(1f)
-                            .widthIn(max = 420.dp)
+                            .widthIn(max = SummaryPaneMaxWidth)
                             .fillMaxHeight()
                             .couiVerticalScroll(state.summaryScrollState)
                             .padding(
@@ -202,7 +204,6 @@ internal fun CouiHomeScreen(
                                 end = endPadding,
                                 bottom = bottomPadding,
                             ),
-                        true,
                     )
                 }
             } else {
@@ -213,7 +214,7 @@ internal fun CouiHomeScreen(
                         .consumeWindowInsets(insets),
                 ) {
                     calendarPane(Modifier)
-                    summaryPane(Modifier, false)
+                    summaryPane(Modifier)
                 }
             }
         }
@@ -231,7 +232,7 @@ private fun CouiHomeCalendarPane(
     val pageColors = CouiPageDefaults.themeColors()
     val dark = CouiTheme.isDark
     val accent = CouiTheme.colorScheme.accent
-    val onAccent = remember(accent) { if (accent.luminance() > 0.6f) Color.Black else Color.White }
+    val onAccent = CouiTheme.colorScheme.onAccent
     val gridColors =
         remember(pageColors.title, accent, onAccent, pageColors.summary, dark) {
             GridColors(
@@ -253,7 +254,6 @@ private fun CouiHomeCalendarPane(
             onClick = onOpenPlan,
             onDefaultGroupChange = onDefaultGroupChange,
         )
-        Spacer(Modifier.height(4.dp))
         Group(colors = pageColors) {
             Column(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 8.dp)) {
                 BasicText(
@@ -265,7 +265,12 @@ private fun CouiHomeCalendarPane(
                             color = pageColors.title,
                         ),
                     modifier =
-                        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 10.dp),
+                        Modifier.fillMaxWidth()
+                            .padding(
+                                start = CouiPageDefaults.rowPadding,
+                                end = CouiPageDefaults.rowPadding,
+                                bottom = 10.dp,
+                            ),
                     maxLines = 1,
                 )
                 MonthPager(
@@ -307,11 +312,9 @@ private fun CouiHomeSummaryPane(
     date: Ymd,
     weekdays: ImmutableList<String>,
     showHolidays: Boolean,
-    isWide: Boolean,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier) {
-        Spacer(Modifier.height(if (isWide) 4.dp else 12.dp))
         CouiGroupsScheduleCard(
             doc = doc,
             roster = roster,
@@ -337,7 +340,10 @@ private fun CouiGroupsScheduleCard(
     val meta = rememberScheduleCardMeta(doc, date, showHolidays)
 
     Group(colors = pageColors) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp)) {
+        Column(
+            Modifier.fillMaxWidth()
+                .padding(horizontal = CouiPageDefaults.rowPadding, vertical = 14.dp),
+        ) {
             BasicText(
                 text = scheduleCardTitle(date = date, today = today, weekdays = weekdays),
                 style =
@@ -467,7 +473,7 @@ private fun CouiRosterStatusCard(
     val pageColors = CouiPageDefaults.themeColors()
     val controlAccent = CouiTheme.colorScheme.controlAccent
     val onSurface = CouiTheme.colorScheme.onSurface
-    val cardShape = remember { CouiShape(16.dp) }
+    val cardShape = CouiPageDefaults.shape
     val interactionSource = remember { MutableInteractionSource() }
     val pillBackground =
         remember(pageColors.card, onSurface, dark) {
@@ -494,8 +500,11 @@ private fun CouiRosterStatusCard(
     Box(
         modifier =
             Modifier.fillMaxWidth()
-                .padding(horizontal = CouiPageDefaults.horizontalMargin)
-                .padding(top = 4.dp, bottom = 8.dp)
+                .padding(
+                    start = CouiPageDefaults.horizontalMargin,
+                    top = CouiPageDefaults.groupSpacing,
+                    end = CouiPageDefaults.horizontalMargin,
+                )
                 .clip(cardShape)
                 .background(pageColors.card, cardShape)
                 .couiButtonFeedback(
@@ -519,7 +528,7 @@ private fun CouiRosterStatusCard(
                     },
                 ),
     ) {
-        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+        Column(Modifier.fillMaxWidth().padding(CouiPageDefaults.rowPadding)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -536,7 +545,7 @@ private fun CouiRosterStatusCard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Spacer(Modifier.height(2.dp))
+                    Spacer(Modifier.height(CouiPageDefaults.summarySpacing))
                     Text(
                         text = subtitleText,
                         kind = CouiTextKind.ItemSummary,
@@ -623,12 +632,8 @@ private fun CouiStatusProgressBar(
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         val renderer = remember { runCatching { CouiConicProgressRenderer() }.getOrNull() }
         if (renderer != null) {
-            val labelStyle =
-                CouiProgressBarDefaults.textStyle(
-                    CouiProgressBarDefaults.textColor(dark = dark),
-                )
             ProgressBar(
-                modifier = Modifier.fillMaxWidth().height(28.dp),
+                modifier = Modifier.fillMaxWidth(),
                 progress = safeProgress,
                 playing = playing,
                 onSeek = null,
@@ -637,7 +642,6 @@ private fun CouiStatusProgressBar(
                 dark = dark,
                 color = color,
                 trackColor = trackColor,
-                textStyle = labelStyle,
                 elapsedText = { leftLabel },
                 durationText = rightLabel,
             )
@@ -649,7 +653,7 @@ private fun CouiStatusProgressBar(
         Box(
             modifier =
                 Modifier.fillMaxWidth()
-                    .height(6.dp)
+                    .height(CouiProgressBarDefaults.thickness)
                     .clip(CouiCapsuleShape)
                     .background(trackColor, CouiCapsuleShape),
         ) {
@@ -662,18 +666,13 @@ private fun CouiStatusProgressBar(
                 )
             }
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(CouiProgressBarDefaults.labelGap))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val fallbackStyle =
-                LocalCouiTextStyle.current.merge(
-                    fontSize = 11.sp,
-                    color = summaryColor,
-                    fontFeatureSettings = "tnum",
-                )
+            val fallbackStyle = CouiProgressBarDefaults.textStyle(summaryColor)
             BasicText(
                 text = leftLabel,
                 style = fallbackStyle,

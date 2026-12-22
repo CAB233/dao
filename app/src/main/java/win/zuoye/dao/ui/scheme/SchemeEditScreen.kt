@@ -59,7 +59,6 @@ import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.ImmutableList
 import top.yukonga.miuix.kmp.basic.BasicComponent
@@ -102,13 +101,13 @@ import win.zuoye.dao.data.defaultGroup
 import win.zuoye.dao.ui.components.CornerFab
 import win.zuoye.dao.ui.components.DialogActions
 import win.zuoye.dao.ui.components.rememberRetainedWhileHidden
+import win.zuoye.dao.ui.theme.ContentMaxWidth
 import win.zuoye.dao.ui.theme.LocalPageBackdrop
 import win.zuoye.dao.ui.theme.LocalUiStyle
 import win.zuoye.dao.ui.theme.MiuixSymbolIcon
 import win.zuoye.dao.ui.theme.optionalLayerBackdrop
 import win.zuoye.dao.ui.theme.rememberPageLayerBackdrop
 
-private val PICKER_ITEM_HEIGHT = 48.dp
 private val SchemeCardModifier =
     Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)
 
@@ -200,7 +199,7 @@ fun SchemeEditScreen(
                 ),
         ) {
             Column(
-                Modifier.widthIn(max = 760.dp)
+                Modifier.widthIn(max = ContentMaxWidth)
                     .fillMaxSize()
                     .align(Alignment.TopCenter)
                     .padding(
@@ -824,7 +823,6 @@ internal fun AnchorDialog(
                     range = 1..12,
                     wrapAround = true,
                     label = { it.toString() },
-                    itemHeight = PICKER_ITEM_HEIGHT,
                     modifier = Modifier.weight(1f),
                 )
                 NumberPicker(
@@ -833,7 +831,6 @@ internal fun AnchorDialog(
                     range = 1..maxDay,
                     wrapAround = true,
                     label = { it.toString() },
-                    itemHeight = PICKER_ITEM_HEIGHT,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -874,10 +871,9 @@ private fun NumberInputDialog(
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 inputTransformation = {
                     val original = asCharSequence().toString()
-                    val filtered = original.filter { it.isDigit() }.take(2)
+                    val filtered = original.filter { it.isDigit() }.take(Scheme.MAX_COUNT_DIGITS)
                     if (filtered != original) replace(0, length, filtered)
                 },
-                insideMargin = DpSize(TextFieldDefaults.InsideMargin.width, 26.dp),
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(12.dp))

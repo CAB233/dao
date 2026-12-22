@@ -199,7 +199,7 @@ object PlanShareCodec {
             schemes.size <= MAX_SCHEMES &&
             (active == null || active in schemes.indices) &&
             schemes.all {
-                it.cycleDays in 1..99 &&
+                it.cycleDays in Scheme.VALID_COUNT_RANGE &&
                     it.days.size == it.cycleDays &&
                     it.groups.size in 1..MAX_GROUPS_PER_SCHEME &&
                     it.defaultGroup in it.groups.indices
@@ -212,7 +212,9 @@ object PlanShareCodec {
         if (templateIdSet.size != templates.size) return false
         if (
             templates.any {
-                !validName(it.name) || it.startMinute !in 0..1439 || it.endMinute !in 0..1439
+                !validName(it.name) ||
+                    it.startMinute !in 0..ShiftTemplate.MAX_MINUTE_OF_DAY ||
+                    it.endMinute !in 0..ShiftTemplate.MAX_MINUTE_OF_DAY
             }
         ) {
             return false
@@ -223,7 +225,7 @@ object PlanShareCodec {
         return schemes.all { scheme ->
             val groupIdSet = scheme.groups.mapTo(HashSet(scheme.groups.size)) { it.id }
             validName(scheme.name) &&
-                scheme.cycleDays in 1..99 &&
+                scheme.cycleDays in Scheme.VALID_COUNT_RANGE &&
                 scheme.dayTemplateIds.size == scheme.cycleDays &&
                 scheme.dayTemplateIds.all { it in templateIdSet } &&
                 scheme.groups.size in 1..MAX_GROUPS_PER_SCHEME &&

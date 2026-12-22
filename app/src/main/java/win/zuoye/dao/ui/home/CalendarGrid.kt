@@ -50,9 +50,8 @@ import win.zuoye.dao.ui.faded
 import win.zuoye.dao.ui.shiftPillBackgroundColor
 import win.zuoye.dao.ui.shiftPillTextColor
 
-/** 可浏览的月份范围：2000-01 .. 2100-12 */
-internal const val BASE_YEAR = 2000
-internal const val MONTH_COUNT = 101 * 12
+internal const val BASE_YEAR = Ymd.MIN_BROWSE_YEAR
+internal const val MONTH_COUNT = (Ymd.MAX_BROWSE_YEAR - Ymd.MIN_BROWSE_YEAR + 1) * 12
 internal const val OUT_OF_MONTH_FADE = 0.35f
 
 internal val CELL_RADIUS = 8.dp

@@ -264,7 +264,6 @@ private fun TimePicker(
             range = 0..23,
             wrapAround = true,
             label = ::formatTwoDigits,
-            itemHeight = 48.dp,
             modifier = Modifier.weight(1f),
         )
         Text(":", color = MiuixTheme.colorScheme.onSurface)
@@ -274,7 +273,6 @@ private fun TimePicker(
             range = 0..59,
             wrapAround = true,
             label = ::formatTwoDigits,
-            itemHeight = 48.dp,
             modifier = Modifier.weight(1f),
         )
     }

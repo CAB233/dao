@@ -91,6 +91,7 @@ import win.zuoye.dao.ui.coui.couiDialogPlacement
 import win.zuoye.dao.ui.coui.couiErrorColor
 import win.zuoye.dao.ui.coui.couiGroupPosition
 import win.zuoye.dao.ui.coui.rememberCouiDialogMaterial
+import win.zuoye.dao.ui.theme.ContentMaxWidth
 
 @Composable
 internal fun CouiSchemeEditScreen(
@@ -141,7 +142,7 @@ internal fun CouiSchemeEditScreen(
                     CouiIcon(
                         imageVector = CouiIcons.Outlined.Add,
                         contentDescription = stringResource(R.string.action_add_shift),
-                        modifier = Modifier.size(24.dp),
+                        modifier = Modifier.size(CouiPageDefaults.iconSize),
                     )
                 }
             },
@@ -159,7 +160,11 @@ internal fun CouiSchemeEditScreen(
                         targetBounds = { controller.nameFieldBounds },
                     ),
             ) {
-                Column(Modifier.widthIn(max = 760.dp).fillMaxSize().align(Alignment.TopCenter)) {
+                Column(
+                    Modifier.widthIn(max = ContentMaxWidth)
+                        .fillMaxSize()
+                        .align(Alignment.TopCenter),
+                ) {
                     CouiLabeledNameRow(
                         state = controller.nameState,
                         labelText = stringResource(R.string.plan_name),
@@ -569,11 +574,16 @@ private fun CouiGroupEditorDialog(
             clearContentDescription = stringResource(R.string.action_clear),
             minLines = 1,
             maxLines = 1,
-            contentPadding = PaddingValues(top = 10.dp, bottom = 11.dp),
             modifier =
-                Modifier.fillMaxWidth().padding(horizontal = CouiDialogDefaults.contentPadding),
+                Modifier.fillMaxWidth().padding(horizontal = CouiPageDefaults.horizontalMargin),
         )
-        Group(colors = insetGroupColors) {
+        Group(
+            modifier =
+                Modifier.padding(
+                    bottom = CouiPageDefaults.groupSpacing - CouiDialogDefaults.buttonTopPadding,
+                ),
+            colors = insetGroupColors,
+        ) {
             CouiNavigationItemRow(
                 title = stringResource(R.string.group_anchor),
                 value = formatYmd(Ymd.fromEpochDay(anchorEpochDay)),
@@ -617,7 +627,9 @@ private fun CouiNumberInputDialog(
     ) {
         UnderlinedTextField(
             value = value,
-            onValueChange = { input -> onValueChange(input.filter { it.isDigit() }.take(2)) },
+            onValueChange = { input ->
+                onValueChange(input.filter { it.isDigit() }.take(Scheme.MAX_COUNT_DIGITS))
+            },
             title = label,
             placeholder = label,
             clearable = true,
@@ -625,11 +637,15 @@ private fun CouiNumberInputDialog(
             minLines = 1,
             maxLines = 1,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            contentPadding = PaddingValues(top = 10.dp, bottom = 11.dp),
+            contentPadding =
+                PaddingValues(
+                    top = CouiTextFieldDefaults.titledContentPadding.calculateTopPadding(),
+                    bottom = CouiTextFieldDefaults.titledContentPadding.calculateBottomPadding(),
+                ),
             modifier =
                 Modifier.fillMaxWidth()
                     .padding(horizontal = CouiDialogDefaults.contentPadding)
-                    .padding(bottom = 18.dp),
+                    .padding(bottom = CouiDialogDefaults.messageBottom),
         )
     }
 }

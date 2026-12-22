@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
@@ -65,6 +66,7 @@ import win.zuoye.dao.data.defaultGroup
 import win.zuoye.dao.ui.components.CornerFab
 import win.zuoye.dao.ui.components.DialogActions
 import win.zuoye.dao.ui.theme.BindMainBarAction
+import win.zuoye.dao.ui.theme.ContentMaxWidth
 import win.zuoye.dao.ui.theme.LocalMainBottomBarHostsTrailingAction
 import win.zuoye.dao.ui.theme.LocalMainBottomBarPadding
 import win.zuoye.dao.ui.theme.LocalMainBottomBarTrailingActions
@@ -224,8 +226,10 @@ fun PlanEditScreen(
     ) { padding ->
         Box(Modifier.fillMaxSize().optionalLayerBackdrop(localBackdrop)) {
             LazyColumn(
-                Modifier.fillMaxSize()
-                    .topBarStartInset(topBarStartInset)
+                Modifier.topBarStartInset(topBarStartInset)
+                    .widthIn(max = ContentMaxWidth)
+                    .fillMaxSize()
+                    .align(Alignment.TopCenter)
                     .consumeWindowInsets(padding)
                     .overScrollVertical()
                     .scrollEndHaptic()

@@ -55,6 +55,7 @@ import win.zuoye.dao.ui.coui.couiGroupPosition
 import win.zuoye.dao.ui.coui.couiIconDividerIndent
 import win.zuoye.dao.ui.coui.couiItemContentPadding
 import win.zuoye.dao.ui.coui.couiItemMinHeight
+import win.zuoye.dao.ui.theme.ContentMaxWidth
 
 @Composable
 internal fun CouiSharePlanScreen(
@@ -81,7 +82,7 @@ internal fun CouiSharePlanScreen(
                         CouiIcon(
                             imageVector = CouiIcons.Outlined.Back,
                             contentDescription = stringResource(R.string.action_back),
-                            modifier = Modifier.size(24.dp),
+                            modifier = Modifier.size(CouiPageDefaults.iconSize),
                         )
                     }
                 },
@@ -91,7 +92,7 @@ internal fun CouiSharePlanScreen(
         Box(Modifier.fillMaxSize()) {
             LazyColumn(
                 modifier =
-                    Modifier.widthIn(max = 720.dp)
+                    Modifier.widthIn(max = ContentMaxWidth)
                         .fillMaxSize()
                         .align(Alignment.TopCenter)
                         .consumeWindowInsets(padding),

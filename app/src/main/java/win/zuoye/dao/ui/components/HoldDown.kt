@@ -1,6 +1,5 @@
 package win.zuoye.dao.ui.components
 
-// miuix-lint:allow HoldDownInteraction 仍在 miuix 0.9.4 公开提供，用于自定义 clickable 行的按住高亮
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect

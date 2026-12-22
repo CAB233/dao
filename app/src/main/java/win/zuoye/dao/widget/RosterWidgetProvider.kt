@@ -22,35 +22,18 @@ class WeekRosterWidgetProvider : RosterWidgetProvider(RosterWidgetKind.WEEK)
 
 class MonthRosterWidgetProvider : RosterWidgetProvider(RosterWidgetKind.MONTH)
 
+internal fun RosterWidgetKind.providerClass(): Class<out RosterWidgetProvider> =
+    when (this) {
+        RosterWidgetKind.WEEK -> WeekRosterWidgetProvider::class.java
+        RosterWidgetKind.MONTH -> MonthRosterWidgetProvider::class.java
+    }
+
 /** 广播期间保留 PendingResult，数据读取与位图绘制在后台完成。 */
 abstract class RosterWidgetProvider(private val kind: RosterWidgetKind) : AppWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
             RosterWidgets.ACTION_PREVIOUS,
-            RosterWidgets.ACTION_NEXT -> {
-                val id =
-                    intent.getIntExtra(
-                        AppWidgetManager.EXTRA_APPWIDGET_ID,
-                        AppWidgetManager.INVALID_APPWIDGET_ID,
-                    )
-                if (id == AppWidgetManager.INVALID_APPWIDGET_ID) return
-                val manager = AppWidgetManager.getInstance(context)
-                if (manager.getAppWidgetInfo(id)?.provider != ComponentName(context, javaClass))
-                    return
-                val navigationKind =
-                    RosterWidgetKind.entries.firstOrNull {
-                        it.name == intent.getStringExtra(RosterWidgets.EXTRA_NAVIGATION_KIND)
-                    } ?: kind
-                updateAsync {
-                    RosterWidgets.navigate(
-                        context,
-                        kind,
-                        id,
-                        if (intent.action == RosterWidgets.ACTION_PREVIOUS) -1 else 1,
-                        navigationKind,
-                    )
-                }
-            }
+            RosterWidgets.ACTION_NEXT -> handleNavigation(context, intent)
             RosterWidgets.ACTION_REFRESH,
             Intent.ACTION_DATE_CHANGED,
             Intent.ACTION_TIME_CHANGED,
@@ -87,26 +70,40 @@ abstract class RosterWidgetProvider(private val kind: RosterWidgetKind) : AppWid
 
     override fun onRestored(context: Context, oldIds: IntArray, newIds: IntArray) {
         RosterWidgets.restore(context, oldIds, newIds)
-        if (Build.VERSION.SDK_INT >= 30) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             val manager = AppWidgetManager.getInstance(context)
-            newIds.forEach { id ->
-                manager.updateAppWidgetOptions(
-                    id,
-                    Bundle().apply {
-                        putBoolean(AppWidgetManager.OPTION_APPWIDGET_RESTORE_COMPLETED, true)
-                    },
-                )
-            }
+            val completedOptions =
+                Bundle(1).apply {
+                    putBoolean(AppWidgetManager.OPTION_APPWIDGET_RESTORE_COMPLETED, true)
+                }
+            newIds.forEach { id -> manager.updateAppWidgetOptions(id, completedOptions) }
         }
+    }
+
+    private fun handleNavigation(context: Context, intent: Intent) {
+        val id =
+            intent.getIntExtra(
+                AppWidgetManager.EXTRA_APPWIDGET_ID,
+                AppWidgetManager.INVALID_APPWIDGET_ID,
+            )
+        if (id == AppWidgetManager.INVALID_APPWIDGET_ID) return
+        val manager = AppWidgetManager.getInstance(context)
+        if (manager.getAppWidgetInfo(id)?.provider != ComponentName(context, javaClass)) return
+        val navigationKind =
+            RosterWidgetKind.entries.firstOrNull {
+                it.name == intent.getStringExtra(RosterWidgets.EXTRA_NAVIGATION_KIND)
+            } ?: kind
+        val delta = if (intent.action == RosterWidgets.ACTION_PREVIOUS) -1 else 1
+        updateAsync { RosterWidgets.navigate(context, kind, id, delta, navigationKind) }
     }
 
     private fun updateAsync(block: suspend () -> Unit) {
         val result = goAsync() ?: return
         scope.launch {
             try {
-                withTimeout(9_000L) { block() }
+                withTimeout(BROADCAST_TIMEOUT_MS) { block() }
             } catch (error: Exception) {
-                Log.e("RosterWidget", "Unable to update widget", error)
+                Log.e(TAG, "Unable to update widget", error)
             } finally {
                 result.finish()
             }
@@ -114,21 +111,11 @@ abstract class RosterWidgetProvider(private val kind: RosterWidgetKind) : AppWid
     }
 
     private companion object {
+        const val TAG = "RosterWidget"
+        const val BROADCAST_TIMEOUT_MS = 9_000L
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     }
 }
-
-/** 每日刷新使用系统普通闹钟；桌面周期更新继续负责省电模式下的补刷新。 */
-internal fun nextWidgetDayMillis(): Long =
-    Calendar.getInstance()
-        .apply {
-            add(Calendar.DAY_OF_MONTH, 1)
-            set(Calendar.HOUR_OF_DAY, 0)
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-        }
-        .timeInMillis
 
 internal fun widgetBroadcast(
     context: Context,
@@ -140,11 +127,7 @@ internal fun widgetBroadcast(
     PendingIntent.getBroadcast(
         context,
         0,
-        Intent(
-                context,
-                if (kind == RosterWidgetKind.WEEK) WeekRosterWidgetProvider::class.java
-                else MonthRosterWidgetProvider::class.java,
-            )
+        Intent(context, kind.providerClass())
             .setAction(action)
             .setData("dao-widget://${kind.name}/${navigationKind.name}/$id/$action".toUri())
             .putExtra(RosterWidgets.EXTRA_NAVIGATION_KIND, navigationKind.name)
@@ -153,7 +136,26 @@ internal fun widgetBroadcast(
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 
-internal fun midnightWidgetAlarm(context: Context): PendingIntent =
+/** 每日刷新使用系统普通闹钟；桌面周期更新继续负责省电模式下的补刷新。 */
+internal fun setWidgetDayAlarm(context: Context, enabled: Boolean) {
+    val alarm = context.getSystemService(AlarmManager::class.java) ?: return
+    val intent = midnightWidgetAlarm(context)
+    if (enabled) alarm.set(AlarmManager.RTC, nextWidgetDayMillis(), intent)
+    else alarm.cancel(intent)
+}
+
+private fun nextWidgetDayMillis(): Long =
+    Calendar.getInstance()
+        .apply {
+            add(Calendar.DAY_OF_MONTH, 1)
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        .timeInMillis
+
+private fun midnightWidgetAlarm(context: Context): PendingIntent =
     PendingIntent.getBroadcast(
         context,
         0,
@@ -161,10 +163,3 @@ internal fun midnightWidgetAlarm(context: Context): PendingIntent =
             .setAction(RosterWidgets.ACTION_REFRESH),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
-
-internal fun setWidgetDayAlarm(context: Context, enabled: Boolean) {
-    val alarm = context.getSystemService(AlarmManager::class.java) ?: return
-    val intent = midnightWidgetAlarm(context)
-    if (enabled) alarm.set(AlarmManager.RTC, nextWidgetDayMillis(), intent)
-    else alarm.cancel(intent)
-}

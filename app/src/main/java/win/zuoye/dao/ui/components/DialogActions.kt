@@ -3,6 +3,11 @@ package win.zuoye.dao.ui.components
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -11,7 +16,14 @@ import top.yukonga.miuix.kmp.glass.GlassDialogButton
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import win.zuoye.dao.R
 
-/** 玻璃弹窗底部「取消 + 确定」按钮行；删除类操作把 [destructive] 置 true 使用错误色角色。 */
+/** 弹窗退场动画期间保留最后一次可见时的内容快照，避免关闭瞬间列表或文案闪烁。 */
+@Composable
+internal fun <T> rememberRetainedWhileHidden(visible: Boolean, value: T): T {
+    var retained by remember { mutableStateOf(value) }
+    LaunchedEffect(visible, value) { if (visible) retained = value }
+    return if (visible) value else retained
+}
+
 @Composable
 internal fun DialogActions(
     confirmText: String,

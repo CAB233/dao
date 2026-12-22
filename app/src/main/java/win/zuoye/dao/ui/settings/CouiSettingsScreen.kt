@@ -7,15 +7,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -49,7 +46,6 @@ import win.zuoye.dao.data.PlanDocument
 import win.zuoye.dao.data.ThemeMode
 import win.zuoye.dao.data.UiStyle
 import win.zuoye.dao.data.UpdateChannel
-import win.zuoye.dao.ui.about.appVersionName
 import win.zuoye.dao.ui.coui.CouiGroupPosition
 import win.zuoye.dao.ui.coui.CouiLeadingIcon
 import win.zuoye.dao.ui.coui.CouiMenuItemRow
@@ -60,7 +56,6 @@ import win.zuoye.dao.ui.coui.LocalCouiBottomBarPadding
 import win.zuoye.dao.ui.coui.couiIconDividerIndent
 import win.zuoye.dao.ui.coui.couiItemContentPadding
 import win.zuoye.dao.ui.coui.plusBottom
-import win.zuoye.dao.ui.theme.isCouiSupported
 import win.zuoye.dao.update.UpdateDownloadState
 import win.zuoye.dao.update.UpdateInfo
 
@@ -79,22 +74,8 @@ internal fun CouiSettingsScreen(
     onCheckUpdatesOnLaunchChange: (Boolean) -> Unit,
     onUpdateChannelChange: (UpdateChannel) -> Unit,
 ) {
-    val context = LocalContext.current
-    val versionName = remember(context) { context.appVersionName() }
-    val showUiStyle = remember { isCouiSupported() }
-    val themeModeOptions = stringArrayResource(R.array.theme_mode_options)
-    val themeModes = ThemeMode.entries
-    val uiStyleOptions = stringArrayResource(R.array.ui_style_options)
-    val uiStyles = UiStyle.entries
-    val weekdays = stringArrayResource(R.array.weekday_full)
-    val weekStartDay = doc.weekStartDay.coerceIn(0, weekdays.lastIndex)
-    val calendarViewOptions = stringArrayResource(R.array.calendar_view_options)
-    val calendarViewModes = CalendarViewMode.entries
-    val updateChannelOptions = stringArrayResource(R.array.update_channel_options)
-    val updateChannels = UpdateChannel.entries
-
+    val options = rememberSettingsOptions(doc)
     val colors = CouiPageDefaults.themeColors()
-    val listState = rememberLazyListState()
     val scrollBehavior = CouiTopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val density = LocalDensity.current
     val overscrollEffect = rememberCouiOverscrollEffect()
@@ -126,7 +107,6 @@ internal fun CouiSettingsScreen(
                         .fillMaxSize()
                         .align(Alignment.TopCenter)
                         .consumeWindowInsets(insets),
-                state = listState,
                 contentPadding = contentPadding,
                 overscrollEffect = overscrollEffect,
             ) {
@@ -139,23 +119,23 @@ internal fun CouiSettingsScreen(
                             title = stringResource(R.string.settings_theme_mode),
                             summary = stringResource(R.string.settings_theme_mode_summary),
                             icon = { CouiLeadingIcon(Lucide.SunMoon) },
-                            items = themeModeOptions.toList(),
-                            selectedIndex = themeModes.indexOf(doc.themeMode).coerceAtLeast(0),
+                            items = options.themeModeOptions,
+                            selectedIndex = options.selectedThemeModeIndex,
                             onSelectedIndexChange = { index ->
-                                themeModes.getOrNull(index)?.let(onThemeModeChange)
+                                ThemeMode.entries.getOrNull(index)?.let(onThemeModeChange)
                             },
                             position = CouiGroupPosition.First,
                         )
                         Divider(startIndent = couiIconDividerIndent)
-                        if (showUiStyle) {
+                        if (options.showUiStyle) {
                             CouiMenuItemRow(
                                 title = stringResource(R.string.settings_ui_style),
                                 summary = stringResource(R.string.settings_ui_style_summary),
                                 icon = { CouiLeadingIcon(Lucide.Palette) },
-                                items = uiStyleOptions.toList(),
-                                selectedIndex = uiStyles.indexOf(doc.uiStyle).coerceAtLeast(0),
+                                items = options.uiStyleOptions,
+                                selectedIndex = options.selectedUiStyleIndex,
                                 onSelectedIndexChange = { index ->
-                                    uiStyles.getOrNull(index)?.let(onUiStyleChange)
+                                    UiStyle.entries.getOrNull(index)?.let(onUiStyleChange)
                                 },
                                 position = CouiGroupPosition.Middle,
                             )
@@ -165,8 +145,8 @@ internal fun CouiSettingsScreen(
                             title = stringResource(R.string.settings_week_start),
                             summary = stringResource(R.string.settings_week_start_summary),
                             icon = { CouiLeadingIcon(Lucide.CalendarDays) },
-                            items = weekdays.toList(),
-                            selectedIndex = weekStartDay,
+                            items = options.weekdayOptions,
+                            selectedIndex = options.selectedWeekStartDay,
                             onSelectedIndexChange = onWeekStartDayChange,
                             position = CouiGroupPosition.Middle,
                         )
@@ -175,11 +155,12 @@ internal fun CouiSettingsScreen(
                             title = stringResource(R.string.settings_calendar_view),
                             summary = stringResource(R.string.settings_calendar_view_summary),
                             icon = { CouiLeadingIcon(Lucide.PartyPopper) },
-                            items = calendarViewOptions.toList(),
-                            selectedIndex =
-                                calendarViewModes.indexOf(doc.calendarViewMode).coerceAtLeast(0),
+                            items = options.calendarViewOptions,
+                            selectedIndex = options.selectedCalendarViewIndex,
                             onSelectedIndexChange = { index ->
-                                calendarViewModes.getOrNull(index)?.let(onCalendarViewModeChange)
+                                CalendarViewMode.entries
+                                    .getOrNull(index)
+                                    ?.let(onCalendarViewModeChange)
                             },
                             position = CouiGroupPosition.Last,
                         )
@@ -191,16 +172,7 @@ internal fun CouiSettingsScreen(
                         Group(title = updateSectionTitle, colors = colors) {
                             when (download) {
                                 is UpdateDownloadState.Running -> {
-                                    val downloadingSummary =
-                                        download.progress?.let {
-                                            stringResource(
-                                                R.string.update_notification_downloading_progress,
-                                                it,
-                                            )
-                                        }
-                                            ?: stringResource(
-                                                R.string.update_notification_downloading,
-                                            )
+                                    val downloadingSummary = download.progressSummary()
                                     Item(
                                         icon = { CouiLeadingIcon(Lucide.CircleArrowDown) },
                                         summary = {
@@ -320,11 +292,10 @@ internal fun CouiSettingsScreen(
                             title = stringResource(R.string.settings_update_channel),
                             summary = stringResource(R.string.settings_update_channel_summary),
                             icon = { CouiLeadingIcon(Lucide.Cloud) },
-                            items = updateChannelOptions.toList(),
-                            selectedIndex =
-                                updateChannels.indexOf(doc.updateChannel).coerceAtLeast(0),
+                            items = options.updateChannelOptions,
+                            selectedIndex = options.selectedUpdateChannelIndex,
                             onSelectedIndexChange = { index ->
-                                updateChannels.getOrNull(index)?.let(onUpdateChannelChange)
+                                UpdateChannel.entries.getOrNull(index)?.let(onUpdateChannelChange)
                             },
                             position = CouiGroupPosition.Last,
                         )
@@ -338,7 +309,7 @@ internal fun CouiSettingsScreen(
                     ) {
                         CouiNavigationItemRow(
                             title = stringResource(R.string.settings_about),
-                            summary = stringResource(R.string.version_text, versionName),
+                            summary = stringResource(R.string.version_text, options.versionName),
                             icon = { CouiLeadingIcon(Lucide.Info) },
                             onClick = onOpenAbout,
                             position = CouiGroupPosition.Single,

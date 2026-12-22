@@ -64,15 +64,6 @@ fun OnboardingScreen(
     onSaveDocument: (PlanDocument) -> Unit,
     onSkip: (() -> Unit)?,
 ) {
-    if (LocalUiStyle.current == UiStyle.COUI) {
-        CouiOnboardingScreen(
-            doc = doc,
-            onImportPlan = onImportPlan,
-            onSaveDocument = onSaveDocument,
-            onSkip = onSkip,
-        )
-        return
-    }
     val context = LocalContext.current
     val defaultPlanName = stringResource(R.string.default_plan_name, doc.schemes.size + 1)
     val defaultGroupName = stringResource(R.string.default_group_name, 1)
@@ -103,6 +94,25 @@ fun OnboardingScreen(
     }
 
     val planImport = rememberPlanImportActions(onImportPlan)
+    val onNext = {
+        when (createMethod) {
+            CreateMethod.MANUAL -> manualMode = true
+            CreateMethod.CLIPBOARD -> planImport.importText(context.clipboardText())
+            CreateMethod.QR_CODE -> planImport.scan()
+            null -> Unit
+        }
+    }
+
+    if (LocalUiStyle.current == UiStyle.COUI) {
+        CouiOnboardingScreen(
+            selected = createMethod,
+            onSelect = { createMethod = it },
+            onNext = onNext,
+            onSkip = onSkip,
+        )
+        return
+    }
+
     val scrollBehavior = MiuixScrollBehavior()
     val localBackdrop = rememberPageLayerBackdrop()
 
@@ -137,14 +147,7 @@ fun OnboardingScreen(
                     Spacer(Modifier.weight(1f))
                 }
                 Button(
-                    onClick = {
-                        when (createMethod) {
-                            CreateMethod.MANUAL -> manualMode = true
-                            CreateMethod.CLIPBOARD -> planImport.importText(context.clipboardText())
-                            CreateMethod.QR_CODE -> planImport.scan()
-                            null -> Unit
-                        }
-                    },
+                    onClick = onNext,
                     enabled = createMethod != null,
                     colors = ButtonDefaults.buttonColorsPrimary(),
                     modifier = Modifier.weight(1f),
@@ -176,6 +179,7 @@ private fun CreateMethodStep(
     selected: CreateMethod?,
     onSelect: (CreateMethod) -> Unit,
 ) {
+    val colorScheme = MiuixTheme.colorScheme
     Column(
         modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -190,24 +194,19 @@ private fun CreateMethodStep(
         Spacer(Modifier.height(24.dp))
         CreateMethod.entries.forEach { method ->
             val isSelected = selected == method
+            val containerColor =
+                if (isSelected) colorScheme.primary else colorScheme.surfaceContainer
+            val contentColor = if (isSelected) colorScheme.onPrimary else colorScheme.onSurface
+            val summaryColor =
+                if (isSelected) colorScheme.onPrimary else colorScheme.onSurfaceVariantSummary
             Card(
                 onClick = { onSelect(method) },
                 modifier =
                     Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp),
                 colors =
                     CardDefaults.defaultColors(
-                        color =
-                            if (isSelected) {
-                                MiuixTheme.colorScheme.primary
-                            } else {
-                                MiuixTheme.colorScheme.surfaceContainer
-                            },
-                        contentColor =
-                            if (isSelected) {
-                                MiuixTheme.colorScheme.onPrimary
-                            } else {
-                                MiuixTheme.colorScheme.onSurface
-                            },
+                        color = containerColor,
+                        contentColor = contentColor,
                     ),
             ) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 18.dp)) {
@@ -215,23 +214,13 @@ private fun CreateMethodStep(
                         text = stringResource(method.titleRes),
                         style = MiuixTheme.textStyles.main,
                         fontWeight = FontWeight.SemiBold,
-                        color =
-                            if (isSelected) {
-                                MiuixTheme.colorScheme.onPrimary
-                            } else {
-                                MiuixTheme.colorScheme.onSurface
-                            },
+                        color = contentColor,
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
                         text = stringResource(method.summaryRes),
                         style = MiuixTheme.textStyles.footnote1,
-                        color =
-                            if (isSelected) {
-                                MiuixTheme.colorScheme.onPrimary
-                            } else {
-                                MiuixTheme.colorScheme.onSurfaceVariantSummary
-                            },
+                        color = summaryColor,
                     )
                 }
             }

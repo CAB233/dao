@@ -45,11 +45,9 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -87,6 +85,7 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.sqrt
 import win.zuoye.dao.R
+import win.zuoye.dao.ui.theme.MainBarActionStates
 
 private const val HOME_TAB_INDEX = 0
 private const val CONFIG_TAB_INDEX = 1
@@ -95,22 +94,8 @@ private const val TODAY_GLYPH_TARGET_SIZE = 19.5f
 private const val TODAY_GLYPH_SAMPLE_TEXT_SIZE = 100f
 private const val CONIC_SUBDIVISION_DEPTH = 2
 
-/** 单个主标签页在 COUI 底栏 `rightAction` 槽位上的可见性与点击回调状态。 */
-@Stable
-internal class CouiTabRightActionState {
-    var visible by mutableStateOf(false)
-    var onClick: () -> Unit = {}
-}
-
-/** 主页「今」与方案页「+」共享的 COUI 底栏右侧附件状态桥，由 `CouiMainTabsShell` 提供并由各子页更新。 */
-@Stable
-internal class CouiMainRightActionStates {
-    val homeToday = CouiTabRightActionState()
-    val planAdd = CouiTabRightActionState()
-}
-
 /** COUI 主框架底栏右侧附件状态容器；非空时由外层底栏读取并驱动 `NavigationBar.rightAction`。 */
-internal val LocalCouiMainRightActions = compositionLocalOf<CouiMainRightActionStates?> { null }
+internal val LocalCouiMainRightActions = compositionLocalOf<MainBarActionStates?> { null }
 
 /** 仅当紧凑屏 API 34+ `NavigationBar`（且 `CouiFloatingRenderer` 可用）实际托管底栏右侧附件时为 `true`。 */
 internal val LocalCouiBottomBarHostsRightAction = compositionLocalOf { false }
@@ -137,7 +122,7 @@ fun CouiMainTabsShell(
     val penFilled = CouiIcons.Filled.Pen
     val settingOutlined = CouiIcons.Outlined.Setting
     val settingFilled = CouiIcons.Filled.Setting
-    val rightActionStates = remember { CouiMainRightActionStates() }
+    val rightActionStates = remember { MainBarActionStates() }
 
     val navItems =
         remember(
@@ -196,9 +181,7 @@ fun CouiMainTabsShell(
                 } else {
                     null
                 }
-            val bottomBarHostsRightAction =
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
-                    floatingRenderer != null
+            val bottomBarHostsRightAction = floatingRenderer != null
 
             Scaffold(
                 modifier = Modifier.fillMaxSize(),
@@ -241,7 +224,7 @@ private fun CouiMainBottomBar(
     items: List<CouiNavigationItem>,
     visible: Boolean,
     floatingRenderer: CouiFloatingRenderer?,
-    rightActions: CouiMainRightActionStates,
+    rightActions: MainBarActionStates,
     onSelect: (Int) -> Unit,
 ) {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && floatingRenderer != null) {

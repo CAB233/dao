@@ -1,12 +1,8 @@
 package win.zuoye.dao.data
 
-import kotlinx.serialization.Serializable
+import java.util.Calendar
 
-/**
- * 纯数学实现的公历日期（minSdk 24 下避开 java.time desugaring）。 epochDay 与 java.time.LocalDate.toEpochDay()
- * 完全一致（1970-01-01 = 0）。
- */
-@Serializable
+/** 纯数学实现的公历日期（minSdk 24 下避开 java.time desugaring）；epochDay 与 LocalDate.toEpochDay 一致。 */
 data class Ymd(val year: Int, val month: Int, val day: Int) {
 
     val epochDay: Long
@@ -59,11 +55,11 @@ data class Ymd(val year: Int, val month: Int, val day: Int) {
         }
 
         fun today(): Ymd {
-            val cal = java.util.Calendar.getInstance()
+            val cal = Calendar.getInstance()
             return Ymd(
-                cal.get(java.util.Calendar.YEAR),
-                cal.get(java.util.Calendar.MONTH) + 1,
-                cal.get(java.util.Calendar.DAY_OF_MONTH),
+                cal.get(Calendar.YEAR),
+                cal.get(Calendar.MONTH) + 1,
+                cal.get(Calendar.DAY_OF_MONTH),
             )
         }
     }

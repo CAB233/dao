@@ -1,5 +1,6 @@
 package win.zuoye.dao.data
 
+import android.content.res.Resources
 import com.tyme.solar.SolarDay
 import win.zuoye.dao.R
 
@@ -11,22 +12,30 @@ private data class LunarDate(
     val daysInMonth: Int,
 )
 
-/** 农历格式化所需的本地化文案。 */
 internal data class LunarStrings(
     val months: List<String>,
     val days: List<String>,
     val leap: String,
     val format: String,
-)
+) {
+    companion object {
+        fun from(resources: Resources): LunarStrings =
+            LunarStrings(
+                months = resources.getStringArray(R.array.lunar_month_names).toList(),
+                days = resources.getStringArray(R.array.lunar_day_names).toList(),
+                leap = resources.getString(R.string.lunar_leap),
+                format = resources.getString(R.string.lunar_date, "%1\$s", "%2\$s", "%3\$s"),
+            )
+    }
+}
 
 private fun lunarDate(solar: SolarDay): LunarDate {
     val lunar = solar.getLunarDay()
-    val lunarMonth = lunar.lunarMonth
     return LunarDate(
         month = kotlin.math.abs(lunar.month),
         day = lunar.day,
         isLeapMonth = lunar.month < 0,
-        daysInMonth = lunarMonth.dayCount,
+        daysInMonth = lunar.lunarMonth.dayCount,
     )
 }
 
@@ -53,7 +62,7 @@ internal fun calendarSubLabel(
     showLunar: Boolean,
     lunarStrings: LunarStrings,
     resolveString: (Int) -> String?,
-    holiday: LegalHolidays.HolidayDay? = if (showHolidays) LegalHolidays.of(date) else null,
+    holiday: LegalHolidays.HolidayDay?,
 ): String? {
     if (!showHolidays && !showLunar) return null
     val solar = SolarDay.fromYmd(date.year, date.month, date.day)
@@ -101,7 +110,7 @@ private fun calendarSubLabelRes(
         if (termName == "清明") return R.string.holiday_qingming
     }
     if (showLunar && termName != null) {
-        solarTermRes(termName)?.let {
+        SOLAR_TERM_RES[termName]?.let {
             return it
         }
     }
@@ -111,127 +120,96 @@ private fun calendarSubLabelRes(
     return null
 }
 
-private fun lunarFestivalRes(lunar: LunarDate): Int? =
-    when {
-        lunar.month == 1 && lunar.day == 1 -> R.string.holiday_spring_festival
-        lunar.month == 1 && lunar.day == 15 -> R.string.holiday_lantern_festival
-        lunar.month == 2 && lunar.day == 2 -> R.string.holiday_dragon_heads_raising
-        lunar.month == 5 && lunar.day == 5 -> R.string.holiday_dragon_boat
-        lunar.month == 7 && lunar.day == 7 -> R.string.holiday_qixi
-        lunar.month == 7 && lunar.day == 15 -> R.string.holiday_ghost_festival
-        lunar.month == 8 && lunar.day == 15 -> R.string.holiday_mid_autumn
-        lunar.month == 9 && lunar.day == 9 -> R.string.holiday_double_ninth
-        lunar.month == 12 && lunar.day == 8 -> R.string.holiday_laba
-        lunar.month == 12 && lunar.day >= lunar.daysInMonth -> R.string.holiday_new_year_eve
-        else -> null
-    }
+private fun lunarFestivalRes(lunar: LunarDate): Int? {
+    if (lunar.month == 12 && lunar.day >= lunar.daysInMonth) return R.string.holiday_new_year_eve
+    return LUNAR_FESTIVAL_RES[monthDayKey(lunar.month, lunar.day)]
+}
 
 private fun solarFestivalRes(date: Ymd): Int? =
-    when {
-        date.month == 1 && date.day == 1 -> R.string.holiday_new_year
-        date.month == 2 && date.day == 14 -> R.string.holiday_valentines
-        date.month == 3 && date.day == 8 -> R.string.holiday_womens_day
-        date.month == 4 && date.day == 1 -> R.string.holiday_april_fools
-        date.month == 5 && date.day == 1 -> R.string.holiday_labor_day
-        date.month == 6 && date.day == 1 -> R.string.holiday_childrens_day
-        date.month == 10 && date.day == 1 -> R.string.holiday_national_day
-        date.month == 10 && date.day == 31 -> R.string.holiday_halloween
-        date.month == 12 && date.day == 25 -> R.string.holiday_christmas
-        date.month == 5 && date.weekdayIndex == 6 && date.day in 8..14 ->
-            R.string.holiday_mothers_day
-        date.month == 6 && date.weekdayIndex == 6 && date.day in 15..21 ->
-            R.string.holiday_fathers_day
-        date.month == 11 && date.weekdayIndex == 3 && date.day in 22..28 ->
-            R.string.holiday_thanksgiving
-        else -> null
-    }
+    SOLAR_FESTIVAL_RES[monthDayKey(date.month, date.day)]
+        ?: when {
+            date.month == 5 && date.weekdayIndex == 6 && date.day in 8..14 ->
+                R.string.holiday_mothers_day
+            date.month == 6 && date.weekdayIndex == 6 && date.day in 15..21 ->
+                R.string.holiday_fathers_day
+            date.month == 11 && date.weekdayIndex == 3 && date.day in 22..28 ->
+                R.string.holiday_thanksgiving
+            else -> null
+        }
 
-/** 当日恰好为节气交节日时返回节气中文名，否则返回 null。 */
 private fun solarTermName(solar: SolarDay): String? {
     val termDay = solar.getTermDay()
     return if (termDay.dayIndex == 0) termDay.getSolarTerm().getName() else null
 }
 
-private fun solarTermRes(termName: String): Int? =
-    when (termName) {
-        "小寒" -> R.string.solar_term_minor_cold
-        "大寒" -> R.string.solar_term_major_cold
-        "立春" -> R.string.solar_term_start_of_spring
-        "雨水" -> R.string.solar_term_rain_water
-        "惊蛰" -> R.string.solar_term_awakening_of_insects
-        "春分" -> R.string.solar_term_spring_equinox
-        "清明" -> R.string.solar_term_qingming
-        "谷雨" -> R.string.solar_term_grain_rain
-        "立夏" -> R.string.solar_term_start_of_summer
-        "小满" -> R.string.solar_term_grain_buds
-        "芒种" -> R.string.solar_term_grain_in_ear
-        "夏至" -> R.string.solar_term_summer_solstice
-        "小暑" -> R.string.solar_term_minor_heat
-        "大暑" -> R.string.solar_term_major_heat
-        "立秋" -> R.string.solar_term_start_of_autumn
-        "处暑" -> R.string.solar_term_end_of_heat
-        "白露" -> R.string.solar_term_white_dew
-        "秋分" -> R.string.solar_term_autumn_equinox
-        "寒露" -> R.string.solar_term_cold_dew
-        "霜降" -> R.string.solar_term_frosts_descent
-        "立冬" -> R.string.solar_term_start_of_winter
-        "小雪" -> R.string.solar_term_minor_snow
-        "大雪" -> R.string.solar_term_major_snow
-        "冬至" -> R.string.solar_term_winter_solstice
-        else -> null
-    }
+private fun monthDayKey(month: Int, day: Int): Int = month * 100 + day
+
+private val LUNAR_FESTIVAL_RES: Map<Int, Int> =
+    mapOf(
+        monthDayKey(1, 1) to R.string.holiday_spring_festival,
+        monthDayKey(1, 15) to R.string.holiday_lantern_festival,
+        monthDayKey(2, 2) to R.string.holiday_dragon_heads_raising,
+        monthDayKey(5, 5) to R.string.holiday_dragon_boat,
+        monthDayKey(7, 7) to R.string.holiday_qixi,
+        monthDayKey(7, 15) to R.string.holiday_ghost_festival,
+        monthDayKey(8, 15) to R.string.holiday_mid_autumn,
+        monthDayKey(9, 9) to R.string.holiday_double_ninth,
+        monthDayKey(12, 8) to R.string.holiday_laba,
+    )
+
+private val SOLAR_FESTIVAL_RES: Map<Int, Int> =
+    mapOf(
+        monthDayKey(1, 1) to R.string.holiday_new_year,
+        monthDayKey(2, 14) to R.string.holiday_valentines,
+        monthDayKey(3, 8) to R.string.holiday_womens_day,
+        monthDayKey(4, 1) to R.string.holiday_april_fools,
+        monthDayKey(5, 1) to R.string.holiday_labor_day,
+        monthDayKey(6, 1) to R.string.holiday_childrens_day,
+        monthDayKey(10, 1) to R.string.holiday_national_day,
+        monthDayKey(10, 31) to R.string.holiday_halloween,
+        monthDayKey(12, 25) to R.string.holiday_christmas,
+    )
+
+private val SOLAR_TERM_RES: Map<String, Int> =
+    mapOf(
+        "小寒" to R.string.solar_term_minor_cold,
+        "大寒" to R.string.solar_term_major_cold,
+        "立春" to R.string.solar_term_start_of_spring,
+        "雨水" to R.string.solar_term_rain_water,
+        "惊蛰" to R.string.solar_term_awakening_of_insects,
+        "春分" to R.string.solar_term_spring_equinox,
+        "清明" to R.string.solar_term_qingming,
+        "谷雨" to R.string.solar_term_grain_rain,
+        "立夏" to R.string.solar_term_start_of_summer,
+        "小满" to R.string.solar_term_grain_buds,
+        "芒种" to R.string.solar_term_grain_in_ear,
+        "夏至" to R.string.solar_term_summer_solstice,
+        "小暑" to R.string.solar_term_minor_heat,
+        "大暑" to R.string.solar_term_major_heat,
+        "立秋" to R.string.solar_term_start_of_autumn,
+        "处暑" to R.string.solar_term_end_of_heat,
+        "白露" to R.string.solar_term_white_dew,
+        "秋分" to R.string.solar_term_autumn_equinox,
+        "寒露" to R.string.solar_term_cold_dew,
+        "霜降" to R.string.solar_term_frosts_descent,
+        "立冬" to R.string.solar_term_start_of_winter,
+        "小雪" to R.string.solar_term_minor_snow,
+        "大雪" to R.string.solar_term_major_snow,
+        "冬至" to R.string.solar_term_winter_solstice,
+    )
 
 /** 日历副标签可能用到的全部节日与节气字符串资源，供月历一次性预加载。 */
-internal val CALENDAR_SUB_LABEL_RES_IDS: List<Int> =
-    listOf(
-        R.string.holiday_new_year,
-        R.string.holiday_spring_festival,
-        R.string.holiday_lantern_festival,
-        R.string.holiday_dragon_heads_raising,
-        R.string.holiday_qingming,
-        R.string.holiday_labor_day,
-        R.string.holiday_dragon_boat,
-        R.string.holiday_qixi,
-        R.string.holiday_ghost_festival,
-        R.string.holiday_mid_autumn,
-        R.string.holiday_double_ninth,
-        R.string.holiday_laba,
-        R.string.holiday_new_year_eve,
-        R.string.holiday_national_day,
-        R.string.holiday_valentines,
-        R.string.holiday_womens_day,
-        R.string.holiday_april_fools,
-        R.string.holiday_childrens_day,
-        R.string.holiday_halloween,
-        R.string.holiday_christmas,
-        R.string.holiday_mothers_day,
-        R.string.holiday_fathers_day,
-        R.string.holiday_thanksgiving,
-        R.string.solar_term_minor_cold,
-        R.string.solar_term_major_cold,
-        R.string.solar_term_start_of_spring,
-        R.string.solar_term_rain_water,
-        R.string.solar_term_awakening_of_insects,
-        R.string.solar_term_spring_equinox,
-        R.string.solar_term_qingming,
-        R.string.solar_term_grain_rain,
-        R.string.solar_term_start_of_summer,
-        R.string.solar_term_grain_buds,
-        R.string.solar_term_grain_in_ear,
-        R.string.solar_term_summer_solstice,
-        R.string.solar_term_minor_heat,
-        R.string.solar_term_major_heat,
-        R.string.solar_term_start_of_autumn,
-        R.string.solar_term_end_of_heat,
-        R.string.solar_term_white_dew,
-        R.string.solar_term_autumn_equinox,
-        R.string.solar_term_cold_dew,
-        R.string.solar_term_frosts_descent,
-        R.string.solar_term_start_of_winter,
-        R.string.solar_term_minor_snow,
-        R.string.solar_term_major_snow,
-        R.string.solar_term_winter_solstice,
-    )
+internal val CALENDAR_SUB_LABEL_RES_IDS: List<Int> = buildSet {
+    addAll(LUNAR_FESTIVAL_RES.values)
+    add(R.string.holiday_new_year_eve)
+    add(R.string.holiday_qingming)
+    addAll(SOLAR_FESTIVAL_RES.values)
+    add(R.string.holiday_mothers_day)
+    add(R.string.holiday_fathers_day)
+    add(R.string.holiday_thanksgiving)
+    addAll(SOLAR_TERM_RES.values)
+}
+    .toList()
 
 internal fun LegalHolidays.HolidayName.stringRes(): Int =
     when (this) {

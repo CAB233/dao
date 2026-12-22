@@ -24,7 +24,6 @@ internal enum class WidgetLayout(
     MONTH_WITH_GROUPS(RosterWidgetKind.MONTH, hasGroups = true),
 }
 
-/** 按桌面分配高度（dp）选择布局档位。 */
 internal fun widgetLayout(height: Float): WidgetLayout =
     when {
         height < 130f -> WidgetLayout.COMPACT_WEEK
@@ -34,8 +33,13 @@ internal fun widgetLayout(height: Float): WidgetLayout =
         else -> WidgetLayout.MONTH_WITH_GROUPS
     }
 
-internal const val FIRST_WIDGET_MONTH = 2000 * 12
-internal const val LAST_WIDGET_MONTH = 2100 * 12 + 11
+private const val FIRST_WIDGET_YEAR = 2000
+private const val LAST_WIDGET_YEAR = 2100
+private val FIRST_WIDGET_DATE = Ymd(FIRST_WIDGET_YEAR, 1, 1)
+private val LAST_WIDGET_DATE = Ymd(LAST_WIDGET_YEAR, 12, 31)
+
+internal const val FIRST_WIDGET_MONTH = FIRST_WIDGET_YEAR * 12
+internal const val LAST_WIDGET_MONTH = LAST_WIDGET_YEAR * 12 + 11
 
 internal fun Ymd.widgetMonth(): Int = year * 12 + month - 1
 
@@ -50,33 +54,41 @@ internal fun moveWidgetMonth(month: Int, delta: Int): Int =
 internal fun widgetWeekStart(date: Ymd, weekStartDay: Int): Long =
     date.epochDay - Math.floorMod(date.weekdayIndex - Math.floorMod(weekStartDay, 7), 7)
 
-internal fun moveWidgetWeek(week: Long, delta: Int, weekStartDay: Int): Long =
-    (week + delta.toLong() * 7).coerceIn(
-        widgetWeekStart(Ymd(2000, 1, 1), weekStartDay),
-        widgetWeekStart(Ymd(2100, 12, 31), weekStartDay),
+internal fun clampWidgetWeek(week: Long, weekStartDay: Int): Long =
+    week.coerceIn(
+        widgetWeekStart(FIRST_WIDGET_DATE, weekStartDay),
+        widgetWeekStart(LAST_WIDGET_DATE, weekStartDay),
     )
+
+internal fun moveWidgetWeek(week: Long, delta: Int, weekStartDay: Int): Long =
+    clampWidgetWeek(week + delta.toLong() * 7, weekStartDay)
 
 /** 生成网格日期列表；周视图按起始日对齐，月视图补齐首尾完整周。 */
 internal fun widgetDates(
     kind: RosterWidgetKind,
-    today: Ymd,
+    referenceDate: Ymd,
     month: Int,
     weekStartDay: Int,
     weeks: Int = 1,
 ): List<Ymd> {
-    val startDay = Math.floorMod(weekStartDay, 7)
-    val first = if (kind == RosterWidgetKind.WEEK) today else widgetMonthDate(month)
-    val offset = Math.floorMod(first.weekdayIndex - startDay, 7)
-    val count =
-        if (kind == RosterWidgetKind.WEEK) 7 * weeks
-        else ((offset + Ymd.daysInMonth(first.year, first.month) + 6) / 7) * 7
-    val start = first.epochDay - offset - if (kind == RosterWidgetKind.WEEK) (weeks / 2) * 7 else 0
+    val start: Long
+    val count: Int
+    if (kind == RosterWidgetKind.WEEK) {
+        start = widgetWeekStart(referenceDate, weekStartDay) - (weeks / 2) * 7L
+        count = 7 * weeks
+    } else {
+        val monthFirst = widgetMonthDate(month)
+        val firstDay = widgetWeekStart(monthFirst, weekStartDay)
+        val leadingDays = (monthFirst.epochDay - firstDay).toInt()
+        val totalDays = leadingDays + Ymd.daysInMonth(monthFirst.year, monthFirst.month)
+        start = firstDay
+        count = ((totalDays + 6) / 7) * 7
+    }
     return List(count) { Ymd.fromEpochDay(start + it) }
 }
 
 internal data class WidgetGroupShift(val group: SchemeGroup, val template: ShiftTemplate?)
 
-/** 按方案顺序与各班组锚点计算当日排班。 */
 internal fun widgetGroupShifts(
     document: PlanDocument,
     date: Ymd,

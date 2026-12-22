@@ -54,6 +54,17 @@ import win.zuoye.dao.ui.ShiftPalette
 import win.zuoye.dao.ui.theme.LocalPageBackdrop
 import win.zuoye.dao.ui.theme.LocalUiStyle
 
+internal const val DEFAULT_SHIFT_START_MINUTE = 8 * 60
+internal const val DEFAULT_SHIFT_END_MINUTE = 15 * 60
+
+internal fun formatTwoDigits(value: Int): String = String.format(Locale.ROOT, "%02d", value)
+
+@Composable
+internal fun formatShiftEndTime(startMinute: Int, endMinute: Int): String {
+    val end = ShiftTemplate.format(endMinute)
+    return if (endMinute <= startMinute) stringResource(R.string.shift_next_day, end) else end
+}
+
 @Composable
 internal fun TemplateEditorDialog(
     show: Boolean,
@@ -76,15 +87,19 @@ internal fun TemplateEditorDialog(
     val defaultRestName = stringResource(R.string.shift_rest)
     val surfaceContainer = MiuixTheme.colorScheme.surfaceContainer
 
-    fun pickInitialColor(): Int =
-        existing?.colorArgb
-            ?: ShiftPalette.presets.firstOrNull { it !in usedColors }
-            ?: ShiftPalette.presets.first()
-
     val nameState = rememberTextFieldState(initialText = existing?.name ?: "")
-    var startMinute by remember(existing) { mutableIntStateOf(existing?.startMinute ?: 8 * 60) }
-    var endMinute by remember(existing) { mutableIntStateOf(existing?.endMinute ?: 15 * 60) }
-    var color by remember(existing) { mutableIntStateOf(pickInitialColor()) }
+    var startMinute by
+        remember(existing) {
+            mutableIntStateOf(existing?.startMinute ?: DEFAULT_SHIFT_START_MINUTE)
+        }
+    var endMinute by
+        remember(existing) {
+            mutableIntStateOf(existing?.endMinute ?: DEFAULT_SHIFT_END_MINUTE)
+        }
+    var color by
+        remember(existing) {
+            mutableIntStateOf(existing?.colorArgb ?: ShiftPalette.pickUnusedColor(usedColors))
+        }
     var isRest by remember(existing) { mutableStateOf(existing?.isRest == true) }
     var editingEnd by remember(existing) { mutableStateOf(false) }
     var showTimeDialog by remember(existing) { mutableStateOf(false) }
@@ -94,9 +109,9 @@ internal fun TemplateEditorDialog(
     LaunchedEffect(show, existing) {
         if (show) {
             nameState.setTextAndPlaceCursorAtEnd(existing?.name ?: "")
-            startMinute = existing?.startMinute ?: 8 * 60
-            endMinute = existing?.endMinute ?: 15 * 60
-            color = pickInitialColor()
+            startMinute = existing?.startMinute ?: DEFAULT_SHIFT_START_MINUTE
+            endMinute = existing?.endMinute ?: DEFAULT_SHIFT_END_MINUTE
+            color = existing?.colorArgb ?: ShiftPalette.pickUnusedColor(usedColors)
             isRest = existing?.isRest == true
             editingEnd = false
             showTimeDialog = false
@@ -164,15 +179,9 @@ internal fun TemplateEditorDialog(
                                     showTimeDialog = true
                                 },
                             )
-                            val end = ShiftTemplate.format(endMinute)
                             TemplateTimeRow(
                                 title = stringResource(R.string.shift_end_time),
-                                time =
-                                    if (endMinute <= startMinute) {
-                                        stringResource(R.string.shift_next_day, end)
-                                    } else {
-                                        end
-                                    },
+                                time = formatShiftEndTime(startMinute, endMinute),
                                 enabled = !isRest,
                                 holdDown = showTimeDialog && editingEnd,
                                 onClick = {
@@ -254,7 +263,7 @@ private fun TimePicker(
             onValueChange = onHourChange,
             range = 0..23,
             wrapAround = true,
-            label = { String.format(Locale.ROOT, "%02d", it) },
+            label = ::formatTwoDigits,
             itemHeight = 48.dp,
             modifier = Modifier.weight(1f),
         )
@@ -264,7 +273,7 @@ private fun TimePicker(
             onValueChange = onMinuteChange,
             range = 0..59,
             wrapAround = true,
-            label = { String.format(Locale.ROOT, "%02d", it) },
+            label = ::formatTwoDigits,
             itemHeight = 48.dp,
             modifier = Modifier.weight(1f),
         )

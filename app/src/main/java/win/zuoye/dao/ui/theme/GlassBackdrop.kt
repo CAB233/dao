@@ -1,6 +1,8 @@
 package win.zuoye.dao.ui.theme
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -11,6 +13,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.blur.Backdrop
@@ -30,22 +33,45 @@ val LocalPageBackdrop = staticCompositionLocalOf<Backdrop?> { null }
 /** 紧凑宽度下悬浮 GlassNavigationBar 占用的底部高度（已包含系统导航栏 inset）；宽屏或二级页为 0.dp。 */
 val LocalMainBottomBarPadding = compositionLocalOf { 0.dp }
 
-/** 单个主标签页在 Miuix 悬浮底栏 `trailingAction` 槽位上的可见性与点击回调状态。 */
+/** 单个主标签页在悬浮底栏右侧动作槽位上的可见性与点击回调状态（Miuix 与 COUI 共用）。 */
 @Stable
-class MainTabTrailingActionState {
+class MainTabActionState {
     var visible by mutableStateOf(false)
     var onClick: () -> Unit = {}
 }
 
-/** 主页「今」与方案页「+」共享的 Miuix 悬浮底栏右侧动作状态容器；由 `MainTabs` 提供并由各标签页更新。 */
+/** 主页「今」与方案页「+」共享的悬浮底栏右侧动作状态容器。 */
 @Stable
-class MainBottomBarTrailingActions {
-    val homeToday = MainTabTrailingActionState()
-    val planAdd = MainTabTrailingActionState()
+class MainBarActionStates {
+    val homeToday = MainTabActionState()
+    val planAdd = MainTabActionState()
+}
+
+/** 将子页动作状态同步到外层悬浮底栏右侧槽位，离屏时自动重置。 */
+@Composable
+fun BindMainBarAction(
+    action: MainTabActionState?,
+    visible: Boolean,
+    onClick: () -> Unit,
+) {
+    LaunchedEffect(action, visible, onClick) {
+        action?.let {
+            it.visible = visible
+            it.onClick = onClick
+        }
+    }
+    DisposableEffect(action) {
+        onDispose {
+            action?.let {
+                it.visible = false
+                it.onClick = {}
+            }
+        }
+    }
 }
 
 /** Miuix 主框架底栏右侧动作状态桥；非空时由外层 `GlassNavigationBar` 读取并驱动 `trailingAction`。 */
-val LocalMainBottomBarTrailingActions = compositionLocalOf<MainBottomBarTrailingActions?> { null }
+val LocalMainBottomBarTrailingActions = compositionLocalOf<MainBarActionStates?> { null }
 
 /** 仅当紧凑屏（`< 600.dp`）`GlassNavigationBar` 实际托管底栏右侧动作时为 `true`；宽屏导航栏为 `false`。 */
 val LocalMainBottomBarHostsTrailingAction = compositionLocalOf { false }
@@ -59,19 +85,38 @@ val LocalTopBarStartInset = staticCompositionLocalOf<() -> Dp> { { 0.dp } }
 /** 宽屏收起态 GlassNavigationRail 的左侧避让位置，用于 `GlassTopAppBar(centerObstructionStart = ...)`。 */
 val LocalTopAppBarCenterObstructionStart = compositionLocalOf { Dp.Unspecified }
 
-/** 仅在支持运行时着色器（Android 13 / API 33+）的设备上启用 Glass 实时模糊。 */
-fun isGlassBlurActive(): Boolean = isRuntimeShaderSupported()
+/** 在布局阶段读取侧栏起始避让宽度并右移内容，避免侧栏展开进度触发重组。 */
+fun Modifier.topBarStartInset(startInset: () -> Dp): Modifier = layout { measurable, constraints ->
+    val insetPx = startInset().roundToPx().coerceAtLeast(0)
+    val innerMaxWidth =
+        if (constraints.hasBoundedWidth) {
+            (constraints.maxWidth - insetPx).coerceAtLeast(0)
+        } else {
+            constraints.maxWidth
+        }
+    val innerMinWidth =
+        if (constraints.hasBoundedWidth) {
+            (constraints.minWidth - insetPx).coerceAtMost(innerMaxWidth).coerceAtLeast(0)
+        } else {
+            constraints.minWidth
+        }
+    val placeable =
+        measurable.measure(constraints.copy(minWidth = innerMinWidth, maxWidth = innerMaxWidth))
+    val layoutWidth =
+        if (constraints.hasBoundedWidth) {
+            (placeable.width + insetPx).coerceIn(constraints.minWidth, constraints.maxWidth)
+        } else {
+            placeable.width + insetPx
+        }
+    layout(width = layoutWidth, height = placeable.height) { placeable.placeRelative(insetPx, 0) }
+}
 
-/**
- * 创建页面级或内容级 [LayerBackdrop]；在不支持实时模糊的设备上返回 `null`， 让 Glass 组件自动回退至纯色/非模糊外观。
- *
- * 必须传不透明 [backgroundColor]（Miuix 0.9.5-rc06 起 `rememberLayerBackdrop` 已移除 `onDraw`）。
- */
+/** 创建页面级或内容级 [LayerBackdrop]；在不支持实时模糊的设备上返回 `null`。必须传不透明 [backgroundColor]。 */
 @Composable
 fun rememberPageLayerBackdrop(
     backgroundColor: Color = MiuixTheme.colorScheme.surface,
 ): LayerBackdrop? {
-    if (!isGlassBlurActive()) return null
+    if (!isRuntimeShaderSupported()) return null
     return rememberLayerBackdrop(backgroundColor = backgroundColor)
 }
 

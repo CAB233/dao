@@ -1,17 +1,19 @@
 package win.zuoye.dao.domain
 
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toPersistentList
 import win.zuoye.dao.data.IdSource
 import win.zuoye.dao.data.PlanDocument
 import win.zuoye.dao.data.PlanShare
+import win.zuoye.dao.data.Scheme
 import win.zuoye.dao.data.SchemeGroup
 import win.zuoye.dao.data.ShiftTemplate
-import win.zuoye.dao.data.usedIds
+import win.zuoye.dao.data.idSource
 
 data class ImportResult(
     val templatesAdded: Int = 0,
-    val templatesReused: Int = 0,
     val schemesAdded: Int = 0,
     val schemesSkipped: Int = 0,
     val activated: Boolean = false,
@@ -32,87 +34,119 @@ fun PlanDocument.importPlan(
 ): Pair<PlanDocument, ImportResult> {
     if (payload.templates.isEmpty() && payload.schemes.isEmpty()) return this to ImportResult()
 
-    val newIds = IdSource(usedIds(), now)
+    val newIds = idSource(now)
+    val templateMerge = mergeTemplates(templates, payload.templates, newIds)
+    val schemeMerge = mergeSchemes(schemes, payload.schemes, templateMerge.idMap, newIds, now)
 
-    var mergedTemplates = templates.toPersistentList()
-    val templateIdMap = HashMap<Long, Long>(payload.templates.size)
-    var templatesAdded = 0
-    var templatesReused = 0
-    payload.templates.forEach { incoming ->
-        val existing = mergedTemplates.firstOrNull { it.sameContentAs(incoming) }
+    val importedActiveId =
+        payload.activeSchemeId?.let { schemeMerge.idMap[it] }
+            ?: payload.schemes.firstOrNull()?.let { schemeMerge.idMap[it.id] }
+    val activated = activeSchemeId == null && importedActiveId != null
+
+    val merged =
+        copy(
+            templates = templateMerge.templates,
+            schemes = schemeMerge.schemes,
+            activeSchemeId = if (activated) importedActiveId else activeSchemeId,
+        )
+    return merged to
+        ImportResult(
+            templatesAdded = templateMerge.added,
+            schemesAdded = schemeMerge.added,
+            schemesSkipped = schemeMerge.skipped,
+            activated = activated,
+        )
+}
+
+private class TemplateMergeResult(
+    val templates: PersistentList<ShiftTemplate>,
+    val idMap: Map<Long, Long>,
+    val added: Int,
+)
+
+private class SchemeMergeResult(
+    val schemes: PersistentList<Scheme>,
+    val idMap: Map<Long, Long>,
+    val added: Int,
+    val skipped: Int,
+)
+
+private fun mergeTemplates(
+    existingTemplates: ImmutableList<ShiftTemplate>,
+    incomingTemplates: ImmutableList<ShiftTemplate>,
+    newIds: IdSource,
+): TemplateMergeResult {
+    var merged = existingTemplates.toPersistentList()
+    val idMap = HashMap<Long, Long>(incomingTemplates.size)
+    var added = 0
+    incomingTemplates.forEach { incoming ->
+        val existing = merged.firstOrNull { it.sameContentAs(incoming) }
         if (existing != null) {
-            templateIdMap[incoming.id] = existing.id
-            templatesReused++
+            idMap[incoming.id] = existing.id
         } else {
             val id = newIds.nextId()
-            mergedTemplates = mergedTemplates.adding(incoming.copy(id = id))
-            templateIdMap[incoming.id] = id
-            templatesAdded++
+            merged = merged.adding(incoming.copy(id = id))
+            idMap[incoming.id] = id
+            added++
         }
     }
+    return TemplateMergeResult(merged, idMap, added)
+}
 
-    var mergedSchemes = schemes.toPersistentList()
-    val usedNames = mergedSchemes.mapTo(mutableSetOf()) { it.name }
-    val schemeIdMap = HashMap<Long, Long>(payload.schemes.size)
-    var schemesAdded = 0
-    var schemesSkipped = 0
-    payload.schemes.forEach { incoming ->
+private fun mergeSchemes(
+    existingSchemes: ImmutableList<Scheme>,
+    incomingSchemes: ImmutableList<Scheme>,
+    templateIdMap: Map<Long, Long>,
+    newIds: IdSource,
+    now: Long,
+): SchemeMergeResult {
+    var merged = existingSchemes.toPersistentList()
+    val usedNames = merged.mapTo(mutableSetOf()) { it.name }
+    val idMap = HashMap<Long, Long>(incomingSchemes.size)
+    var added = 0
+    var skipped = 0
+    incomingSchemes.forEach { incoming ->
         val dayIds = incoming.dayTemplateIds.mapNotNull { templateIdMap[it] }
-        if (dayIds.size != incoming.dayTemplateIds.size) return@forEach // 引用了缺失的班次，跳过
-        val incomingGroups = incoming.groups
-        val incomingDefaultIndex = incomingGroups.indexOfFirst { it.id == incoming.defaultGroupId }
-        if (incomingDefaultIndex < 0) return@forEach
-        val duplicate = mergedSchemes.firstOrNull {
-            it.cycleDays == incoming.cycleDays &&
-                it.groups.sameGroupConfigAs(incomingGroups) &&
-                it.groups.indexOfFirst { group -> group.id == it.defaultGroupId } ==
-                    incomingDefaultIndex &&
-                it.dayTemplateIds == dayIds &&
-                it.name == incoming.name
-        }
+        if (dayIds.size != incoming.dayTemplateIds.size) return@forEach
+        val defaultIndex = incoming.groups.indexOfFirst { it.id == incoming.defaultGroupId }
+        if (defaultIndex < 0) return@forEach
+
+        val duplicate = merged.firstOrNull { it.sameConfigAs(incoming, dayIds, defaultIndex) }
         if (duplicate != null) {
-            schemeIdMap[incoming.id] = duplicate.id
-            schemesSkipped++
+            idMap[incoming.id] = duplicate.id
+            skipped++
             return@forEach
         }
         val id = newIds.nextId()
         val remappedGroups =
-            incomingGroups.map { group -> group.copy(id = newIds.nextId()) }.toImmutableList()
-        mergedSchemes =
-            mergedSchemes.adding(
+            incoming.groups.map { group -> group.copy(id = newIds.nextId()) }.toImmutableList()
+        merged =
+            merged.adding(
                 incoming.copy(
                     id = id,
                     name = uniqueName(incoming.name, usedNames),
                     dayTemplateIds = dayIds.toImmutableList(),
                     groups = remappedGroups,
-                    defaultGroupId = remappedGroups[incomingDefaultIndex].id,
-                    createdAt = now + schemesAdded,
+                    defaultGroupId = remappedGroups[defaultIndex].id,
+                    createdAt = now + added,
                 ),
             )
-        schemeIdMap[incoming.id] = id
-        schemesAdded++
+        idMap[incoming.id] = id
+        added++
     }
-
-    val importedActiveId =
-        payload.activeSchemeId?.let { schemeIdMap[it] }
-            ?: payload.schemes.firstOrNull()?.let { schemeIdMap[it.id] }
-    val activated = activeSchemeId == null && importedActiveId != null
-
-    val merged =
-        copy(
-            templates = mergedTemplates,
-            schemes = mergedSchemes,
-            activeSchemeId = if (activated) importedActiveId else activeSchemeId,
-        )
-    return merged to
-        ImportResult(
-            templatesAdded = templatesAdded,
-            templatesReused = templatesReused,
-            schemesAdded = schemesAdded,
-            schemesSkipped = schemesSkipped,
-            activated = activated,
-        )
+    return SchemeMergeResult(merged, idMap, added, skipped)
 }
+
+private fun Scheme.sameConfigAs(
+    incoming: Scheme,
+    remappedDayIds: List<Long>,
+    incomingDefaultIndex: Int,
+): Boolean =
+    name == incoming.name &&
+        cycleDays == incoming.cycleDays &&
+        dayTemplateIds == remappedDayIds &&
+        groups.sameGroupConfigAs(incoming.groups) &&
+        groups.indexOfFirst { it.id == defaultGroupId } == incomingDefaultIndex
 
 private fun ShiftTemplate.sameContentAs(other: ShiftTemplate): Boolean =
     name == other.name &&

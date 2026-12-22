@@ -25,9 +25,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -75,6 +77,63 @@ import win.zuoye.dao.update.UpdateInfo
 private const val REPOSITORY_URL = "https://github.com/CAB233/dao"
 internal val AboutHeroHeight = 300.dp
 
+@Stable
+internal class AboutHeroScrollState(val listState: LazyListState) {
+    var heroHeightPx by mutableIntStateOf(0)
+
+    val scrollProgress by derivedStateOf {
+        if (heroHeightPx <= 0) {
+            0f
+        } else if (listState.firstVisibleItemIndex > 0) {
+            1f
+        } else {
+            (listState.firstVisibleItemScrollOffset.toFloat() / heroHeightPx).coerceIn(0f, 1f)
+        }
+    }
+
+    val collapseProgress by derivedStateOf { ((scrollProgress - 0.80f) / 0.20f).coerceIn(0f, 1f) }
+}
+
+@Composable
+internal fun rememberAboutHeroScrollState(): AboutHeroScrollState {
+    val listState = rememberLazyListState()
+    return remember(listState) { AboutHeroScrollState(listState) }
+}
+
+internal fun Modifier.aboutHeroFadeScale(
+    scrollProgress: () -> Float,
+    startThreshold: Float,
+): Modifier = graphicsLayer {
+    val progress = ((scrollProgress() - startThreshold) / 0.15f).coerceIn(0f, 1f)
+    alpha = 1f - progress
+    scaleX = 1f - progress * 0.05f
+    scaleY = 1f - progress * 0.05f
+}
+
+@Composable
+internal fun updateCheckSummary(
+    updateInfo: UpdateInfo?,
+    updateCheckInProgress: Boolean,
+    updateChecked: Boolean,
+): String =
+    when {
+        updateCheckInProgress -> stringResource(R.string.about_check_update_checking)
+        updateInfo != null ->
+            stringResource(R.string.about_check_update_available, updateInfo.versionName)
+        updateChecked -> stringResource(R.string.about_check_update_latest)
+        else -> stringResource(R.string.about_check_update_summary)
+    }
+
+@Composable
+internal fun rememberOpenSourceLibraries(): List<Library> {
+    val context = LocalContext.current
+    val libraries by
+        produceState<List<Library>>(initialValue = emptyList(), context) {
+            value = context.loadOpenSourceLibraries()
+        }
+    return libraries
+}
+
 @Composable
 fun AboutScreen(
     onBack: () -> Unit,
@@ -98,23 +157,8 @@ fun AboutScreen(
     val context = LocalContext.current
     val versionName = remember(context) { context.appVersionName() }
     val scrollBehavior = MiuixScrollBehavior()
-    val listState = rememberLazyListState()
+    val heroScroll = rememberAboutHeroScrollState()
     val localBackdrop = rememberPageLayerBackdrop()
-    var heroHeightPx by remember { mutableIntStateOf(0) }
-    val scrollProgress by remember {
-        derivedStateOf {
-            if (heroHeightPx <= 0) {
-                0f
-            } else {
-                val index = listState.firstVisibleItemIndex
-                val offset = listState.firstVisibleItemScrollOffset
-                if (index > 0) 1f else (offset.toFloat() / heroHeightPx).coerceIn(0f, 1f)
-            }
-        }
-    }
-    val collapseProgress by remember {
-        derivedStateOf { ((scrollProgress - 0.80f) / 0.20f).coerceIn(0f, 1f) }
-    }
 
     Scaffold(
         popupHost = {},
@@ -125,8 +169,7 @@ fun AboutScreen(
                 progressiveBlur = true,
                 backdrop = localBackdrop,
                 scrollBehavior = scrollBehavior,
-                // 默认状态不显示标题，收紧到顶才淡入
-                titleAlpha = { collapseProgress },
+                titleAlpha = { heroScroll.collapseProgress },
                 navigationIcon = {
                     GlassIconButton(onClick = onBack) {
                         MiuixSymbolIcon(
@@ -144,7 +187,7 @@ fun AboutScreen(
         Box(Modifier.fillMaxSize().optionalLayerBackdrop(localBackdrop)) {
             AboutHero(
                 versionName = versionName,
-                scrollProgress = { scrollProgress },
+                scrollProgress = { heroScroll.scrollProgress },
                 modifier =
                     Modifier.widthIn(max = 720.dp)
                         .fillMaxWidth()
@@ -160,25 +203,20 @@ fun AboutScreen(
                         .scrollEndHaptic()
                         .overScrollVertical()
                         .nestedScroll(scrollBehavior.nestedScrollConnection),
-                state = listState,
+                state = heroScroll.listState,
                 contentPadding = padding,
                 overscrollEffect = null,
             ) {
                 item(key = "heroSpacer") {
                     Spacer(
                         Modifier.fillMaxWidth().height(AboutHeroHeight).onSizeChanged {
-                            heroHeightPx = it.height
+                            heroScroll.heroHeightPx = it.height
                         },
                     )
                 }
                 item(key = "about_content") {
                     Column(Modifier.fillParentMaxHeight().navigationBarsPadding()) {
-                        Card(
-                            modifier =
-                                Modifier.fillMaxWidth()
-                                    .padding(horizontal = 12.dp)
-                                    .padding(top = 12.dp, bottom = 12.dp),
-                        ) {
+                        Card(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
                             ArrowPreference(
                                 title = stringResource(R.string.about_source),
                                 summary = stringResource(R.string.about_source_summary),
@@ -192,18 +230,11 @@ fun AboutScreen(
                             ArrowPreference(
                                 title = stringResource(R.string.about_check_update),
                                 summary =
-                                    when {
-                                        updateCheckInProgress ->
-                                            stringResource(R.string.about_check_update_checking)
-                                        updateInfo != null ->
-                                            stringResource(
-                                                R.string.about_check_update_available,
-                                                updateInfo.versionName,
-                                            )
-                                        updateChecked ->
-                                            stringResource(R.string.about_check_update_latest)
-                                        else -> stringResource(R.string.about_check_update_summary)
-                                    },
+                                    updateCheckSummary(
+                                        updateInfo = updateInfo,
+                                        updateCheckInProgress = updateCheckInProgress,
+                                        updateChecked = updateChecked,
+                                    ),
                                 onClick = onCheckForUpdate,
                             )
                         }
@@ -228,26 +259,14 @@ private fun AboutHero(
         Image(
             painter = painterResource(R.drawable.ic_launcher_foreground),
             contentDescription = stringResource(R.string.app_name),
-            modifier =
-                Modifier.size(156.dp).graphicsLayer {
-                    val progress = ((scrollProgress() - 0.35f) / 0.15f).coerceIn(0f, 1f)
-                    alpha = 1f - progress
-                    scaleX = 1f - progress * 0.05f
-                    scaleY = 1f - progress * 0.05f
-                },
+            modifier = Modifier.size(156.dp).aboutHeroFadeScale(scrollProgress, 0.35f),
         )
         Spacer(Modifier.height(8.dp))
         Text(
             text = stringResource(R.string.app_name),
             style = MiuixTheme.textStyles.title1,
             fontWeight = FontWeight.Bold,
-            modifier =
-                Modifier.graphicsLayer {
-                    val progress = ((scrollProgress() - 0.20f) / 0.15f).coerceIn(0f, 1f)
-                    alpha = 1f - progress
-                    scaleX = 1f - progress * 0.05f
-                    scaleY = 1f - progress * 0.05f
-                },
+            modifier = Modifier.aboutHeroFadeScale(scrollProgress, 0.20f),
         )
         Spacer(Modifier.height(5.dp))
         Text(
@@ -255,13 +274,7 @@ private fun AboutHero(
             style = MiuixTheme.textStyles.body2,
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             textAlign = TextAlign.Center,
-            modifier =
-                Modifier.fillMaxWidth().graphicsLayer {
-                    val progress = ((scrollProgress() - 0.05f) / 0.15f).coerceIn(0f, 1f)
-                    alpha = 1f - progress
-                    scaleX = 1f - progress * 0.05f
-                    scaleY = 1f - progress * 0.05f
-                },
+            modifier = Modifier.fillMaxWidth().aboutHeroFadeScale(scrollProgress, 0.05f),
         )
     }
 }
@@ -282,7 +295,7 @@ private fun Context.showOpenUrlFailed(name: String) {
     Toast.makeText(this, getString(R.string.not_implemented, name), Toast.LENGTH_SHORT).show()
 }
 
-internal suspend fun Context.loadOpenSourceLibraries(): List<Library> =
+private suspend fun Context.loadOpenSourceLibraries(): List<Library> =
     withContext(Dispatchers.IO) {
         runCatching {
                 Libs.Builder()
@@ -299,13 +312,8 @@ internal fun OpenSourceLicensesScreen(onBack: () -> Unit) {
         CouiOpenSourceLicensesScreen(onBack = onBack)
         return
     }
-    val context = LocalContext.current
-    val libraries by
-        produceState<List<Library>>(initialValue = emptyList(), context) {
-            value = context.loadOpenSourceLibraries()
-        }
+    val libraries = rememberOpenSourceLibraries()
     val scrollBehavior = MiuixScrollBehavior()
-    val listState = rememberLazyListState()
     val localBackdrop = rememberPageLayerBackdrop()
 
     Scaffold(
@@ -338,7 +346,6 @@ internal fun OpenSourceLicensesScreen(onBack: () -> Unit) {
                         .scrollEndHaptic()
                         .overScrollVertical()
                         .nestedScroll(scrollBehavior.nestedScrollConnection),
-                state = listState,
                 contentPadding = padding,
                 overscrollEffect = null,
             ) {

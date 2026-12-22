@@ -1,6 +1,5 @@
 package win.zuoye.dao.ui.scheme
 
-import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,20 +22,10 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.layout.layout
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -44,14 +33,8 @@ import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.navigationevent.NavigationEventInfo
-import androidx.navigationevent.compose.NavigationBackHandler
-import androidx.navigationevent.compose.rememberNavigationEventState
 import java.util.Locale
-import kotlinx.collections.immutable.persistentListOf
-import kotlinx.collections.immutable.toImmutableList
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Checkbox
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
@@ -73,21 +56,15 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import win.zuoye.dao.R
-import win.zuoye.dao.data.IdSource
 import win.zuoye.dao.data.PlanDocument
 import win.zuoye.dao.data.PlanShare
 import win.zuoye.dao.data.Scheme
-import win.zuoye.dao.data.SchemeGroup
 import win.zuoye.dao.data.UiStyle
 import win.zuoye.dao.data.Ymd
 import win.zuoye.dao.data.defaultGroup
-import win.zuoye.dao.data.usedIds
-import win.zuoye.dao.data.withoutSchemes
-import win.zuoye.dao.share.clipboardText
 import win.zuoye.dao.ui.components.CornerFab
 import win.zuoye.dao.ui.components.DialogActions
-import win.zuoye.dao.ui.components.rememberFabVisible
-import win.zuoye.dao.ui.components.rememberPlanImportActions
+import win.zuoye.dao.ui.theme.BindMainBarAction
 import win.zuoye.dao.ui.theme.LocalMainBottomBarHostsTrailingAction
 import win.zuoye.dao.ui.theme.LocalMainBottomBarPadding
 import win.zuoye.dao.ui.theme.LocalMainBottomBarTrailingActions
@@ -98,38 +75,13 @@ import win.zuoye.dao.ui.theme.LocalUiStyle
 import win.zuoye.dao.ui.theme.MiuixSymbolIcon
 import win.zuoye.dao.ui.theme.optionalLayerBackdrop
 import win.zuoye.dao.ui.theme.rememberPageLayerBackdrop
+import win.zuoye.dao.ui.theme.topBarStartInset
 
 /** 未指派班次占位 id（Scheme.dayTemplateIds 不含 null）。 */
 internal const val UNASSIGNED = 0L
 
 internal fun formatYmd(ymd: Ymd): String =
     String.format(Locale.ROOT, "%d-%02d-%02d", ymd.year, ymd.month, ymd.day)
-
-internal fun PlanDocument.createDefaultScheme(
-    planName: String,
-    groupName: String,
-): Scheme {
-    val now = System.currentTimeMillis()
-    val newIds = IdSource(usedIds(), now)
-    val schemeId = newIds.nextId()
-    val groupId = newIds.nextId()
-    return Scheme(
-        id = schemeId,
-        name = planName,
-        cycleDays = 1,
-        dayTemplateIds = persistentListOf(templates.firstOrNull()?.id ?: UNASSIGNED),
-        createdAt = now,
-        groups =
-            persistentListOf(
-                SchemeGroup(
-                    id = groupId,
-                    name = groupName,
-                    anchorEpochDay = Ymd.today().epochDay,
-                ),
-            ),
-        defaultGroupId = groupId,
-    )
-}
 
 @Composable
 fun PlanEditScreen(
@@ -142,82 +94,40 @@ fun PlanEditScreen(
     onSelectionChange: (Boolean) -> Unit = {},
     onEditScheme: (scheme: Scheme, autoFocusName: Boolean) -> Unit,
 ) {
-    if (LocalUiStyle.current == UiStyle.COUI) {
-        CouiPlanEditScreen(
+    val controller =
+        rememberPlanEditController(
             doc = doc,
+            backEnabled = backEnabled,
             onBack = onBack,
             onMutate = onMutate,
             onImportPlan = onImportPlan,
-            showBackButton = showBackButton,
-            backEnabled = backEnabled,
             onSelectionChange = onSelectionChange,
             onEditScheme = onEditScheme,
         )
+
+    if (LocalUiStyle.current == UiStyle.COUI) {
+        CouiPlanEditScreen(
+            doc = doc,
+            controller = controller,
+            onBack = onBack,
+            showBackButton = showBackButton,
+        )
         return
     }
-    val context = LocalContext.current
+
     val layoutDirection = LocalLayoutDirection.current
     val localBackdrop = rememberPageLayerBackdrop()
     val pageBackdrop = LocalPageBackdrop.current
     val bottomBarPadding = LocalMainBottomBarPadding.current
     val topBarStartInset = LocalTopBarStartInset.current
     val centerObstructionStart = LocalTopAppBarCenterObstructionStart.current
-    val defaultPlanName = stringResource(R.string.default_plan_name, doc.schemes.size + 1)
-    val defaultGroupName = stringResource(R.string.default_group_name, 1)
-    val activePlanRequired = stringResource(R.string.active_plan_required)
-    val copySuffix = stringResource(R.string.plan_copy_suffix)
-    var selecting by remember { mutableStateOf(false) }
-    var selectedIds by remember { mutableStateOf(emptySet<Long>()) }
-    var showDeleteSelected by remember { mutableStateOf(false) }
-    var shownDeleteCount by remember { mutableIntStateOf(0) }
-    var showAddMenu by remember { mutableStateOf(false) }
     val scrollBehavior = MiuixScrollBehavior()
-    val listState = rememberLazyListState()
-    val fabVisible = rememberFabVisible {
-        listState.firstVisibleItemIndex * 1_000_000 + listState.firstVisibleItemScrollOffset
-    }
-    val sortedSchemes = remember(doc.schemes) { doc.schemes.sortedByDescending { it.createdAt } }
-    val showAddAction = !selecting && fabVisible
-    val onAddClick = remember { { showAddMenu = true } }
-    val planAddAction = LocalMainBottomBarTrailingActions.current?.planAdd
     val bottomBarHostsTrailingAction = LocalMainBottomBarHostsTrailingAction.current
 
-    LaunchedEffect(planAddAction, showAddAction, onAddClick) {
-        planAddAction?.let { controller ->
-            controller.visible = showAddAction
-            controller.onClick = onAddClick
-        }
-    }
-    DisposableEffect(planAddAction) {
-        onDispose {
-            planAddAction?.let { controller ->
-                controller.visible = false
-                controller.onClick = {}
-            }
-        }
-    }
-
-    DisposableEffect(Unit) { onDispose { onSelectionChange(false) } }
-
-    fun exitSelection() {
-        selecting = false
-        selectedIds = emptySet()
-        onSelectionChange(false)
-    }
-
-    fun toggleSelection(id: Long) {
-        selectedIds = if (id in selectedIds) selectedIds - id else selectedIds + id
-    }
-
-    val planImport = rememberPlanImportActions { payload ->
-        showAddMenu = false
-        onImportPlan(payload)
-    }
-
-    NavigationBackHandler(
-        state = rememberNavigationEventState(currentInfo = NavigationEventInfo.None),
-        isBackEnabled = backEnabled,
-        onBackCompleted = { if (selecting) exitSelection() else onBack() },
+    BindMainBarAction(
+        action = LocalMainBottomBarTrailingActions.current?.planAdd,
+        visible = controller.showAddAction,
+        onClick = controller.onAddClick,
     )
 
     Scaffold(
@@ -225,11 +135,11 @@ fun PlanEditScreen(
         topBar = {
             GlassTopAppBar(
                 title =
-                    if (selecting) {
+                    if (controller.selecting) {
                         pluralStringResource(
                             R.plurals.plans_selected,
-                            selectedIds.size,
-                            selectedIds.size,
+                            controller.selectedIds.size,
+                            controller.selectedIds.size,
                         )
                     } else {
                         stringResource(R.string.settings_plans)
@@ -238,10 +148,10 @@ fun PlanEditScreen(
                 backdrop = localBackdrop,
                 scrollBehavior = scrollBehavior,
                 centerObstructionStart = centerObstructionStart,
-                contentModifier = Modifier.railStartInsetPadding(topBarStartInset),
+                contentModifier = Modifier.topBarStartInset(topBarStartInset),
                 navigationIcon = {
-                    if (selecting) {
-                        GlassIconButton(onClick = ::exitSelection) {
+                    if (controller.selecting) {
+                        GlassIconButton(onClick = controller::exitSelection) {
                             MiuixSymbolIcon(
                                 symbol = MiuixIcons.Symbol.Close1,
                                 contentDescription =
@@ -260,16 +170,10 @@ fun PlanEditScreen(
                     }
                 },
                 actions = {
-                    if (selecting) {
-                        val hasSelection = selectedIds.isNotEmpty()
+                    if (controller.selecting) {
+                        val hasSelection = controller.hasSelection
                         GlassIconButton(
-                            onClick = {
-                                if (hasSelection) {
-                                    val ids = selectedIds
-                                    onMutate { plan -> plan.duplicateSchemes(ids, copySuffix) }
-                                    exitSelection()
-                                }
-                            },
+                            onClick = controller::duplicateSelected,
                             modifier = Modifier.semantics { if (!hasSelection) disabled() },
                         ) {
                             MiuixSymbolIcon(
@@ -282,12 +186,7 @@ fun PlanEditScreen(
                             )
                         }
                         GlassIconButton(
-                            onClick = {
-                                if (hasSelection) {
-                                    shownDeleteCount = selectedIds.size
-                                    showDeleteSelected = true
-                                }
-                            },
+                            onClick = controller::openDeleteSelected,
                             modifier = Modifier.semantics { if (!hasSelection) disabled() },
                         ) {
                             MiuixSymbolIcon(
@@ -306,8 +205,8 @@ fun PlanEditScreen(
         floatingActionButton = {
             if (!bottomBarHostsTrailingAction) {
                 CornerFab(
-                    visible = showAddAction,
-                    onClick = onAddClick,
+                    visible = controller.showAddAction,
+                    onClick = controller.onAddClick,
                     backdrop = localBackdrop,
                     extraBottomPadding = bottomBarPadding,
                 ) {
@@ -326,12 +225,12 @@ fun PlanEditScreen(
         Box(Modifier.fillMaxSize().optionalLayerBackdrop(localBackdrop)) {
             LazyColumn(
                 Modifier.fillMaxSize()
-                    .railStartInsetPadding(topBarStartInset)
+                    .topBarStartInset(topBarStartInset)
                     .consumeWindowInsets(padding)
                     .overScrollVertical()
                     .scrollEndHaptic()
                     .nestedScroll(scrollBehavior.nestedScrollConnection),
-                state = listState,
+                state = controller.listState,
                 contentPadding =
                     PaddingValues(
                         start = padding.calculateStartPadding(layoutDirection),
@@ -342,7 +241,7 @@ fun PlanEditScreen(
                 overscrollEffect = null,
             ) {
                 item { Spacer(Modifier.height(12.dp)) }
-                if (sortedSchemes.isEmpty()) {
+                if (controller.sortedSchemes.isEmpty()) {
                     item {
                         Box(
                             modifier = Modifier.fillParentMaxHeight(0.8f).fillMaxWidth(),
@@ -355,30 +254,16 @@ fun PlanEditScreen(
                         }
                     }
                 }
-                items(sortedSchemes, key = { it.id }) { scheme ->
+                items(controller.sortedSchemes, key = { it.id }) { scheme ->
                     SchemeCard(
                         scheme = scheme,
                         active = scheme.id == doc.activeSchemeId,
-                        selecting = selecting,
-                        selected = scheme.id in selectedIds,
-                        onEnter = {
-                            if (selecting) toggleSelection(scheme.id)
-                            else onEditScheme(scheme, false)
-                        },
-                        onToggleSelection = { toggleSelection(scheme.id) },
-                        onLongPress = {
-                            selecting = true
-                            selectedIds = selectedIds + scheme.id
-                            onSelectionChange(true)
-                        },
-                        onToggleActive = { checked ->
-                            if (checked) {
-                                onMutate { plan -> plan.copy(activeSchemeId = scheme.id) }
-                            } else {
-                                Toast.makeText(context, activePlanRequired, Toast.LENGTH_SHORT)
-                                    .show()
-                            }
-                        },
+                        selecting = controller.selecting,
+                        selected = scheme.id in controller.selectedIds,
+                        onClick = { controller.openScheme(scheme) },
+                        onToggleSelection = { controller.toggleSelection(scheme.id) },
+                        onLongPress = { controller.enterSelection(scheme.id) },
+                        onToggleActive = { checked -> controller.toggleActive(scheme.id, checked) },
                     )
                 }
                 item { Spacer(Modifier.height(24.dp).navigationBarsPadding()) }
@@ -386,44 +271,38 @@ fun PlanEditScreen(
         }
 
         GlassDialog(
-            show = showAddMenu,
+            show = controller.showAddMenu,
             backdrop = pageBackdrop,
             title = stringResource(R.string.add_plan_title),
-            onDismissRequest = { showAddMenu = false },
+            onDismissRequest = { controller.showAddMenu = false },
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 GlassDialogButton(
-                    onClick = {
-                        showAddMenu = false
-                        onEditScheme(
-                            doc.createDefaultScheme(defaultPlanName, defaultGroupName),
-                            true,
-                        )
-                    },
+                    onClick = controller::createManualScheme,
                     role = GlassDialogButtonRole.Normal,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(text = stringResource(R.string.create_manual), maxLines = 1)
                 }
                 GlassDialogButton(
-                    onClick = { planImport.importText(context.clipboardText()) },
+                    onClick = controller::importFromClipboard,
                     role = GlassDialogButtonRole.Normal,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(text = stringResource(R.string.create_clipboard), maxLines = 1)
                 }
                 GlassDialogButton(
-                    onClick = { planImport.scan() },
+                    onClick = controller::importFromQr,
                     role = GlassDialogButtonRole.Normal,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(text = stringResource(R.string.create_qr), maxLines = 1)
                 }
                 GlassDialogButton(
-                    onClick = { showAddMenu = false },
+                    onClick = { controller.showAddMenu = false },
                     role = GlassDialogButtonRole.Primary,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -433,70 +312,25 @@ fun PlanEditScreen(
         }
 
         GlassDialog(
-            show = showDeleteSelected,
+            show = controller.showDeleteSelected,
             backdrop = pageBackdrop,
             title =
                 pluralStringResource(
                     R.plurals.delete_selected_plans_title,
-                    shownDeleteCount,
-                    shownDeleteCount,
+                    controller.shownDeleteCount,
+                    controller.shownDeleteCount,
                 ),
             summary = stringResource(R.string.delete_irreversible),
-            onDismissRequest = { showDeleteSelected = false },
+            onDismissRequest = { controller.showDeleteSelected = false },
         ) {
             DialogActions(
                 confirmText = stringResource(R.string.action_delete),
                 destructive = true,
-                onDismiss = { showDeleteSelected = false },
-                onConfirm = {
-                    // 先捕获选中集合，避免 exitSelection 清空后异步更新读空
-                    val ids = selectedIds
-                    showDeleteSelected = false
-                    onMutate { plan -> plan.withoutSchemes(ids) }
-                    exitSelection()
-                },
+                onDismiss = { controller.showDeleteSelected = false },
+                onConfirm = controller::confirmDeleteSelected,
             )
         }
     }
-}
-
-private fun Modifier.railStartInsetPadding(startInset: () -> Dp): Modifier =
-    layout { measurable, constraints ->
-        val startPx = startInset().roundToPx().coerceAtLeast(0)
-        val maxWidth =
-            if (constraints.hasBoundedWidth) {
-                (constraints.maxWidth - startPx).coerceAtLeast(0)
-            } else {
-                constraints.maxWidth
-            }
-        val minWidth = constraints.minWidth.coerceAtMost(maxWidth)
-        val placeable =
-            measurable.measure(constraints.copy(minWidth = minWidth, maxWidth = maxWidth))
-        val width =
-            if (constraints.hasBoundedWidth) constraints.maxWidth else placeable.width + startPx
-        layout(width, placeable.height) { placeable.placeRelative(startPx, 0) }
-    }
-
-internal fun PlanDocument.duplicateSchemes(ids: Set<Long>, copySuffix: String): PlanDocument {
-    val newIds = IdSource(usedIds())
-    val copies =
-        schemes
-            .filter { it.id in ids }
-            .map { source ->
-                val groupIds = source.groups.associate { it.id to newIds.nextId() }
-                source.copy(
-                    id = newIds.nextId(),
-                    name = source.name + copySuffix,
-                    // 连续复制多个方案时用递增时间戳拉开排序顺序
-                    createdAt = newIds.nextId(),
-                    groups =
-                        source.groups
-                            .map { group -> group.copy(id = groupIds.getValue(group.id)) }
-                            .toImmutableList(),
-                    defaultGroupId = groupIds[source.defaultGroupId] ?: source.defaultGroupId,
-                )
-            }
-    return copy(schemes = (schemes + copies).toImmutableList())
 }
 
 @Composable
@@ -505,7 +339,7 @@ private fun SchemeCard(
     active: Boolean,
     selecting: Boolean,
     selected: Boolean,
-    onEnter: () -> Unit,
+    onClick: () -> Unit,
     onToggleSelection: () -> Unit,
     onLongPress: () -> Unit,
     onToggleActive: (Boolean) -> Unit,
@@ -521,7 +355,7 @@ private fun SchemeCard(
     val defaultGroupName = scheme.defaultGroup()?.name ?: stringResource(R.string.status_not_set)
 
     Card(
-        onClick = { if (selecting) onToggleSelection() else onEnter() },
+        onClick = onClick,
         onLongPress = onLongPress,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp),
     ) {

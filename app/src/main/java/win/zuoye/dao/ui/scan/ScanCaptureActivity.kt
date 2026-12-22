@@ -93,11 +93,14 @@ class ScanCaptureActivity : ComponentActivity() {
         }
     }
 
+    private val isActive: Boolean
+        get() = !isFinishing && !isDestroyed
+
     private fun prepareCamera() {
         val future = ProcessCameraProvider.getInstance(this)
         future.addListener(
             {
-                if (!isFinishing && !isDestroyed) {
+                if (isActive) {
                     try {
                         cameraProvider = future.get()
                         bindCamera()
@@ -114,7 +117,7 @@ class ScanCaptureActivity : ComponentActivity() {
     private fun bindCamera() {
         val provider = cameraProvider ?: return
         val size = previewSize ?: return
-        if (size.width <= 0 || size.height <= 0 || isFinishing || isDestroyed) return
+        if (size.width <= 0 || size.height <= 0 || !isActive) return
         try {
             val selector =
                 if (provider.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA)) {
@@ -123,38 +126,13 @@ class ScanCaptureActivity : ComponentActivity() {
                     CameraSelector.DEFAULT_FRONT_CAMERA
                 }
             val rotation = window.decorView.display?.rotation ?: Surface.ROTATION_0
-            val newPreview = Preview.Builder().setTargetRotation(rotation).build()
-            val newAnalysis =
-                ImageAnalysis.Builder()
-                    .setTargetRotation(rotation)
-                    .setResolutionSelector(
-                        ResolutionSelector.Builder()
-                            .setResolutionStrategy(
-                                ResolutionStrategy(
-                                    Size(1280, 960),
-                                    ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER,
-                                ),
-                            )
-                            .build(),
-                    )
-                    .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-                    .build()
-            val group =
-                UseCaseGroup.Builder()
-                    .setViewPort(
-                        ViewPort.Builder(Rational(size.width, size.height), rotation)
-                            .setScaleType(ViewPort.FILL_CENTER)
-                            .build(),
-                    )
-                    .addUseCase(newPreview)
-                    .addUseCase(newAnalysis)
-                    .build()
+            val (newPreview, newAnalysis, group) = buildUseCases(size, rotation)
 
             releaseUseCases()
             preview = newPreview
             analysis = newAnalysis
             newPreview.setSurfaceProvider(ContextCompat.getMainExecutor(this)) { request ->
-                if (preview === newPreview && !isFinishing && !isDestroyed) {
+                if (preview === newPreview && isActive) {
                     surfaceRequest = request
                 } else {
                     request.willNotProvideSurface()
@@ -173,6 +151,39 @@ class ScanCaptureActivity : ComponentActivity() {
         }
     }
 
+    private fun buildUseCases(
+        size: Size,
+        rotation: Int,
+    ): Triple<Preview, ImageAnalysis, UseCaseGroup> {
+        val newPreview = Preview.Builder().setTargetRotation(rotation).build()
+        val newAnalysis =
+            ImageAnalysis.Builder()
+                .setTargetRotation(rotation)
+                .setResolutionSelector(
+                    ResolutionSelector.Builder()
+                        .setResolutionStrategy(
+                            ResolutionStrategy(
+                                Size(1280, 960),
+                                ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER,
+                            ),
+                        )
+                        .build(),
+                )
+                .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                .build()
+        val group =
+            UseCaseGroup.Builder()
+                .setViewPort(
+                    ViewPort.Builder(Rational(size.width, size.height), rotation)
+                        .setScaleType(ViewPort.FILL_CENTER)
+                        .build(),
+                )
+                .addUseCase(newPreview)
+                .addUseCase(newAnalysis)
+                .build()
+        return Triple(newPreview, newAnalysis, group)
+    }
+
     private fun analyze(image: ImageProxy, size: Size) {
         try {
             if (resultDelivered.get() || image.cropRect.isEmpty) return
@@ -180,7 +191,7 @@ class ScanCaptureActivity : ComponentActivity() {
             val text = NativeQrReader.read(image)
             if (!text.isNullOrBlank() && resultDelivered.compareAndSet(false, true)) {
                 ContextCompat.getMainExecutor(this).execute {
-                    if (!isFinishing && !isDestroyed) {
+                    if (isActive) {
                         analysis?.clearAnalyzer()
                         setResult(RESULT_OK, ScanContract.resultIntent(text))
                         finish()

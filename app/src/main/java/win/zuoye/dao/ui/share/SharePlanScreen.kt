@@ -1,10 +1,8 @@
 package win.zuoye.dao.ui.share
 
-import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.content.ContextWrapper
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.compose.foundation.Image
@@ -63,10 +61,14 @@ import win.zuoye.dao.data.UiStyle
 import win.zuoye.dao.data.toShare
 import win.zuoye.dao.share.ShareUtils
 import win.zuoye.dao.share.encodeQrCode
+import win.zuoye.dao.share.findComponentActivity
 import win.zuoye.dao.ui.theme.LocalUiStyle
 import win.zuoye.dao.ui.theme.MiuixSymbolIcon
 import win.zuoye.dao.ui.theme.optionalLayerBackdrop
 import win.zuoye.dao.ui.theme.rememberPageLayerBackdrop
+
+private val ShareCardModifier =
+    Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)
 
 @Immutable
 internal data class SharePlanState(
@@ -78,9 +80,9 @@ internal data class SharePlanState(
 )
 
 @Composable
-internal fun KeepFullScreenBrightness() {
+private fun KeepFullScreenBrightness() {
     val context = LocalContext.current
-    val activity = remember(context) { context.findActivity() }
+    val activity = remember(context) { context.findComponentActivity() }
     DisposableEffect(activity) {
         val window = activity?.window
         val previousBrightness = window?.attributes?.screenBrightness
@@ -100,7 +102,7 @@ internal fun KeepFullScreenBrightness() {
 }
 
 @Composable
-internal fun rememberSharePlanState(
+private fun rememberSharePlanState(
     doc: PlanDocument,
     selectedSchemeId: Long?,
     shareSubject: String,
@@ -132,17 +134,11 @@ internal fun rememberSharePlanState(
     }
 }
 
-/** 分享配置：选择方案并生成二维码，或通过文本/系统分享导出。 */
 @Composable
 fun SharePlanScreen(
     doc: PlanDocument,
     onBack: () -> Unit,
 ) {
-    if (LocalUiStyle.current == UiStyle.COUI) {
-        CouiSharePlanScreen(doc = doc, onBack = onBack)
-        return
-    }
-
     val context = LocalContext.current
     KeepFullScreenBrightness()
     val appName = stringResource(R.string.app_name)
@@ -152,11 +148,32 @@ fun SharePlanScreen(
         mutableStateOf(doc.activeSchemeId ?: doc.schemes.firstOrNull()?.id)
     }
     val state = rememberSharePlanState(doc, selectedSchemeId, shareSubject)
-    val selectedScheme = state.selectedScheme
-    val sortedSchemes = state.sortedSchemes
-    val payloadText = state.payloadText
-    val shareText = state.shareText
-    val qrCode = state.qrCode
+    val onCopyClipboard = {
+        val text = state.shareText
+        if (text != null) {
+            context.copyToClipboard(text)
+            Toast.makeText(context, copiedMessage, Toast.LENGTH_SHORT).show()
+        }
+    }
+    val onSystemShare = {
+        val text = state.shareText
+        if (text != null) {
+            ShareUtils.shareText(context, shareSubject, text)
+        }
+    }
+
+    if (LocalUiStyle.current == UiStyle.COUI) {
+        CouiSharePlanScreen(
+            isEmpty = doc.schemes.isEmpty(),
+            state = state,
+            onBack = onBack,
+            onSelectScheme = { selectedSchemeId = it },
+            onCopyClipboard = onCopyClipboard,
+            onSystemShare = onSystemShare,
+        )
+        return
+    }
+
     val scrollBehavior = MiuixScrollBehavior()
     val localBackdrop = rememberPageLayerBackdrop()
     Scaffold(
@@ -205,13 +222,9 @@ fun SharePlanScreen(
                 } else {
                     item { SmallTitle(text = stringResource(R.string.share_select_plan)) }
                     item {
-                        Card(
-                            Modifier.fillMaxWidth()
-                                .padding(horizontal = 12.dp)
-                                .padding(bottom = 12.dp),
-                        ) {
-                            sortedSchemes.forEach { scheme ->
-                                val selected = scheme.id == selectedScheme?.id
+                        Card(ShareCardModifier) {
+                            state.sortedSchemes.forEach { scheme ->
+                                val selected = scheme.id == state.selectedScheme?.id
                                 BasicComponent(
                                     title = scheme.name,
                                     summary =
@@ -238,24 +251,20 @@ fun SharePlanScreen(
                     }
                     item { SmallTitle(text = stringResource(R.string.share_scan)) }
                     item {
-                        Card(
-                            Modifier.fillMaxWidth()
-                                .padding(horizontal = 12.dp)
-                                .padding(bottom = 12.dp),
-                        ) {
+                        Card(ShareCardModifier) {
                             Column(
                                 Modifier.fillMaxWidth().padding(16.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
                                 when {
-                                    payloadText == null -> {
+                                    state.payloadText == null -> {
                                         Text(
                                             stringResource(R.string.share_incomplete),
                                             style = MiuixTheme.textStyles.footnote1,
                                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                         )
                                     }
-                                    qrCode != null -> {
+                                    state.qrCode != null -> {
                                         Box(
                                             Modifier.fillMaxWidth(0.72f)
                                                 .aspectRatio(1f)
@@ -266,7 +275,7 @@ fun SharePlanScreen(
                                                 .padding(8.dp),
                                         ) {
                                             Image(
-                                                bitmap = qrCode,
+                                                bitmap = state.qrCode,
                                                 contentDescription =
                                                     stringResource(R.string.qr_description),
                                                 modifier = Modifier.fillMaxSize(),
@@ -286,34 +295,18 @@ fun SharePlanScreen(
                     }
                     item { SmallTitle(text = stringResource(R.string.share_other_methods)) }
                     item {
-                        Card(
-                            Modifier.fillMaxWidth()
-                                .padding(horizontal = 12.dp)
-                                .padding(bottom = 12.dp),
-                        ) {
+                        Card(ShareCardModifier) {
                             BasicComponent(
                                 title = stringResource(R.string.copy_clipboard),
                                 summary = stringResource(R.string.copy_clipboard_summary),
-                                enabled = shareText != null,
-                                onClick = {
-                                    val text = shareText ?: return@BasicComponent
-                                    context.copyToClipboard(text)
-                                    Toast.makeText(context, copiedMessage, Toast.LENGTH_SHORT)
-                                        .show()
-                                },
+                                enabled = state.shareText != null,
+                                onClick = onCopyClipboard,
                             )
                             BasicComponent(
                                 title = stringResource(R.string.system_share),
                                 summary = stringResource(R.string.system_share_summary),
-                                enabled = shareText != null,
-                                onClick = {
-                                    val text = shareText ?: return@BasicComponent
-                                    ShareUtils.shareText(
-                                        context,
-                                        shareSubject,
-                                        text,
-                                    )
-                                },
+                                enabled = state.shareText != null,
+                                onClick = onSystemShare,
                             )
                         }
                     }
@@ -324,16 +317,7 @@ fun SharePlanScreen(
     }
 }
 
-internal fun Context.copyToClipboard(text: String) {
+private fun Context.copyToClipboard(text: String) {
     val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
     clipboard.setPrimaryClip(ClipData.newPlainText(getString(R.string.share_clip_label), text))
-}
-
-private fun Context.findActivity(): Activity? {
-    var current = this
-    while (current is ContextWrapper) {
-        if (current is Activity) return current
-        current = current.baseContext
-    }
-    return current as? Activity
 }

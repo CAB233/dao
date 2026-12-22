@@ -22,9 +22,8 @@ import top.yukonga.miuix.kmp.icon.symbol.Back
 import win.zuoye.dao.R
 import win.zuoye.dao.ui.theme.MiuixSymbolIcon
 
-/** 全屏相机预览、中心取景框和返回按钮；点击预览位置调整对焦与测光。 */
 @Composable
-fun ScanScreen(
+internal fun ScanScreen(
     surfaceRequest: SurfaceRequest?,
     onPreviewSizeChanged: (Size) -> Unit,
     onFocus: (Float, Float, Size) -> Unit,

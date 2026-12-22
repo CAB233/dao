@@ -81,6 +81,7 @@ import win.zuoye.dao.ui.coui.CouiTopBarTitle
 import win.zuoye.dao.ui.coui.LocalCouiBottomBarHostsRightAction
 import win.zuoye.dao.ui.coui.LocalCouiBottomBarPadding
 import win.zuoye.dao.ui.coui.LocalCouiMainRightActions
+import win.zuoye.dao.ui.coui.couiDialogPlacement
 import win.zuoye.dao.ui.coui.couiErrorColor
 import win.zuoye.dao.ui.coui.plusBottom
 import win.zuoye.dao.ui.coui.rememberCouiDialogMaterial
@@ -327,6 +328,7 @@ internal fun CouiPlanEditScreen(
         visible = showAddMenu,
         onDismissRequest = { showAddMenu = false },
         title = stringResource(R.string.add_plan_title),
+        placement = couiDialogPlacement(),
         actionRows =
             listOf(
                 listOf(

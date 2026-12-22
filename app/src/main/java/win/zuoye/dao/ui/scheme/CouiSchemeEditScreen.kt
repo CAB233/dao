@@ -104,6 +104,7 @@ import win.zuoye.dao.ui.coui.CouiIcon
 import win.zuoye.dao.ui.coui.CouiNavigationItemRow
 import win.zuoye.dao.ui.coui.CouiTopBarIconButton
 import win.zuoye.dao.ui.coui.CouiTopBarTitle
+import win.zuoye.dao.ui.coui.couiDialogPlacement
 import win.zuoye.dao.ui.coui.couiErrorColor
 import win.zuoye.dao.ui.coui.couiGroupPosition
 import win.zuoye.dao.ui.coui.rememberCouiDialogMaterial
@@ -860,6 +861,7 @@ private fun CouiGroupEditorDialog(
         visible = show,
         onDismissRequest = onDismiss,
         title = stringResource(R.string.group_edit),
+        placement = couiDialogPlacement(),
         confirmAction =
             CouiDialogAction(
                 text = stringResource(R.string.action_confirm),
@@ -914,6 +916,7 @@ private fun CouiNumberInputDialog(
         visible = show,
         onDismissRequest = onDismiss,
         title = title,
+        placement = couiDialogPlacement(),
         confirmAction =
             CouiDialogAction(
                 text = stringResource(R.string.action_confirm),
@@ -979,6 +982,7 @@ internal fun CouiDefaultGroupDialog(
         selectedValue = displayCurrentId,
         onItemSelected = onSelect,
         onDismissRequest = onDismiss,
+        placement = couiDialogPlacement(),
         actionRows =
             listOf(
                 listOf(
@@ -1021,6 +1025,7 @@ internal fun CouiAnchorDialog(
         visible = show,
         onDismissRequest = onDismiss,
         title = title ?: stringResource(R.string.start_date),
+        placement = couiDialogPlacement(),
         confirmAction =
             CouiDialogAction(
                 text = stringResource(R.string.action_confirm),

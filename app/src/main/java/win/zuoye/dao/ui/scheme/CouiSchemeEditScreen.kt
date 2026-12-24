@@ -574,14 +574,16 @@ private fun CouiGroupEditorDialog(
             clearContentDescription = stringResource(R.string.action_clear),
             minLines = 1,
             maxLines = 1,
+            contentPadding =
+                PaddingValues(
+                    top = CouiTextFieldDefaults.titledContentPadding.calculateTopPadding(),
+                    bottom = CouiTextFieldDefaults.titledContentPadding.calculateBottomPadding(),
+                ),
             modifier =
-                Modifier.fillMaxWidth().padding(horizontal = CouiPageDefaults.horizontalMargin),
+                Modifier.fillMaxWidth().padding(horizontal = CouiDialogDefaults.contentPadding),
         )
         Group(
-            modifier =
-                Modifier.padding(
-                    bottom = CouiPageDefaults.groupSpacing - CouiDialogDefaults.buttonTopPadding,
-                ),
+            modifier = Modifier.padding(bottom = CouiDialogDefaults.messageBottom),
             colors = insetGroupColors,
         ) {
             CouiNavigationItemRow(

@@ -13,6 +13,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -61,6 +62,7 @@ import com.itos.coui.slider.CouiSliderDefaults
 import com.itos.coui.slider.Slider
 import com.itos.coui.text.CouiTextKind
 import com.itos.coui.text.Text
+import com.itos.coui.textfield.CouiTextFieldDefaults
 import com.itos.coui.textfield.UnderlinedTextField
 import com.itos.coui.theme.CouiTheme
 import java.util.Locale
@@ -169,15 +171,17 @@ internal fun CouiTemplateEditorDialog(
                     onClick = { showColorDialog = true },
                 )
             },
+            contentPadding =
+                PaddingValues(
+                    top = CouiTextFieldDefaults.titledContentPadding.calculateTopPadding(),
+                    bottom = CouiTextFieldDefaults.titledContentPadding.calculateBottomPadding(),
+                ),
             modifier =
-                Modifier.fillMaxWidth().padding(horizontal = CouiPageDefaults.horizontalMargin),
+                Modifier.fillMaxWidth().padding(horizontal = CouiDialogDefaults.contentPadding),
         )
 
         Group(
-            modifier =
-                Modifier.padding(
-                    bottom = CouiPageDefaults.groupSpacing - CouiDialogDefaults.buttonTopPadding,
-                ),
+            modifier = Modifier.padding(bottom = CouiDialogDefaults.messageBottom),
             colors = insetGroupColors,
         ) {
             CouiSwitchItem(

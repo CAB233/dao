@@ -26,7 +26,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableMap
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.collections.immutable.toPersistentList
 import win.zuoye.dao.R
 import win.zuoye.dao.data.PlanDocument
@@ -42,6 +46,32 @@ import win.zuoye.dao.ui.components.rememberFabVisible
 
 internal fun isValidPositiveTwoDigitCount(text: String): Boolean =
     text.toIntOrNull()?.let { it in Scheme.VALID_COUNT_RANGE } == true
+
+@Composable
+internal fun rememberAffectedOtherSchemes(
+    doc: PlanDocument,
+    currentSchemeId: Long,
+): ImmutableMap<Long, ImmutableList<String>> {
+    val unnamedPlan = stringResource(R.string.plan_unnamed)
+    return remember(doc.templates, doc.schemes, currentSchemeId, unnamedPlan) {
+        val otherSchemes =
+            doc.schemes
+                .filter { it.id != currentSchemeId }
+                .map { scheme ->
+                    scheme.name.trim().ifEmpty { unnamedPlan } to scheme.dayTemplateIds.toSet()
+                }
+        doc.templates
+            .associate { template ->
+                val otherNames =
+                    otherSchemes
+                        .filter { (_, ids) -> template.id in ids }
+                        .map { (name, _) -> name }
+                        .toImmutableList()
+                template.id to otherNames
+            }
+            .toImmutableMap()
+    }
+}
 
 @Composable
 internal fun cycleDaysText(cycleDays: Int): String =
@@ -425,6 +455,8 @@ internal fun SharedSchemeEditDialogs(controller: SchemeEditController) {
     val state = controller.dialogState
     val draftDocument = controller.draftDocument
     val draftScheme = controller.draftScheme
+    val affectedOtherSchemesByTemplate =
+        rememberAffectedOtherSchemes(draftDocument, controller.schemeId)
 
     DefaultGroupDialog(
         groups = draftScheme.groups,
@@ -449,6 +481,9 @@ internal fun SharedSchemeEditDialogs(controller: SchemeEditController) {
         show = state.showTemplateEditor,
         existing = state.editingTemplate,
         usedColors = draftDocument.templates.map { it.colorArgb },
+        affectedOtherSchemes =
+            state.editingTemplate?.let { affectedOtherSchemesByTemplate[it.id] }
+                ?: persistentListOf(),
         onDismiss = { state.showTemplateEditor = false },
         onSave = controller::saveTemplate,
     )
@@ -467,7 +502,7 @@ internal fun SharedSchemeEditDialogs(controller: SchemeEditController) {
     state.shownDeleteTemplate?.let { template ->
         DeleteTemplateDialog(
             template = template,
-            inUse = draftDocument.schemes.any { template.id in it.dayTemplateIds },
+            otherSchemeNames = affectedOtherSchemesByTemplate[template.id] ?: persistentListOf(),
             show = state.deleteTemplate != null,
             onDismiss = { state.deleteTemplate = null },
             onConfirm = { controller.deleteTemplate(template) },

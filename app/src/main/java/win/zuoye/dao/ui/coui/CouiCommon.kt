@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -15,12 +16,16 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
@@ -34,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
@@ -61,6 +67,7 @@ import com.itos.coui.icons.CouiIcons
 import com.itos.coui.input.CouiHapticFeedback
 import com.itos.coui.input.performCouiHapticFeedback
 import com.itos.coui.layout.CouiPageDefaults
+import com.itos.coui.layout.Divider
 import com.itos.coui.layout.Item
 import com.itos.coui.menu.CouiMenuItem
 import com.itos.coui.menu.Menu
@@ -76,6 +83,7 @@ import com.itos.coui.theme.CouiTheme
 import com.itos.coui.theme.LocalCouiContentColor
 import com.itos.coui.theme.LocalCouiTextStyle
 import com.itos.coui.topappbar.TopAppBarButton
+import kotlinx.collections.immutable.ImmutableList
 import win.zuoye.dao.R
 import win.zuoye.dao.ui.theme.WideScreenBreakpoint
 
@@ -606,6 +614,67 @@ fun CouiNavigationItemRow(
             kind = CouiTextKind.ItemTitle,
             color = resolvedTitleColor,
         )
+    }
+}
+
+@Composable
+fun CouiAffectedSchemesGroup(
+    schemeNames: ImmutableList<String>,
+    destructive: Boolean,
+    modifier: Modifier = Modifier,
+    maxHeight: Dp = Dp.Unspecified,
+) {
+    val highlightColor = if (destructive) couiErrorColor() else CouiTheme.colorScheme.accent
+    val cardColor =
+        lerp(
+            CouiTheme.colorScheme.container,
+            highlightColor,
+            if (CouiTheme.isDark) 0.18f else 0.10f,
+        )
+
+    val rows: @Composable () -> Unit = {
+        schemeNames.forEachIndexed { index, schemeName ->
+            if (index > 0) {
+                Divider()
+            }
+            val position = couiGroupPosition(index, schemeNames.size)
+            Item(
+                modifier = Modifier.couiItemMinHeight(position),
+                contentPadding = couiItemContentPadding(position),
+            ) {
+                Text(
+                    text = schemeName,
+                    kind = CouiTextKind.ItemTitle,
+                    color = highlightColor,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+
+    // 不直接复用 Group：Group 内部始终叠加 padding(top = CouiPageDefaults.groupSpacing)，
+    // 在 Dialog 的 message(bottom = 16.dp) 下方会形成 32.dp 双倍间距。
+    Column(
+        modifier =
+            modifier
+                .padding(horizontal = CouiPageDefaults.horizontalMargin)
+                .fillMaxWidth()
+                .clip(CouiPageDefaults.shape)
+                .background(cardColor),
+    ) {
+        if (maxHeight != Dp.Unspecified) {
+            Column(
+                modifier =
+                    Modifier.fillMaxWidth()
+                        .heightIn(max = maxHeight)
+                        .verticalScroll(rememberScrollState()),
+            ) {
+                rows()
+            }
+        } else {
+            rows()
+        }
     }
 }
 

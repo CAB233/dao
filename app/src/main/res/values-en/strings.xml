@@ -194,12 +194,14 @@
   <string name="create_qr">Scan QR code</string>
   <string name="create_qr_summary">Scan a shared plan QR code</string>
   <string name="empty_shifts">No shifts yet. Tap + to add one</string>
+  <string name="shift_edit_affected_others">This shift is also used by other plans. Changes will apply to them.</string>
+  <string name="plan_unnamed">Untitled plan</string>
   <string name="cycle_day">Day %1$d</string>
   <string name="tap_to_select">Tap to select</string>
   <string name="select_shift">Select shift</string>
   <string name="select_shift_empty">Add a shift template first</string>
   <string name="delete_shift_title">Delete “%1$s”?</string>
-  <string name="delete_shift_in_use">This shift is in use. Deleting it clears those days from the schedule.</string>
+  <string name="delete_shift_other_schemes">This shift is also used by other plans. Delete it anyway?</string>
   <string name="plan_edit_title">Edit plan</string>
   <string name="plan_name">Plan name</string>
   <string name="plan_tab_templates">Shifts</string>

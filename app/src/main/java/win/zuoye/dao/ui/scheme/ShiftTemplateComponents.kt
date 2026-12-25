@@ -40,6 +40,7 @@ import win.zuoye.dao.R
 import win.zuoye.dao.data.ShiftTemplate
 import win.zuoye.dao.data.UiStyle
 import win.zuoye.dao.ui.ShiftPalette
+import win.zuoye.dao.ui.components.AffectedSchemesCard
 import win.zuoye.dao.ui.components.DialogActions
 import win.zuoye.dao.ui.components.localizedTimeRangeText
 import win.zuoye.dao.ui.components.rememberHoldDownSource
@@ -266,7 +267,7 @@ internal fun TemplatePickDialog(
 @Composable
 internal fun DeleteTemplateDialog(
     template: ShiftTemplate,
-    inUse: Boolean = false,
+    otherSchemeNames: ImmutableList<String>,
     show: Boolean,
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
@@ -274,28 +275,48 @@ internal fun DeleteTemplateDialog(
     if (LocalUiStyle.current == UiStyle.COUI) {
         CouiDeleteTemplateDialog(
             template = template,
-            inUse = inUse,
+            otherSchemeNames = otherSchemeNames,
             show = show,
             onDismiss = onDismiss,
             onConfirm = onConfirm,
         )
         return
     }
+    val displayOtherSchemeNames = rememberRetainedWhileHidden(show, otherSchemeNames)
+    val hasOtherSchemes = displayOtherSchemeNames.isNotEmpty()
     GlassDialog(
         show = show,
         backdrop = LocalPageBackdrop.current,
         title = stringResource(R.string.delete_shift_title, template.name),
         summary =
             stringResource(
-                if (inUse) R.string.delete_shift_in_use else R.string.delete_irreversible,
+                if (hasOtherSchemes) R.string.delete_shift_other_schemes
+                else R.string.delete_irreversible,
             ),
         onDismissRequest = onDismiss,
     ) {
-        DialogActions(
-            confirmText = stringResource(R.string.action_delete),
-            destructive = true,
-            onDismiss = onDismiss,
-            onConfirm = onConfirm,
-        )
+        if (hasOtherSchemes) {
+            Column(Modifier.fillMaxWidth()) {
+                AffectedSchemesCard(
+                    schemeNames = displayOtherSchemeNames,
+                    destructive = true,
+                    maxHeight = 180.dp,
+                )
+                Spacer(Modifier.height(16.dp))
+                DialogActions(
+                    confirmText = stringResource(R.string.action_delete),
+                    destructive = true,
+                    onDismiss = onDismiss,
+                    onConfirm = onConfirm,
+                )
+            }
+        } else {
+            DialogActions(
+                confirmText = stringResource(R.string.action_delete),
+                destructive = true,
+                onDismiss = onDismiss,
+                onConfirm = onConfirm,
+            )
+        }
     }
 }

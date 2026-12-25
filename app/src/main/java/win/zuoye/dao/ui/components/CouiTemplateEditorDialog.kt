@@ -67,10 +67,13 @@ import com.itos.coui.textfield.UnderlinedTextField
 import com.itos.coui.theme.CouiTheme
 import java.util.Locale
 import kotlin.math.roundToInt
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 import win.zuoye.dao.R
 import win.zuoye.dao.data.ShiftTemplate
 import win.zuoye.dao.ui.DarkInk
 import win.zuoye.dao.ui.ShiftPalette
+import win.zuoye.dao.ui.coui.CouiAffectedSchemesGroup
 import win.zuoye.dao.ui.coui.CouiGroupPosition
 import win.zuoye.dao.ui.coui.CouiIcon
 import win.zuoye.dao.ui.coui.CouiNavigationItemRow
@@ -83,6 +86,7 @@ internal fun CouiTemplateEditorDialog(
     show: Boolean,
     existing: ShiftTemplate?,
     usedColors: List<Int>,
+    affectedOtherSchemes: ImmutableList<String> = persistentListOf(),
     onSave:
         (name: String, startMinute: Int, endMinute: Int, colorArgb: Int, isRest: Boolean) -> Unit,
     onDismiss: () -> Unit,
@@ -92,8 +96,9 @@ internal fun CouiTemplateEditorDialog(
     val insetGroupColors =
         CouiPageDefaults.themeColors().copy(card = CouiTheme.colorScheme.container)
 
-    // 关闭动画期间保留标题与编辑态，避免退场闪空或文案突变
-    var shownIsEdit by remember { mutableStateOf(existing != null) }
+    // 关闭动画期间保留标题、编辑态与跨方案影响提示，避免退场闪空或文案突变
+    val displayIsEdit = rememberRetainedWhileHidden(show, existing != null)
+    val displayAffectedOtherSchemes = rememberRetainedWhileHidden(show, affectedOtherSchemes)
     var name by remember { mutableStateOf(existing?.name ?: "") }
     var startMinute by remember {
         mutableIntStateOf(existing?.startMinute ?: DEFAULT_SHIFT_START_MINUTE)
@@ -112,7 +117,6 @@ internal fun CouiTemplateEditorDialog(
 
     LaunchedEffect(show, existing) {
         if (show) {
-            shownIsEdit = existing != null
             name = existing?.name ?: ""
             startMinute = existing?.startMinute ?: DEFAULT_SHIFT_START_MINUTE
             endMinute = existing?.endMinute ?: DEFAULT_SHIFT_END_MINUTE
@@ -124,14 +128,21 @@ internal fun CouiTemplateEditorDialog(
         }
     }
 
+    val showAffectedSchemes = displayIsEdit && displayAffectedOtherSchemes.isNotEmpty()
+    val message =
+        stringResource(
+            if (showAffectedSchemes) R.string.shift_edit_affected_others
+            else R.string.shift_editor_summary,
+        )
+
     Dialog(
         visible = show,
         onDismissRequest = onDismiss,
         title =
             stringResource(
-                if (shownIsEdit) R.string.shift_edit_title else R.string.shift_add_title,
+                if (displayIsEdit) R.string.shift_edit_title else R.string.shift_add_title,
             ),
-        message = stringResource(R.string.shift_editor_summary),
+        message = message,
         placement = couiDialogPlacement(),
         confirmAction =
             CouiDialogAction(
@@ -156,6 +167,21 @@ internal fun CouiTemplateEditorDialog(
         material = dialogMaterial.material,
         backdrop = dialogMaterial.backdrop,
     ) {
+        if (showAffectedSchemes) {
+            CouiAffectedSchemesGroup(
+                schemeNames = displayAffectedOtherSchemes,
+                destructive = false,
+                modifier =
+                    Modifier.padding(
+                        bottom =
+                            (CouiDialogDefaults.messageBottom -
+                                    CouiTextFieldDefaults.titledContentPadding
+                                        .calculateTopPadding())
+                                .coerceAtLeast(0.dp),
+                    ),
+                maxHeight = 148.dp,
+            )
+        }
         UnderlinedTextField(
             value = name,
             onValueChange = { name = it },

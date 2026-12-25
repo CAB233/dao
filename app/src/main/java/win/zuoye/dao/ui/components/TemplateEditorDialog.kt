@@ -35,6 +35,8 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import java.util.Locale
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.ColorPalette
@@ -70,6 +72,7 @@ internal fun TemplateEditorDialog(
     show: Boolean,
     existing: ShiftTemplate?,
     usedColors: List<Int>,
+    affectedOtherSchemes: ImmutableList<String> = persistentListOf(),
     onSave:
         (name: String, startMinute: Int, endMinute: Int, colorArgb: Int, isRest: Boolean) -> Unit,
     onDismiss: () -> Unit,
@@ -79,6 +82,7 @@ internal fun TemplateEditorDialog(
             show = show,
             existing = existing,
             usedColors = usedColors,
+            affectedOtherSchemes = affectedOtherSchemes,
             onSave = onSave,
             onDismiss = onDismiss,
         )
@@ -86,6 +90,8 @@ internal fun TemplateEditorDialog(
     }
     val defaultRestName = stringResource(R.string.shift_rest)
     val surfaceContainer = MiuixTheme.colorScheme.surfaceContainer
+    val displayIsEdit = rememberRetainedWhileHidden(show, existing != null)
+    val displayAffectedOtherSchemes = rememberRetainedWhileHidden(show, affectedOtherSchemes)
 
     val nameState = rememberTextFieldState(initialText = existing?.name ?: "")
     var startMinute by
@@ -121,18 +127,33 @@ internal fun TemplateEditorDialog(
 
     val nameText = nameState.text.toString()
 
+    val showAffectedSchemes = displayIsEdit && displayAffectedOtherSchemes.isNotEmpty()
+    val summary =
+        stringResource(
+            if (showAffectedSchemes) R.string.shift_edit_affected_others
+            else R.string.shift_editor_summary,
+        )
+
     GlassDialog(
         show = show,
         backdrop = LocalPageBackdrop.current,
         title =
             stringResource(
-                if (existing == null) R.string.shift_add_title else R.string.shift_edit_title,
+                if (displayIsEdit) R.string.shift_edit_title else R.string.shift_add_title,
             ),
-        summary = stringResource(R.string.shift_editor_summary),
+        summary = summary,
         onDismissRequest = onDismiss,
     ) {
         Column(Modifier.heightIn(max = 500.dp).imePadding()) {
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                if (showAffectedSchemes) {
+                    AffectedSchemesCard(
+                        schemeNames = displayAffectedOtherSchemes,
+                        destructive = false,
+                        maxHeight = 124.dp,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                }
                 GlassTextField(
                     state = nameState,
                     label = stringResource(R.string.shift_name),

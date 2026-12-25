@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Trash2
 import com.itos.coui.dialog.CouiDialogAction
+import com.itos.coui.dialog.CouiDialogDefaults
 import com.itos.coui.dialog.CouiSingleChoiceItem
 import com.itos.coui.dialog.SingleChoiceDialog
 import com.itos.coui.effect.couiButtonFeedback
@@ -42,6 +43,7 @@ import win.zuoye.dao.data.ShiftTemplate
 import win.zuoye.dao.ui.ShiftPalette
 import win.zuoye.dao.ui.components.localizedTimeRangeText
 import win.zuoye.dao.ui.components.rememberRetainedWhileHidden
+import win.zuoye.dao.ui.coui.CouiAffectedSchemesGroup
 import win.zuoye.dao.ui.coui.CouiConfirmDialog
 import win.zuoye.dao.ui.coui.CouiGroupPosition
 import win.zuoye.dao.ui.coui.CouiIcon
@@ -330,21 +332,36 @@ internal fun CouiTemplatePickDialog(
 @Composable
 internal fun CouiDeleteTemplateDialog(
     template: ShiftTemplate,
-    inUse: Boolean = false,
+    otherSchemeNames: ImmutableList<String>,
     show: Boolean,
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
 ) {
+    val displayOtherSchemeNames = rememberRetainedWhileHidden(show, otherSchemeNames)
+    val hasOtherSchemes = displayOtherSchemeNames.isNotEmpty()
     CouiConfirmDialog(
         visible = show,
         title = stringResource(R.string.delete_shift_title, template.name),
         message =
             stringResource(
-                if (inUse) R.string.delete_shift_in_use else R.string.delete_irreversible,
+                if (hasOtherSchemes) R.string.delete_shift_other_schemes
+                else R.string.delete_irreversible,
             ),
         confirmText = stringResource(R.string.action_delete),
         destructive = true,
         onDismiss = onDismiss,
         onConfirm = onConfirm,
+        content =
+            if (hasOtherSchemes) {
+                {
+                    CouiAffectedSchemesGroup(
+                        schemeNames = displayOtherSchemeNames,
+                        destructive = true,
+                        modifier = Modifier.padding(bottom = CouiDialogDefaults.messageBottom),
+                    )
+                }
+            } else {
+                null
+            },
     )
 }

@@ -191,12 +191,14 @@
   <string name="create_qr">扫描二维码导入</string>
   <string name="create_qr_summary">扫描分享的方案二维码</string>
   <string name="empty_shifts">暂无班次模板，点击右下角 + 添加</string>
+  <string name="shift_edit_affected_others">该班次模板还在其他方案中使用，修改将同步生效</string>
+  <string name="plan_unnamed">未命名方案</string>
   <string name="cycle_day">第 %1$d 天</string>
   <string name="tap_to_select">点击选择</string>
   <string name="select_shift">选择班次</string>
   <string name="select_shift_empty">请先添加班次模板</string>
   <string name="delete_shift_title">删除班次“%1$s”？</string>
-  <string name="delete_shift_in_use">已有方案使用该班次，删除后对应日期将清空排班。</string>
+  <string name="delete_shift_other_schemes">该班次模板还在其他方案中使用，是否删除？</string>
   <string name="plan_edit_title">编辑方案</string>
   <string name="plan_name">方案名称</string>
   <string name="plan_tab_templates">班次模板</string>

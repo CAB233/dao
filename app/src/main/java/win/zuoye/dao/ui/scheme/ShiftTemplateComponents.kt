@@ -1,8 +1,6 @@
 package win.zuoye.dao.ui.scheme
 
-import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -23,6 +21,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.ImmutableList
+import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
@@ -32,6 +32,7 @@ import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.glass.GlassPopupDefaults
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.RadioButtonLocation
 import top.yukonga.miuix.kmp.preference.RadioButtonPreference
 import top.yukonga.miuix.kmp.squircle.squircleClip
@@ -43,7 +44,6 @@ import win.zuoye.dao.ui.ShiftPalette
 import win.zuoye.dao.ui.components.AffectedSchemesCard
 import win.zuoye.dao.ui.components.DialogActions
 import win.zuoye.dao.ui.components.localizedTimeRangeText
-import win.zuoye.dao.ui.components.rememberHoldDownSource
 import win.zuoye.dao.ui.components.rememberRetainedWhileHidden
 import win.zuoye.dao.ui.theme.LocalPageBackdrop
 import win.zuoye.dao.ui.theme.LocalUiStyle
@@ -73,44 +73,33 @@ internal fun TemplatesStep(
                 stringResource(R.string.empty_shifts),
                 style = MiuixTheme.textStyles.footnote1,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
+                modifier = Modifier.padding(BasicComponentDefaults.InsideMargin),
             )
         }
         templates.forEach { template ->
-            val editInteractionSource = rememberHoldDownSource(editHoldDown(template))
-            Row(
-                Modifier.fillMaxWidth()
-                    .clickable(
-                        interactionSource = editInteractionSource,
-                        indication = LocalIndication.current,
-                        onClick = { onEdit(template) },
+            BasicComponent(
+                title = template.name,
+                summary = template.localizedTimeRangeText(),
+                startAction = {
+                    Box(
+                        Modifier.size(14.dp)
+                            .background(ShiftPalette.color(template.colorArgb), CircleShape),
                     )
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    Modifier.size(14.dp)
-                        .background(ShiftPalette.color(template.colorArgb), CircleShape),
-                )
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(template.name, style = MiuixTheme.textStyles.body1)
-                    Text(
-                        template.localizedTimeRangeText(),
-                        style = MiuixTheme.textStyles.footnote1,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    )
-                }
-                IconButton(
-                    onClick = { onDelete(template) },
-                    holdDownState = deleteHoldDown(template),
-                ) {
-                    MiuixSymbolIcon(
-                        symbol = MiuixIcons.Symbol.Delete,
-                        contentDescription = stringResource(R.string.action_delete),
-                    )
-                }
-            }
+                },
+                endActions = {
+                    IconButton(
+                        onClick = { onDelete(template) },
+                        holdDownState = deleteHoldDown(template),
+                    ) {
+                        MiuixSymbolIcon(
+                            symbol = MiuixIcons.Symbol.Delete,
+                            contentDescription = stringResource(R.string.action_delete),
+                        )
+                    }
+                },
+                holdDownState = editHoldDown(template),
+                onClick = { onEdit(template) },
+            )
         }
     }
 }
@@ -123,45 +112,36 @@ internal fun AssignmentRow(
     modifier: Modifier = Modifier,
     holdDownState: Boolean = false,
 ) {
-    val interactionSource = rememberHoldDownSource(holdDownState)
-    Row(
-        modifier
-            .fillMaxWidth()
-            .clickable(
-                interactionSource = interactionSource,
-                indication = LocalIndication.current,
-                onClick = onClick,
-            )
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            stringResource(R.string.cycle_day, day + 1),
-            style = MiuixTheme.textStyles.body2,
-            color = MiuixTheme.colorScheme.onSurface,
-        )
-        Spacer(Modifier.weight(1f))
-        if (template == null) {
-            Text(
-                stringResource(R.string.tap_to_select),
-                style = MiuixTheme.textStyles.footnote1,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            )
-        } else {
-            Box(
-                Modifier.size(12.dp)
-                    .background(ShiftPalette.color(template.colorArgb), CircleShape),
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(template.name, style = MiuixTheme.textStyles.body2)
-            Spacer(Modifier.width(6.dp))
-            Text(
-                template.localizedTimeRangeText(),
-                style = MiuixTheme.textStyles.footnote1,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            )
-        }
-    }
+    ArrowPreference(
+        title = stringResource(R.string.cycle_day, day + 1),
+        modifier = modifier,
+        endActions = {
+            if (template == null) {
+                Text(
+                    stringResource(R.string.tap_to_select),
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier.size(12.dp)
+                            .background(ShiftPalette.color(template.colorArgb), CircleShape),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(template.name, style = MiuixTheme.textStyles.body2)
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        template.localizedTimeRangeText(),
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                }
+            }
+        },
+        holdDownState = holdDownState,
+        onClick = onClick,
+    )
 }
 
 @Composable

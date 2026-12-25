@@ -1,59 +1,49 @@
 package win.zuoye.dao.ui.settings
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.calculateEndPadding
-import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Autorenew
-import androidx.compose.material.icons.rounded.CalendarViewWeek
-import androidx.compose.material.icons.rounded.Celebration
-import androidx.compose.material.icons.rounded.Cloud
-import androidx.compose.material.icons.rounded.DownloadDone
-import androidx.compose.material.icons.rounded.Downloading
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Style
-import androidx.compose.material.icons.rounded.Update
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.CloudFill
+import top.yukonga.miuix.kmp.icon.symbol.Date
+import top.yukonga.miuix.kmp.icon.symbol.DisplayBrightness
+import top.yukonga.miuix.kmp.icon.symbol.Download
+import top.yukonga.miuix.kmp.icon.symbol.Info
+import top.yukonga.miuix.kmp.icon.symbol.Install
+import top.yukonga.miuix.kmp.icon.symbol.Refresh
+import top.yukonga.miuix.kmp.icon.symbol.SystemUpdate
+import top.yukonga.miuix.kmp.icon.symbol.Theme
+import top.yukonga.miuix.kmp.icon.symbol.Update
+import top.yukonga.miuix.kmp.icon.symbol.Weeks
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
+import top.yukonga.miuix.kmp.symbol.VariableSymbol
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
@@ -70,8 +60,10 @@ import win.zuoye.dao.ui.theme.LocalPageBackdrop
 import win.zuoye.dao.ui.theme.LocalTopAppBarCenterObstructionStart
 import win.zuoye.dao.ui.theme.LocalTopBarStartInset
 import win.zuoye.dao.ui.theme.LocalUiStyle
+import win.zuoye.dao.ui.theme.MiuixSymbolIcon
 import win.zuoye.dao.ui.theme.isCouiSupported
 import win.zuoye.dao.ui.theme.optionalLayerBackdrop
+import win.zuoye.dao.ui.theme.plusBottom
 import win.zuoye.dao.ui.theme.rememberPageLayerBackdrop
 import win.zuoye.dao.ui.theme.topBarStartInset
 import win.zuoye.dao.update.UpdateDownloadState
@@ -137,9 +129,9 @@ internal fun UpdateDownloadState.Running.progressSummary(): String =
         ?: stringResource(R.string.update_notification_downloading)
 
 @Composable
-private fun SettingsIcon(imageVector: ImageVector) {
-    Icon(
-        imageVector = imageVector,
+private fun SettingsIcon(symbol: VariableSymbol) {
+    MiuixSymbolIcon(
+        symbol = symbol,
         contentDescription = null,
         modifier = Modifier.padding(end = 6.dp).size(24.dp),
         tint = MiuixTheme.colorScheme.onBackground,
@@ -198,17 +190,7 @@ fun SettingsScreen(
                 contentModifier = Modifier.topBarStartInset(topBarStartInset),
             )
         },
-        contentWindowInsets =
-            WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
     ) { padding ->
-        val layoutDirection = LocalLayoutDirection.current
-        val contentPadding =
-            PaddingValues(
-                start = padding.calculateStartPadding(layoutDirection),
-                top = padding.calculateTopPadding(),
-                end = padding.calculateEndPadding(layoutDirection),
-                bottom = padding.calculateBottomPadding() + bottomBarPadding,
-            )
         Box(Modifier.fillMaxSize().optionalLayerBackdrop(localBackdrop)) {
             LazyColumn(
                 modifier =
@@ -220,7 +202,7 @@ fun SettingsScreen(
                         .overScrollVertical()
                         .scrollEndHaptic()
                         .nestedScroll(scrollBehavior.nestedScrollConnection),
-                contentPadding = contentPadding,
+                contentPadding = padding.plusBottom(bottomBarPadding),
                 overscrollEffect = null,
             ) {
                 item { Spacer(Modifier.height(12.dp)) }
@@ -232,7 +214,7 @@ fun SettingsScreen(
                             title = stringResource(R.string.settings_theme_mode),
                             summary = stringResource(R.string.settings_theme_mode_summary),
                             backdrop = pageBackdrop,
-                            startAction = { SettingsIcon(Icons.Rounded.Palette) },
+                            startAction = { SettingsIcon(MiuixIcons.Symbol.DisplayBrightness) },
                             items = options.themeModeOptions,
                             selectedIndex = options.selectedThemeModeIndex,
                             onSelectedIndexChange = { index ->
@@ -245,7 +227,7 @@ fun SettingsScreen(
                                 title = stringResource(R.string.settings_ui_style),
                                 summary = stringResource(R.string.settings_ui_style_summary),
                                 backdrop = pageBackdrop,
-                                startAction = { SettingsIcon(Icons.Rounded.Style) },
+                                startAction = { SettingsIcon(MiuixIcons.Symbol.Theme) },
                                 items = options.uiStyleOptions,
                                 selectedIndex = options.selectedUiStyleIndex,
                                 onSelectedIndexChange = { index ->
@@ -258,7 +240,7 @@ fun SettingsScreen(
                             title = stringResource(R.string.settings_week_start),
                             summary = stringResource(R.string.settings_week_start_summary),
                             backdrop = pageBackdrop,
-                            startAction = { SettingsIcon(Icons.Rounded.CalendarViewWeek) },
+                            startAction = { SettingsIcon(MiuixIcons.Symbol.Weeks) },
                             items = options.weekdayOptions,
                             selectedIndex = options.selectedWeekStartDay,
                             onSelectedIndexChange = onWeekStartDayChange,
@@ -268,7 +250,7 @@ fun SettingsScreen(
                             title = stringResource(R.string.settings_calendar_view),
                             summary = stringResource(R.string.settings_calendar_view_summary),
                             backdrop = pageBackdrop,
-                            startAction = { SettingsIcon(Icons.Rounded.Celebration) },
+                            startAction = { SettingsIcon(MiuixIcons.Symbol.Date) },
                             items = options.calendarViewOptions,
                             selectedIndex = options.selectedCalendarViewIndex,
                             onSelectedIndexChange = { index ->
@@ -293,7 +275,7 @@ fun SettingsScreen(
                                                 R.string.update_notification_downloading_title,
                                             ),
                                         summary = download.progressSummary(),
-                                        startAction = { SettingsIcon(Icons.Rounded.Downloading) },
+                                        startAction = { SettingsIcon(MiuixIcons.Symbol.Download) },
                                     )
                                 is UpdateDownloadState.Succeeded ->
                                     ArrowPreference(
@@ -302,7 +284,7 @@ fun SettingsScreen(
                                                 R.string.update_notification_complete_title,
                                             ),
                                         summary = stringResource(R.string.update_install_action),
-                                        startAction = { SettingsIcon(Icons.Rounded.DownloadDone) },
+                                        startAction = { SettingsIcon(MiuixIcons.Symbol.Install) },
                                         onClick = { onInstallDownloaded(download.apkPath) },
                                     )
                                 UpdateDownloadState.Failed ->
@@ -312,7 +294,7 @@ fun SettingsScreen(
                                                 R.string.update_notification_failed_title,
                                             ),
                                         summary = stringResource(R.string.update_download_failed),
-                                        startAction = { SettingsIcon(Icons.Rounded.Refresh) },
+                                        startAction = { SettingsIcon(MiuixIcons.Symbol.Refresh) },
                                         onClick = onDownloadUpdate,
                                     )
                                 UpdateDownloadState.Idle -> {}
@@ -330,7 +312,7 @@ fun SettingsScreen(
                                         R.string.settings_update_available_summary,
                                         updateInfo.versionName,
                                     ),
-                                startAction = { SettingsIcon(Icons.Rounded.Update) },
+                                startAction = { SettingsIcon(MiuixIcons.Symbol.SystemUpdate) },
                                 endActions = {
                                     TextButton(
                                         text = stringResource(R.string.action_download),
@@ -349,13 +331,13 @@ fun SettingsScreen(
                             onCheckedChange = onCheckUpdatesOnLaunchChange,
                             title = stringResource(R.string.settings_check_updates),
                             summary = stringResource(R.string.settings_check_updates_summary),
-                            startAction = { SettingsIcon(Icons.Rounded.Autorenew) },
+                            startAction = { SettingsIcon(MiuixIcons.Symbol.Update) },
                         )
                         GlassDropdownPreference(
                             title = stringResource(R.string.settings_update_channel),
                             summary = stringResource(R.string.settings_update_channel_summary),
                             backdrop = pageBackdrop,
-                            startAction = { SettingsIcon(Icons.Rounded.Cloud) },
+                            startAction = { SettingsIcon(MiuixIcons.Symbol.CloudFill) },
                             items = options.updateChannelOptions,
                             selectedIndex = options.selectedUpdateChannelIndex,
                             onSelectedIndexChange = { index ->
@@ -372,14 +354,13 @@ fun SettingsScreen(
                         ArrowPreference(
                             title = stringResource(R.string.settings_about),
                             summary = stringResource(R.string.version_text, options.versionName),
-                            startAction = { SettingsIcon(Icons.Rounded.Info) },
+                            startAction = { SettingsIcon(MiuixIcons.Symbol.Info) },
                             onClick = onOpenAbout,
                         )
                     }
                 }
 
-                // 宽屏下 bottomBarPadding 为 0，保留 navigationBarsPadding() 避让手势条。
-                item { Spacer(Modifier.height(24.dp).navigationBarsPadding()) }
+                item { Spacer(Modifier.height(24.dp)) }
             }
         }
     }

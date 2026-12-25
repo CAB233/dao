@@ -1,5 +1,8 @@
 package win.zuoye.dao.ui.theme
 
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -14,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.blur.Backdrop
@@ -32,6 +36,19 @@ val LocalPageBackdrop = staticCompositionLocalOf<Backdrop?> { null }
 
 /** 紧凑宽度下悬浮 GlassNavigationBar 占用的底部高度（已包含系统导航栏 inset）；宽屏或二级页为 0.dp。 */
 val LocalMainBottomBarPadding = compositionLocalOf { 0.dp }
+
+/** 在既有 [PaddingValues] 的底部叠加额外高度（如紧凑屏悬浮底栏占高）；[extra] 为 0 时直接返回原值。 */
+@Composable
+fun PaddingValues.plusBottom(extra: Dp): PaddingValues {
+    if (extra == 0.dp) return this
+    val layoutDirection = LocalLayoutDirection.current
+    return PaddingValues(
+        start = calculateStartPadding(layoutDirection),
+        top = calculateTopPadding(),
+        end = calculateEndPadding(layoutDirection),
+        bottom = calculateBottomPadding() + extra,
+    )
+}
 
 /** 单个主标签页在悬浮底栏右侧动作槽位上的可见性与点击回调状态（Miuix 与 COUI 共用）。 */
 @Stable

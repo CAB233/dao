@@ -91,7 +91,7 @@ internal fun DialogActions(
     enabled: Boolean = true,
     destructive: Boolean = false,
 ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         GlassDialogButton(
             onClick = onDismiss,
             role = GlassDialogButtonRole.Normal,

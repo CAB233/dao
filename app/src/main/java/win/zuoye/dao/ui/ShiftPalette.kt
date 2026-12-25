@@ -5,12 +5,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 
+// miuix-lint:allow 浅色高对比前景数据色，用于暖色角标与亮色班次色块
 internal val DarkInk = Color(0xFF1C1B1F)
 
 /** 节假日角标数据色（休=放假日绿、班=调休上班橙），与主题色无关 */
 object HolidayPalette {
+    // miuix-lint:allow 节假日「休」角标数据色，独立于主题色
     val restBadge = Color(0xFF34A853)
+    // miuix-lint:allow 节假日「休」深绿角标上的固定白色前景
     val restOnBadge = Color.White
+    // miuix-lint:allow 节假日「班」调休角标数据色，独立于主题色
     val makeupBadge = Color(0xFFF9A825)
     val makeupOnBadge = DarkInk
 }
@@ -19,9 +23,13 @@ object HolidayPalette {
 
 /** Miuix 默认调色板没有状态语义色，成对定义状态卡的浅/深色背景与图标强调色。 */
 internal object StatusCardPalette {
+    // miuix-lint:allow 状态卡启用态浅色语义背景与图标强调色（Miuix 无内置 success token）
     private val activeLight = StatusCardTone(Color(0xFFDFFAE4), Color(0xFF36D167))
+    // miuix-lint:allow 状态卡启用态深色语义背景与图标强调色（Miuix 无内置 success token）
     private val activeDark = StatusCardTone(Color(0xFF1A3825), Color(0xFF36D167))
+    // miuix-lint:allow 状态卡未启用态浅色语义背景与图标强调色
     private val inactiveLight = StatusCardTone(Color(0xFFFAEEEE), Color(0xFFD13636))
+    // miuix-lint:allow 状态卡未启用态深色语义背景与图标强调色
     private val inactiveDark = StatusCardTone(Color(0xFF381A1A), Color(0xFFD13636))
 
     fun tone(active: Boolean, dark: Boolean): StatusCardTone =

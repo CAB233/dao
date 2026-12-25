@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
@@ -16,16 +14,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckCircleOutline
-import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -42,6 +35,9 @@ import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.composables.icons.lucide.CircleAlert
+import com.composables.icons.lucide.CircleCheck
+import com.composables.icons.lucide.Lucide
 import kotlinx.collections.immutable.ImmutableList
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
@@ -82,6 +78,7 @@ import win.zuoye.dao.ui.theme.MiuixSymbolIcon
 import win.zuoye.dao.ui.theme.SummaryPaneMaxWidth
 import win.zuoye.dao.ui.theme.TwoPaneBreakpoint
 import win.zuoye.dao.ui.theme.optionalLayerBackdrop
+import win.zuoye.dao.ui.theme.plusBottom
 import win.zuoye.dao.ui.theme.rememberPageLayerBackdrop
 import win.zuoye.dao.ui.theme.topBarStartInset
 
@@ -157,15 +154,9 @@ fun HomeScreen(
                 }
             }
         },
-        // 底部空间由外层底栏占据，这里不再重复算导航栏内边距
-        contentWindowInsets =
-            WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
     ) { padding ->
+        val contentPadding = padding.plusBottom(bottomBarPadding)
         val layoutDirection = LocalLayoutDirection.current
-        val startPadding = padding.calculateStartPadding(layoutDirection)
-        val endPadding = padding.calculateEndPadding(layoutDirection)
-        val topPadding = padding.calculateTopPadding()
-        val bottomPadding = padding.calculateBottomPadding() + bottomBarPadding
         BoxWithConstraints(
             Modifier.fillMaxSize()
                 .optionalLayerBackdrop(localBackdrop)
@@ -195,14 +186,20 @@ fun HomeScreen(
                 Row(
                     Modifier.fillMaxSize()
                         .topBarStartInset(topBarStartInset)
-                        .padding(start = startPadding + 8.dp, end = endPadding + 8.dp),
+                        .padding(
+                            start = contentPadding.calculateStartPadding(layoutDirection) + 8.dp,
+                            end = contentPadding.calculateEndPadding(layoutDirection) + 8.dp,
+                        ),
                 ) {
                     calendarPane(
                         Modifier.weight(1.45f)
                             .overScrollVertical()
                             .scrollEndHaptic()
                             .verticalScroll(state.scrollState, overscrollEffect = null)
-                            .padding(top = topPadding, bottom = bottomPadding),
+                            .padding(
+                                top = contentPadding.calculateTopPadding(),
+                                bottom = contentPadding.calculateBottomPadding(),
+                            ),
                     )
                     summaryPane(
                         Modifier.weight(1f)
@@ -210,7 +207,10 @@ fun HomeScreen(
                             .overScrollVertical()
                             .scrollEndHaptic()
                             .verticalScroll(state.summaryScrollState, overscrollEffect = null)
-                            .padding(top = topPadding, bottom = bottomPadding),
+                            .padding(
+                                top = contentPadding.calculateTopPadding(),
+                                bottom = contentPadding.calculateBottomPadding(),
+                            ),
                     )
                 }
             } else {
@@ -220,12 +220,7 @@ fun HomeScreen(
                         .overScrollVertical()
                         .scrollEndHaptic()
                         .verticalScroll(state.scrollState, overscrollEffect = null)
-                        .padding(
-                            start = startPadding,
-                            top = topPadding,
-                            end = endPadding,
-                            bottom = bottomPadding,
-                        ),
+                        .padding(contentPadding),
                 ) {
                     calendarPane(Modifier)
                     summaryPane(Modifier)
@@ -484,9 +479,9 @@ private fun RosterStatusCard(
                 Icon(
                     imageVector =
                         if (hasActiveScheme) {
-                            Icons.Rounded.CheckCircleOutline
+                            Lucide.CircleCheck
                         } else {
-                            Icons.Rounded.ErrorOutline
+                            Lucide.CircleAlert
                         },
                     contentDescription = null,
                     modifier = Modifier.size(170.dp),

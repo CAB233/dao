@@ -9,18 +9,13 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
@@ -49,7 +44,8 @@ import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Back
-import top.yukonga.miuix.kmp.icon.symbol.Ok
+import top.yukonga.miuix.kmp.preference.RadioButtonLocation
+import top.yukonga.miuix.kmp.preference.RadioButtonPreference
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
@@ -197,8 +193,6 @@ fun SharePlanScreen(
                 },
             )
         },
-        contentWindowInsets =
-            WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
     ) { padding ->
         Box(Modifier.fillMaxSize().optionalLayerBackdrop(localBackdrop)) {
             LazyColumn(
@@ -229,7 +223,7 @@ fun SharePlanScreen(
                         Card(ShareCardModifier) {
                             state.sortedSchemes.forEach { scheme ->
                                 val selected = scheme.id == state.selectedScheme?.id
-                                BasicComponent(
+                                RadioButtonPreference(
                                     title = scheme.name,
                                     summary =
                                         pluralStringResource(
@@ -237,18 +231,9 @@ fun SharePlanScreen(
                                             scheme.cycleDays,
                                             scheme.cycleDays,
                                         ),
-                                    endActions = {
-                                        if (selected) {
-                                            MiuixSymbolIcon(
-                                                symbol = MiuixIcons.Symbol.Ok,
-                                                contentDescription =
-                                                    stringResource(R.string.selected_description),
-                                                modifier = Modifier.size(20.dp),
-                                                tint = MiuixTheme.colorScheme.primary,
-                                            )
-                                        }
-                                    },
+                                    selected = selected,
                                     onClick = { selectedSchemeId = scheme.id },
+                                    radioButtonLocation = RadioButtonLocation.End,
                                 )
                             }
                         }
@@ -315,7 +300,7 @@ fun SharePlanScreen(
                         }
                     }
                 }
-                item { Spacer(Modifier.height(24.dp).navigationBarsPadding()) }
+                item { Spacer(Modifier.height(24.dp)) }
             }
         }
     }

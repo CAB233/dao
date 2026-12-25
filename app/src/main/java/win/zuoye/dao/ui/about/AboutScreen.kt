@@ -12,17 +12,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -182,8 +177,6 @@ fun AboutScreen(
                 },
             )
         },
-        contentWindowInsets =
-            WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
     ) { padding ->
         Box(Modifier.fillMaxSize().optionalLayerBackdrop(localBackdrop)) {
             AboutHero(
@@ -216,7 +209,7 @@ fun AboutScreen(
                     )
                 }
                 item(key = "about_content") {
-                    Column(Modifier.fillParentMaxHeight().navigationBarsPadding()) {
+                    Column(Modifier.fillParentMaxHeight()) {
                         Card(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
                             ArrowPreference(
                                 title = stringResource(R.string.about_source),
@@ -336,8 +329,6 @@ internal fun OpenSourceLicensesScreen(onBack: () -> Unit) {
                 },
             )
         },
-        contentWindowInsets =
-            WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
     ) { padding ->
         Box(Modifier.fillMaxSize().optionalLayerBackdrop(localBackdrop)) {
             LazyColumn(
@@ -360,7 +351,7 @@ internal fun OpenSourceLicensesScreen(onBack: () -> Unit) {
                         LicenseCardContent(library)
                     }
                 }
-                item { Spacer(Modifier.height(24.dp).navigationBarsPadding()) }
+                item { Spacer(Modifier.height(24.dp)) }
             }
         }
     }

@@ -3,22 +3,14 @@ package win.zuoye.dao.ui.scheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.calculateEndPadding
-import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -27,7 +19,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.disabled
@@ -36,6 +27,7 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import java.util.Locale
+import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Checkbox
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
@@ -76,6 +68,7 @@ import win.zuoye.dao.ui.theme.LocalTopBarStartInset
 import win.zuoye.dao.ui.theme.LocalUiStyle
 import win.zuoye.dao.ui.theme.MiuixSymbolIcon
 import win.zuoye.dao.ui.theme.optionalLayerBackdrop
+import win.zuoye.dao.ui.theme.plusBottom
 import win.zuoye.dao.ui.theme.rememberPageLayerBackdrop
 import win.zuoye.dao.ui.theme.topBarStartInset
 
@@ -117,7 +110,6 @@ fun PlanEditScreen(
         return
     }
 
-    val layoutDirection = LocalLayoutDirection.current
     val localBackdrop = rememberPageLayerBackdrop()
     val pageBackdrop = LocalPageBackdrop.current
     val bottomBarPadding = LocalMainBottomBarPadding.current
@@ -221,8 +213,6 @@ fun PlanEditScreen(
                 }
             }
         },
-        contentWindowInsets =
-            WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
     ) { padding ->
         Box(Modifier.fillMaxSize().optionalLayerBackdrop(localBackdrop)) {
             LazyColumn(
@@ -235,13 +225,7 @@ fun PlanEditScreen(
                     .scrollEndHaptic()
                     .nestedScroll(scrollBehavior.nestedScrollConnection),
                 state = controller.listState,
-                contentPadding =
-                    PaddingValues(
-                        start = padding.calculateStartPadding(layoutDirection),
-                        top = padding.calculateTopPadding(),
-                        end = padding.calculateEndPadding(layoutDirection),
-                        bottom = padding.calculateBottomPadding() + bottomBarPadding,
-                    ),
+                contentPadding = padding.plusBottom(bottomBarPadding),
                 overscrollEffect = null,
             ) {
                 item { Spacer(Modifier.height(12.dp)) }
@@ -270,7 +254,7 @@ fun PlanEditScreen(
                         onToggleActive = { checked -> controller.toggleActive(scheme.id, checked) },
                     )
                 }
-                item { Spacer(Modifier.height(24.dp).navigationBarsPadding()) }
+                item { Spacer(Modifier.height(24.dp)) }
             }
         }
 
@@ -363,44 +347,40 @@ private fun SchemeCard(
         onLongPress = onLongPress,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp),
     ) {
-        Row(
-            Modifier.fillMaxWidth()
-                .padding(start = 16.dp, end = 12.dp, top = 18.dp, bottom = 18.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = scheme.name,
-                        style = MiuixTheme.textStyles.title4,
-                        fontWeight = FontWeight.SemiBold,
-                        color = nameColor,
+        BasicComponent(
+            endActions = {
+                if (!selecting) {
+                    Switch(checked = active, onCheckedChange = onToggleActive)
+                } else {
+                    Checkbox(
+                        state = if (selected) ToggleableState.On else ToggleableState.Off,
+                        onClick = onToggleSelection,
                     )
-                    if (active) {
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = stringResource(R.string.plan_active),
-                            style = MiuixTheme.textStyles.footnote1,
-                            color = MiuixTheme.colorScheme.primary,
-                        )
-                    }
                 }
-                Spacer(Modifier.height(4.dp))
+            },
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = stringResource(R.string.current_default_group, defaultGroupName),
-                    style = MiuixTheme.textStyles.body2,
-                    color = summaryColor,
+                    text = scheme.name,
+                    style = MiuixTheme.textStyles.title4,
+                    fontWeight = FontWeight.SemiBold,
+                    color = nameColor,
                 )
+                if (active) {
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.plan_active),
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.primary,
+                    )
+                }
             }
-            if (!selecting) {
-                Switch(checked = active, onCheckedChange = onToggleActive)
-            } else {
-                Checkbox(
-                    state = if (selected) ToggleableState.On else ToggleableState.Off,
-                    onClick = onToggleSelection,
-                    modifier = Modifier.padding(start = 12.dp),
-                )
-            }
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = stringResource(R.string.current_default_group, defaultGroupName),
+                style = MiuixTheme.textStyles.body2,
+                color = summaryColor,
+            )
         }
     }
 }

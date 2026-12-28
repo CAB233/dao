@@ -1,5 +1,6 @@
 package win.zuoye.dao.ui.scheme
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,10 +27,12 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -45,6 +48,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.Check
+import com.composables.icons.lucide.GripVertical
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.X
 import com.itos.coui.button.Button
@@ -90,6 +94,7 @@ import win.zuoye.dao.ui.coui.CouiTopBarTitle
 import win.zuoye.dao.ui.coui.couiDialogPlacement
 import win.zuoye.dao.ui.coui.couiErrorColor
 import win.zuoye.dao.ui.coui.couiGroupPosition
+import win.zuoye.dao.ui.coui.couiIconDividerIndent
 import win.zuoye.dao.ui.coui.rememberCouiDialogMaterial
 import win.zuoye.dao.ui.theme.ContentMaxWidth
 
@@ -193,6 +198,9 @@ internal fun CouiSchemeEditScreen(
                     Column(
                         Modifier.weight(1f)
                             .fillMaxWidth()
+                            .onGloballyPositioned {
+                                controller.contentViewportBounds = it.boundsInWindow()
+                            }
                             .couiVerticalScroll(
                                 state = controller.contentScrollState,
                                 overscrollEffect = overscrollEffect,
@@ -224,6 +232,8 @@ internal fun CouiSchemeEditScreen(
                             else ->
                                 CouiGroupSettingsTab(
                                     groups = draftScheme.groups,
+                                    scrollState = controller.contentScrollState,
+                                    viewportBounds = controller.contentViewportBounds,
                                     groupCountHoldDown = dialogState.showGroupCountDialog,
                                     onOpenGroupCount = {
                                         dialogState.openGroupCountDialog(draftScheme.groups.size)
@@ -240,6 +250,7 @@ internal fun CouiSchemeEditScreen(
                                             dialogState.openGroupEditor(index, it)
                                         }
                                     },
+                                    onMoveGroup = controller::moveGroup,
                                 )
                         }
 
@@ -431,6 +442,8 @@ private fun CouiScheduleSettingsTab(
 @Composable
 private fun CouiGroupSettingsTab(
     groups: ImmutableList<SchemeGroup>,
+    scrollState: ScrollState,
+    viewportBounds: Rect,
     groupCountHoldDown: Boolean,
     onOpenGroupCount: () -> Unit,
     defaultGroup: SchemeGroup?,
@@ -439,7 +452,18 @@ private fun CouiGroupSettingsTab(
     editingGroupIndex: Int,
     groupEditorShown: Boolean,
     onOpenGroup: (Int) -> Unit,
+    onMoveGroup: (Int, Int) -> Unit,
 ) {
+    val colors = CouiPageDefaults.themeColors()
+    val canReorder = groups.size > 1
+    val reorderState =
+        rememberGroupReorderState(
+            groups = groups,
+            scrollState = scrollState,
+            viewportBounds = viewportBounds,
+            onMove = onMoveGroup,
+        )
+
     Column(Modifier.fillMaxWidth()) {
         Group {
             CouiNavigationItemRow(
@@ -460,16 +484,58 @@ private fun CouiGroupSettingsTab(
         }
 
         if (groups.isNotEmpty()) {
-            Group {
+            Group(
+                footer = if (canReorder) stringResource(R.string.group_reorder_hint) else null,
+            ) {
                 groups.forEachIndexed { index, group ->
-                    if (index > 0) Divider()
-                    CouiNavigationItemRow(
-                        title = group.name,
-                        value = formatYmd(Ymd.fromEpochDay(group.anchorEpochDay)),
-                        hoverLocked = groupEditorShown && editingGroupIndex == index,
-                        position = couiGroupPosition(index, groups.size),
-                        onClick = { onOpenGroup(index) },
-                    )
+                    key(group.id) {
+                        val isElevated = reorderState.isElevated(group.id)
+                        Column(
+                            modifier =
+                                Modifier.fillMaxWidth()
+                                    .groupReorderRow(
+                                        state = reorderState,
+                                        groupId = group.id,
+                                        index = index,
+                                        groupCount = groups.size,
+                                        enabled = canReorder,
+                                        elevatedBackground = colors.card,
+                                        elevatedShape = CouiPageDefaults.shape,
+                                        onMove = onMoveGroup,
+                                    ),
+                        ) {
+                            if (index > 0) {
+                                Box(Modifier.alpha(if (isElevated) 0f else 1f)) {
+                                    Divider(startIndent = couiIconDividerIndent)
+                                }
+                            }
+                            CouiNavigationItemRow(
+                                title = group.name,
+                                value = formatYmd(Ymd.fromEpochDay(group.anchorEpochDay)),
+                                icon =
+                                    if (canReorder) {
+                                        {
+                                            Box(
+                                                modifier = Modifier.size(CouiPageDefaults.iconSize),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                CouiIcon(
+                                                    imageVector = Lucide.GripVertical,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(20.dp),
+                                                    tint = colors.summary,
+                                                )
+                                            }
+                                        }
+                                    } else {
+                                        null
+                                    },
+                                hoverLocked = groupEditorShown && editingGroupIndex == index,
+                                position = couiGroupPosition(index, groups.size),
+                                onClick = { onOpenGroup(index) },
+                            )
+                        }
+                    }
                 }
             }
         }

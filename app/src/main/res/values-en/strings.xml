@@ -214,6 +214,9 @@
   <string name="group_edit">Edit group</string>
   <string name="group_name">Group name</string>
   <string name="group_anchor">Reference date</string>
+  <string name="group_reorder_hint">Drag the handle or long-press to reorder groups for Home and widgets</string>
+  <string name="group_reorder_move_up">Move up</string>
+  <string name="group_reorder_move_down">Move down</string>
   <string name="cycle_days">Cycle length</string>
   <string name="cycle_days_label">Cycle length (1–99)</string>
   <string name="delete_plan_title">Delete “%1$s”?</string>

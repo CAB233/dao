@@ -188,6 +188,7 @@ internal class SchemeEditController(
     var tabIndex by tabIndexState
     var nameFieldFocused by mutableStateOf(false)
     var nameFieldBounds by mutableStateOf(Rect.Zero)
+    var contentViewportBounds by mutableStateOf(Rect.Zero)
     var fabVisible by mutableStateOf(true)
     var onBack: () -> Unit = {}
     var onSave: (PlanDocument) -> Unit = {}
@@ -294,6 +295,20 @@ internal class SchemeEditController(
             else current.copy(defaultGroupId = groupId)
         }
         dialogState.showDefaultGroupDialog = false
+    }
+
+    fun moveGroup(fromIndex: Int, toIndex: Int) {
+        updateScheme { current ->
+            val groups = current.groups
+            if (
+                fromIndex == toIndex || fromIndex !in groups.indices || toIndex !in groups.indices
+            ) {
+                return@updateScheme current
+            }
+            val reordered = groups.toMutableList()
+            reordered.add(toIndex, reordered.removeAt(fromIndex))
+            current.copy(groups = reordered.toImmutableList())
+        }
     }
 
     fun saveGroup() {

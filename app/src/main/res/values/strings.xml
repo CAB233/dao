@@ -211,6 +211,9 @@
   <string name="group_edit">编辑班组</string>
   <string name="group_name">班组名称</string>
   <string name="group_anchor">基准日期</string>
+  <string name="group_reorder_hint">拖动左侧图标或长按可调整顺序，主页与小组件将按此排列</string>
+  <string name="group_reorder_move_up">上移</string>
+  <string name="group_reorder_move_down">下移</string>
   <string name="cycle_days">周期天数</string>
   <string name="cycle_days_label">周期天数（1–99）</string>
   <string name="delete_plan_title">删除“%1$s”？</string>

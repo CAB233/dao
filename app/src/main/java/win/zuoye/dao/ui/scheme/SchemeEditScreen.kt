@@ -1,5 +1,6 @@
 package win.zuoye.dao.ui.scheme
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -30,6 +32,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,12 +59,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.composables.icons.lucide.GripVertical
+import com.composables.icons.lucide.Lucide
 import kotlinx.collections.immutable.ImmutableList
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.NumberPicker
 import top.yukonga.miuix.kmp.basic.Scaffold
@@ -238,6 +244,9 @@ fun SchemeEditScreen(
                 Column(
                     Modifier.weight(1f)
                         .fillMaxWidth()
+                        .onGloballyPositioned {
+                            controller.contentViewportBounds = it.boundsInWindow()
+                        }
                         .overScrollVertical()
                         .scrollEndHaptic()
                         .nestedScroll(scrollBehavior.nestedScrollConnection)
@@ -269,6 +278,8 @@ fun SchemeEditScreen(
                         else ->
                             GroupSettingsTab(
                                 groups = draftScheme.groups,
+                                scrollState = controller.contentScrollState,
+                                viewportBounds = controller.contentViewportBounds,
                                 groupCountHoldDown = dialogState.showGroupCountDialog,
                                 onOpenGroupCount = {
                                     dialogState.openGroupCountDialog(draftScheme.groups.size)
@@ -283,6 +294,7 @@ fun SchemeEditScreen(
                                         dialogState.openGroupEditor(index, it)
                                     }
                                 },
+                                onMoveGroup = controller::moveGroup,
                             )
                     }
 
@@ -644,6 +656,8 @@ private fun ScheduleSettingsTab(
 @Composable
 private fun GroupSettingsTab(
     groups: ImmutableList<SchemeGroup>,
+    scrollState: ScrollState,
+    viewportBounds: Rect,
     groupCountHoldDown: Boolean,
     onOpenGroupCount: () -> Unit,
     defaultGroup: SchemeGroup?,
@@ -652,7 +666,19 @@ private fun GroupSettingsTab(
     editingGroupIndex: Int,
     groupEditorShown: Boolean,
     onOpenGroup: (Int) -> Unit,
+    onMoveGroup: (Int, Int) -> Unit,
 ) {
+    val canReorder = groups.size > 1
+    val reorderState =
+        rememberGroupReorderState(
+            groups = groups,
+            scrollState = scrollState,
+            viewportBounds = viewportBounds,
+            onMove = onMoveGroup,
+        )
+    val elevatedBackground = MiuixTheme.colorScheme.surfaceContainerHigh
+    val elevatedShape = remember { RoundedCornerShape(12.dp) }
+
     Column(Modifier.fillMaxWidth()) {
         Card(SchemeCardModifier) {
             ArrowPreference(
@@ -681,21 +707,64 @@ private fun GroupSettingsTab(
             )
         }
 
-        Card(SchemeCardModifier) {
+        Card(
+            Modifier.fillMaxWidth()
+                .padding(horizontal = 12.dp)
+                .padding(bottom = if (canReorder) 6.dp else 12.dp),
+        ) {
             groups.forEachIndexed { index, group ->
-                ArrowPreference(
-                    title = group.name,
-                    endActions = {
-                        Text(
-                            text = formatYmd(Ymd.fromEpochDay(group.anchorEpochDay)),
-                            style = MiuixTheme.textStyles.body2,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                key(group.id) {
+                    Box(
+                        modifier =
+                            Modifier.fillMaxWidth()
+                                .groupReorderRow(
+                                    state = reorderState,
+                                    groupId = group.id,
+                                    index = index,
+                                    groupCount = groups.size,
+                                    enabled = canReorder,
+                                    elevatedBackground = elevatedBackground,
+                                    elevatedShape = elevatedShape,
+                                    onMove = onMoveGroup,
+                                ),
+                    ) {
+                        ArrowPreference(
+                            title = group.name,
+                            startAction =
+                                if (canReorder) {
+                                    {
+                                        Icon(
+                                            imageVector = Lucide.GripVertical,
+                                            contentDescription = null,
+                                            modifier = Modifier.padding(end = 6.dp).size(20.dp),
+                                            tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                        )
+                                    }
+                                } else {
+                                    null
+                                },
+                            endActions = {
+                                Text(
+                                    text = formatYmd(Ymd.fromEpochDay(group.anchorEpochDay)),
+                                    style = MiuixTheme.textStyles.body2,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                )
+                            },
+                            holdDownState = groupEditorShown && editingGroupIndex == index,
+                            onClick = { onOpenGroup(index) },
                         )
-                    },
-                    holdDownState = groupEditorShown && editingGroupIndex == index,
-                    onClick = { onOpenGroup(index) },
-                )
+                    }
+                }
             }
+        }
+
+        if (canReorder) {
+            Text(
+                text = stringResource(R.string.group_reorder_hint),
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                modifier = Modifier.padding(horizontal = 28.dp).padding(bottom = 12.dp),
+            )
         }
     }
 }

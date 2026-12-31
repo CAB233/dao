@@ -1,6 +1,7 @@
 package win.zuoye.dao
 
 import android.Manifest
+import android.app.ActivityManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Resources
@@ -15,7 +16,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.EaseInOut
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -23,13 +23,14 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.captionBar
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
@@ -37,27 +38,36 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.lerp
 import androidx.core.app.MultiWindowModeChangedInfo
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
@@ -72,7 +82,10 @@ import androidx.navigationevent.compose.rememberNavigationEventState
 import com.itos.coui.layout.CouiPageDefaults
 import java.io.File
 import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
@@ -86,9 +99,9 @@ import top.yukonga.miuix.kmp.glass.GlassNavigationRailDefaults
 import top.yukonga.miuix.kmp.glass.rememberGlassNavigationRailState
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Add
-import top.yukonga.miuix.kmp.icon.symbol.Edit
-import top.yukonga.miuix.kmp.icon.symbol.HomeScreen
-import top.yukonga.miuix.kmp.icon.symbol.Settings
+import top.yukonga.miuix.kmp.icon.symbol.HomeFill
+import top.yukonga.miuix.kmp.icon.symbol.NotesFill
+import top.yukonga.miuix.kmp.icon.symbol.SettingsFill
 import top.yukonga.miuix.kmp.nav.core.NavBackStack
 import top.yukonga.miuix.kmp.nav.core.NavDisplay
 import top.yukonga.miuix.kmp.nav.core.NavDisplayEffects
@@ -100,6 +113,8 @@ import top.yukonga.miuix.kmp.nav.transition.NavSwipeDirection
 import top.yukonga.miuix.kmp.nav.transition.navGraphicsTransition
 import top.yukonga.miuix.kmp.symbol.VariableSymbol
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.PagerNavigationSpringSpec
+import top.yukonga.miuix.kmp.utils.springAnimateToPage
 import win.zuoye.dao.data.PlanDocument
 import win.zuoye.dao.data.PlanShare
 import win.zuoye.dao.data.Scheme
@@ -120,6 +135,8 @@ import win.zuoye.dao.ui.theme.AppTheme
 import win.zuoye.dao.ui.theme.LocalMainBottomBarHostsTrailingAction
 import win.zuoye.dao.ui.theme.LocalMainBottomBarPadding
 import win.zuoye.dao.ui.theme.LocalMainBottomBarTrailingActions
+import win.zuoye.dao.ui.theme.LocalMainTopBarTitleAlpha
+import win.zuoye.dao.ui.theme.LocalMainWideScreen
 import win.zuoye.dao.ui.theme.LocalPageBackdrop
 import win.zuoye.dao.ui.theme.LocalTopAppBarCenterObstructionStart
 import win.zuoye.dao.ui.theme.LocalTopBarStartInset
@@ -130,6 +147,7 @@ import win.zuoye.dao.ui.theme.WideScreenBreakpoint
 import win.zuoye.dao.ui.theme.optionalLayerBackdrop
 import win.zuoye.dao.ui.theme.rememberPageLayerBackdrop
 import win.zuoye.dao.ui.theme.rememberSymbolImageVector
+import win.zuoye.dao.ui.theme.rememberTransparentLayerBackdrop
 import win.zuoye.dao.ui.update.UpdateDialog
 import win.zuoye.dao.ui.update.UpdateInstallDialog
 import win.zuoye.dao.update.AppUpdater
@@ -178,19 +196,33 @@ class MainActivity : ComponentActivity() {
             val uiState by mainViewModel.uiState.collectAsStateWithLifecycle()
             val themeMode = uiState.document?.themeMode ?: ThemeMode.SYSTEM
             val uiStyle = uiState.document?.uiStyle ?: UiStyle.MIUIX
-            val darkTheme =
-                when (themeMode) {
-                    ThemeMode.LIGHT -> false
-                    ThemeMode.DARK -> true
-                    ThemeMode.SYSTEM -> isSystemInDarkTheme()
-                }
-            SideEffect {
-                WindowCompat.getInsetsController(window, window.decorView).apply {
-                    isAppearanceLightStatusBars = !darkTheme
-                    isAppearanceLightNavigationBars = !darkTheme
-                }
-            }
             AppTheme(themeMode = themeMode, uiStyle = uiStyle) {
+                val surfaceColor =
+                    if (LocalUiStyle.current == UiStyle.COUI) {
+                        CouiPageDefaults.themeColors().background
+                    } else {
+                        MiuixTheme.colorScheme.surface
+                    }
+                val lightBars = surfaceColor.luminance() >= 0.5f
+                SideEffect {
+                    WindowCompat.getInsetsController(window, window.decorView).apply {
+                        isAppearanceLightStatusBars = lightBars
+                        isAppearanceLightNavigationBars = lightBars
+                    }
+                }
+                LaunchedEffect(surfaceColor) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        val argb = surfaceColor.toArgb()
+                        setTaskDescription(
+                            ActivityManager.TaskDescription.Builder()
+                                .setPrimaryColor(argb)
+                                .setBackgroundColor(argb)
+                                .setStatusBarColor(argb)
+                                .setNavigationBarColor(argb)
+                                .build(),
+                        )
+                    }
+                }
                 DaoApp(
                     mainViewModel = mainViewModel,
                     uiState = uiState,
@@ -318,9 +350,14 @@ private fun DaoApp(
                     entry<AppRoute.About> {
                         LaunchedEffect(Unit) { mainViewModel.suppressUpdateDialog() }
                         AboutScreen(
-                            onBack = ::popToMain,
+                            onBack = {
+                                if (navBackStack.lastOrNull() == AppRoute.About) popToMain()
+                            },
                             onOpenLicenses = {
-                                if (AppRoute.Licenses !in navBackStack) {
+                                if (
+                                    navBackStack.lastOrNull() == AppRoute.About &&
+                                        AppRoute.Licenses !in navBackStack
+                                ) {
                                     navBackStack.add(AppRoute.Licenses)
                                 }
                             },
@@ -339,7 +376,14 @@ private fun DaoApp(
                             },
                         )
                     }
-                    entry<AppRoute.SharePlan> { SharePlanScreen(doc = doc, onBack = ::popToMain) }
+                    entry<AppRoute.SharePlan> {
+                        SharePlanScreen(
+                            doc = doc,
+                            onBack = {
+                                if (navBackStack.lastOrNull() == AppRoute.SharePlan) popToMain()
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -359,9 +403,12 @@ private fun DaoApp(
         }
     } else {
         // Miuix 模式下根 Scaffold 提供常驻弹层宿主，覆盖首次引导和主界面两种状态；
-        // Tier 2 pageBackdrop 包裹导航内容，UpdateInstallHost 与 Scaffold popupHost 均留在采样层之外。
-        Scaffold(contentWindowInsets = WindowInsets(0, 0, 0, 0)) { _ ->
-            val pageBackdrop = rememberPageLayerBackdrop()
+        // Tier 2 pageBackdrop 包裹不透明导航内容，UpdateInstallHost 与 Scaffold popupHost 均留在采样层之外。
+        Scaffold(
+            containerColor = Color.Transparent,
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        ) { _ ->
+            val pageBackdrop = rememberTransparentLayerBackdrop()
             CompositionLocalProvider(LocalPageBackdrop provides pageBackdrop) {
                 Box(Modifier.fillMaxSize()) {
                     Box(Modifier.fillMaxSize().optionalLayerBackdrop(pageBackdrop)) {
@@ -484,6 +531,35 @@ private fun UpdateInstallHost(
     )
 }
 
+@Stable
+private class MainTabNavigator(
+    val state: PagerState,
+    private val scope: CoroutineScope,
+) {
+    private var motion: Job? = null
+    private var tapped by mutableStateOf<Int?>(null)
+
+    val selectedPage: Int
+        get() = tapped ?: state.currentPage
+
+    fun select(index: Int, animate: Boolean = true) {
+        if (index == tapped) return
+        if (!state.isScrollInProgress && index == selectedPage) return
+        motion?.cancel()
+        tapped = index
+        val job = scope.launch {
+            if (animate) state.springAnimateToPage(index) else state.scrollToPage(index)
+        }
+        motion = job
+        job.invokeOnCompletion {
+            if (motion === job) {
+                tapped = null
+                motion = null
+            }
+        }
+    }
+}
+
 @Composable
 private fun MainTabs(
     doc: PlanDocument,
@@ -507,46 +583,59 @@ private fun MainTabs(
 ) {
     val tabs = MainTab.entries
     val pagerState = rememberPagerState(initialPage = current.ordinal) { tabs.size }
+    val scope = rememberCoroutineScope()
+    val tabNav = remember(pagerState, scope) { MainTabNavigator(pagerState, scope) }
     val editorStack = rememberNavBackStack<EditorRoute>(EditorRoute.Tabs)
     var planSelectionActive by remember { mutableStateOf(false) }
+    val swipeEnabled = editorStack.size == 1 && !planSelectionActive
+    val selectedTab = tabs.getOrNull(tabNav.selectedPage) ?: current
 
     fun closeSchemeEditor() {
-        if (editorStack.size > 1) editorStack.removeLastOrNull()
+        if (editorStack.lastOrNull() is EditorRoute.Edit) editorStack.removeLastOrNull()
     }
 
     fun openSchemeEditor(scheme: Scheme, autoFocusName: Boolean) {
         if (editorStack.size == 1) editorStack.add(EditorRoute.Edit(scheme, autoFocusName))
     }
 
-    LaunchedEffect(current) {
-        if (pagerState.currentPage != current.ordinal) {
-            pagerState.animateScrollToPage(
-                page = current.ordinal,
-                animationSpec = tween(durationMillis = 280, easing = EaseInOut),
-            )
-        }
-    }
     LaunchedEffect(pagerState.settledPage) {
         tabs.getOrNull(pagerState.settledPage)?.let { tab -> if (tab != current) onSelectTab(tab) }
+    }
+    LaunchedEffect(pagerState, swipeEnabled) {
+        if (
+            !swipeEnabled &&
+                (pagerState.isScrollInProgress || pagerState.currentPageOffsetFraction != 0f)
+        ) {
+            pagerState.requestScrollToPage(pagerState.currentPage)
+        }
     }
 
     NavigationBackHandler(
         state = rememberNavigationEventState(currentInfo = NavigationEventInfo.None),
         isBackEnabled =
-            isTopRoute && editorStack.size == 1 && current != MainTab.Home && !planSelectionActive,
-        onBackCompleted = { onSelectTab(MainTab.Home) },
+            isTopRoute &&
+                editorStack.size == 1 &&
+                selectedTab != MainTab.Home &&
+                !planSelectionActive,
+        onBackCompleted = { tabNav.select(MainTab.Home.ordinal) },
     )
 
     PageCardStack(backStack = editorStack) {
         entry<EditorRoute.Tabs> {
+            val flingBehavior =
+                PagerDefaults.flingBehavior(
+                    state = pagerState,
+                    snapAnimationSpec = PagerNavigationSpringSpec,
+                )
             val pagerContent: @Composable (Modifier) -> Unit = { pagerModifier ->
                 HorizontalPager(
                     state = pagerState,
                     modifier = pagerModifier,
                     // 保持全部页签组合状态，避免切去设置页后日历位置重置
                     beyondViewportPageCount = tabs.size - 1,
+                    flingBehavior = flingBehavior,
                     overscrollEffect = null,
-                    userScrollEnabled = editorStack.size == 1 && !planSelectionActive,
+                    userScrollEnabled = swipeEnabled,
                 ) { page ->
                     when (tabs[page]) {
                         MainTab.Home ->
@@ -556,7 +645,7 @@ private fun MainTabs(
                                 onOpenPlan = {
                                     val activeScheme = doc.activeScheme()
                                     if (activeScheme == null) {
-                                        onSelectTab(MainTab.Config)
+                                        tabNav.select(MainTab.Config.ordinal)
                                     } else {
                                         openSchemeEditor(activeScheme, false)
                                     }
@@ -566,7 +655,7 @@ private fun MainTabs(
                         MainTab.Config ->
                             PlanEditScreen(
                                 doc = doc,
-                                onBack = { onSelectTab(MainTab.Home) },
+                                onBack = { tabNav.select(MainTab.Home.ordinal) },
                                 onImportPlan = onImportPlan,
                                 onMutate = onMutate,
                                 showBackButton = false,
@@ -617,25 +706,30 @@ private fun MainTabs(
                     onUpdate = onStartUpdate,
                 )
             }
-            val selectIndex: (Int) -> Unit = { index ->
-                if (!planSelectionActive) tabs.getOrNull(index)?.let(onSelectTab)
-            }
 
             if (LocalUiStyle.current == UiStyle.COUI) {
                 CouiMainTabsShell(
-                    selectedIndex = current.ordinal,
+                    selectedIndex = tabNav.selectedPage,
                     pagerState = pagerState,
                     selectionActive = planSelectionActive,
-                    onSelectIndex = selectIndex,
+                    onSelectIndex = { index ->
+                        if (!planSelectionActive && index in tabs.indices) {
+                            tabNav.select(index)
+                        }
+                    },
                     overlayContent = updateOverlay,
                 ) {
                     pagerContent(Modifier.fillMaxSize())
                 }
             } else {
                 MiuixMainTabsShell(
-                    current = current,
+                    current = selectedTab,
                     selectionActive = planSelectionActive,
-                    onSelectIndex = selectIndex,
+                    onSelectIndex = { index, animate ->
+                        if (!planSelectionActive && index in tabs.indices) {
+                            tabNav.select(index, animate = animate)
+                        }
+                    },
                     overlayContent = updateOverlay,
                 ) {
                     pagerContent(Modifier.fillMaxSize())
@@ -666,48 +760,68 @@ private fun MainTabs(
 private fun MiuixMainTabsShell(
     current: MainTab,
     selectionActive: Boolean,
-    onSelectIndex: (Int) -> Unit,
+    onSelectIndex: (index: Int, animate: Boolean) -> Unit,
     overlayContent: @Composable () -> Unit,
     content: @Composable () -> Unit,
 ) {
     val navItems = rememberMainNavItems()
-    val tabsBackdrop = rememberPageLayerBackdrop()
     val trailingActions = remember { MainBarActionStates() }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         if (maxWidth >= WideScreenBreakpoint) {
+            val behindRailBackdrop = rememberTransparentLayerBackdrop()
             val railState = rememberGlassNavigationRailState(initialExpanded = false)
+            val safeInsets =
+                WindowInsets.systemBars
+                    .union(WindowInsets.captionBar)
+                    .union(WindowInsets.displayCutout)
+            val alignedRailInsets =
+                remember(safeInsets) {
+                    safeInsets.union(WindowInsets(top = GlassNavigationRailDefaults.MinTopInset))
+                }
+            val railExpandedInset =
+                GlassNavigationRailDefaults.ExpandedWidth + GlassNavigationRailDefaults.Margin
             val topBarStartInset =
-                remember(railState) {
-                    {
-                        lerp(
-                            railState.collapsedWidth + railState.collapsedStart,
-                            GlassNavigationRailDefaults.ExpandedWidth +
-                                GlassNavigationRailDefaults.Margin,
-                            railState.progress,
-                        )
-                    }
+                remember(railState) { { railExpandedInset * railState.progress } }
+            val topBarTitleAlpha = remember(railState) { { railState.progress } }
+            val centerObstructionStart =
+                if (!railState.expanded && railState.collapsedWidth > 0.dp) {
+                    railState.collapsedStart
+                } else {
+                    Dp.Unspecified
                 }
             Box(Modifier.fillMaxSize()) {
                 CompositionLocalProvider(
                     LocalMainBottomBarPadding provides 0.dp,
                     LocalMainBottomBarHostsTrailingAction provides false,
                     LocalMainBottomBarTrailingActions provides trailingActions,
+                    LocalMainWideScreen provides true,
+                    LocalMainTopBarTitleAlpha provides topBarTitleAlpha,
                     LocalTopBarStartInset provides topBarStartInset,
-                    LocalTopAppBarCenterObstructionStart provides railState.collapsedStart,
+                    LocalTopAppBarCenterObstructionStart provides centerObstructionStart,
                 ) {
-                    Box(Modifier.fillMaxSize().optionalLayerBackdrop(tabsBackdrop)) { content() }
+                    Box(Modifier.fillMaxSize().optionalLayerBackdrop(behindRailBackdrop)) {
+                        content()
+                    }
                 }
                 GlassNavigationRail(
                     items = navItems,
                     selectedIndex = current.ordinal,
-                    onSelect = onSelectIndex,
-                    backdrop = tabsBackdrop,
+                    onSelect = { index -> onSelectIndex(index, !railState.expanded) },
+                    backdrop = behindRailBackdrop,
                     state = railState,
+                    modifier =
+                        Modifier.windowInsetsPadding(
+                            alignedRailInsets.exclude(
+                                WindowInsets(bottom = GlassNavigationRailDefaults.Margin),
+                            ),
+                        ),
+                    defaultWindowInsetsPadding = false,
                 )
                 overlayContent()
             }
         } else {
+            val barsBackdrop = rememberPageLayerBackdrop()
             val consumedBottomInsets =
                 WindowInsets.systemBars
                     .union(WindowInsets.displayCutout)
@@ -734,16 +848,17 @@ private fun MiuixMainTabsShell(
                         GlassNavigationBar(
                             items = navItems,
                             selectedIndex = current.ordinal,
-                            onSelect = onSelectIndex,
-                            backdrop = tabsBackdrop,
-                            modifier = Modifier.widthIn(max = 420.dp).padding(horizontal = 24.dp),
+                            onSelect = { index -> onSelectIndex(index, true) },
+                            backdrop = barsBackdrop,
+                            modifier = Modifier.padding(horizontal = 24.dp),
                             visible = !selectionActive,
+                            capsuleMaxWidth = GlassNavigationBarDefaults.maxWidth(navItems.size),
                             trailingAction =
                                 if (activeActionTab != null) {
                                     {
                                         MainBottomBarTrailingFab(
                                             displayedTab = displayedActionTab,
-                                            backdrop = tabsBackdrop,
+                                            backdrop = barsBackdrop,
                                             onClick = {
                                                 when (latestActiveActionTab) {
                                                     MainTab.Home ->
@@ -772,10 +887,13 @@ private fun MiuixMainTabsShell(
                     LocalMainBottomBarPadding provides padding.calculateBottomPadding(),
                     LocalMainBottomBarHostsTrailingAction provides true,
                     LocalMainBottomBarTrailingActions provides trailingActions,
+                    LocalMainWideScreen provides false,
+                    LocalMainTopBarTitleAlpha provides { 1f },
+                    LocalTopAppBarCenterObstructionStart provides Dp.Unspecified,
                 ) {
                     Box(
                         Modifier.fillMaxSize()
-                            .optionalLayerBackdrop(tabsBackdrop)
+                            .optionalLayerBackdrop(barsBackdrop)
                             .consumeWindowInsets(consumedBottomInsets),
                     ) {
                         content()
@@ -834,9 +952,9 @@ private fun MainBottomBarTrailingFab(
 }
 
 private enum class MainTab(val symbol: VariableSymbol, val labelRes: Int) {
-    Home(MiuixIcons.Symbol.HomeScreen, R.string.nav_home),
-    Config(MiuixIcons.Symbol.Edit, R.string.nav_config),
-    Settings(MiuixIcons.Symbol.Settings, R.string.nav_settings),
+    Home(MiuixIcons.Symbol.HomeFill, R.string.nav_home),
+    Config(MiuixIcons.Symbol.NotesFill, R.string.nav_config),
+    Settings(MiuixIcons.Symbol.SettingsFill, R.string.nav_settings),
 }
 
 @Composable
@@ -869,9 +987,14 @@ private fun rememberIsInMultiWindowMode(): Boolean {
 }
 
 // 被覆盖页面留在原地，仅顶层页面随手势或转场平移。
-private val CardTransition =
+private val CardTransitionLtr =
     navGraphicsTransition(dismissDirection = NavSwipeDirection.LeftToRight) { scope ->
         translationX = -scope.relativeDepth.coerceAtMost(0f) * scope.layoutSize.width
+    }
+
+private val CardTransitionRtl =
+    navGraphicsTransition(dismissDirection = NavSwipeDirection.RightToLeft) { scope ->
+        translationX = scope.relativeDepth.coerceAtMost(0f) * scope.layoutSize.width
     }
 
 @Composable
@@ -886,18 +1009,24 @@ private fun PageCardStack(
         } else {
             MiuixTheme.colorScheme.surface
         }
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val inMultiWindow = rememberIsInMultiWindowMode()
     val systemCornerRadius = rememberNavSystemCornerRadius()
+    val cornerRadius = if (inMultiWindow) 0.dp else systemCornerRadius
+    val effects =
+        remember(cornerRadius, backgroundColor) {
+            NavDisplayEffects(
+                cornerClipRadius = cornerRadius,
+                blockInputDuringTransition = true,
+                backdropColor = backgroundColor,
+            )
+        }
     NavDisplay(
         backStack = backStack,
         modifier = modifier.fillMaxSize().background(backgroundColor),
         onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },
-        transition = CardTransition,
-        effects =
-            NavDisplayEffects(
-                cornerClipRadius = if (inMultiWindow) 0.dp else systemCornerRadius,
-                backdropColor = backgroundColor,
-            ),
+        transition = if (isRtl) CardTransitionRtl else CardTransitionLtr,
+        effects = effects,
         content = entries,
     )
 }

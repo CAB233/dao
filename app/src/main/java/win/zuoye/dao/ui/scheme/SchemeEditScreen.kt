@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -37,10 +38,12 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Rect
@@ -86,9 +89,10 @@ import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Add
-import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Close
 import top.yukonga.miuix.kmp.icon.symbol.Ok
 import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.squircle.rememberSquircleShape
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
@@ -103,11 +107,13 @@ import win.zuoye.dao.data.defaultGroup
 import win.zuoye.dao.ui.components.CornerFab
 import win.zuoye.dao.ui.components.DialogActions
 import win.zuoye.dao.ui.components.rememberRetainedWhileHidden
+import win.zuoye.dao.ui.components.requestFocusSafely
 import win.zuoye.dao.ui.theme.ContentMaxWidth
 import win.zuoye.dao.ui.theme.LocalPageBackdrop
 import win.zuoye.dao.ui.theme.LocalUiStyle
 import win.zuoye.dao.ui.theme.MiuixSymbolIcon
 import win.zuoye.dao.ui.theme.optionalLayerBackdrop
+import win.zuoye.dao.ui.theme.rememberOverscrollTopBarSync
 import win.zuoye.dao.ui.theme.rememberPageLayerBackdrop
 
 private val SchemeCardModifier =
@@ -145,7 +151,9 @@ fun SchemeEditScreen(
 
     val layoutDirection = LocalLayoutDirection.current
     val localBackdrop = rememberPageLayerBackdrop()
-    val scrollBehavior = MiuixScrollBehavior()
+    var isReorderingGroups by remember { mutableStateOf(false) }
+    val scrollBehavior = MiuixScrollBehavior(canScroll = { !isReorderingGroups })
+    val onOverscroll = rememberOverscrollTopBarSync(scrollBehavior)
     val dialogState = controller.dialogState
     val draftDocument = controller.draftDocument
     val draftScheme = controller.draftScheme
@@ -157,6 +165,7 @@ fun SchemeEditScreen(
             SchemeEditTopBar(
                 onboardingMode = onboardingMode,
                 canSave = controller.canSave,
+                isContentScrolled = controller.contentScrollState.value > 0,
                 backdrop = localBackdrop,
                 scrollBehavior = scrollBehavior,
                 onBack = onBack,
@@ -183,6 +192,7 @@ fun SchemeEditScreen(
                     MiuixSymbolIcon(
                         symbol = MiuixIcons.Symbol.Add,
                         contentDescription = stringResource(R.string.action_add_shift),
+                        modifier = Modifier.size(28.dp),
                         tint = MiuixTheme.colorScheme.onPrimary,
                     )
                 }
@@ -247,7 +257,7 @@ fun SchemeEditScreen(
                         .onGloballyPositioned {
                             controller.contentViewportBounds = it.boundsInWindow()
                         }
-                        .overScrollVertical()
+                        .overScrollVertical(onOffsetChanged = onOverscroll)
                         .scrollEndHaptic()
                         .nestedScroll(scrollBehavior.nestedScrollConnection)
                         .verticalScroll(controller.contentScrollState, overscrollEffect = null),
@@ -295,6 +305,7 @@ fun SchemeEditScreen(
                                     }
                                 },
                                 onMoveGroup = controller::moveGroup,
+                                onReorderingChange = { isReorderingGroups = it },
                             )
                     }
 
@@ -358,6 +369,7 @@ internal fun Modifier.clearFocusOnOutsideTap(
 private fun SchemeEditTopBar(
     onboardingMode: Boolean,
     canSave: Boolean,
+    isContentScrolled: Boolean,
     backdrop: Backdrop?,
     scrollBehavior: ScrollBehavior,
     onBack: () -> Unit,
@@ -367,7 +379,8 @@ private fun SchemeEditTopBar(
         GlassTopAppBar(
             title = stringResource(R.string.onboarding_title),
             expandable = true,
-            progressiveBlur = true,
+            isContentScrolled = isContentScrolled,
+            progressiveBlur = backdrop != null,
             backdrop = backdrop,
             scrollBehavior = scrollBehavior,
         )
@@ -375,13 +388,14 @@ private fun SchemeEditTopBar(
         GlassTopAppBar(
             title = stringResource(R.string.plan_edit_title),
             expandable = false,
-            progressiveBlur = true,
+            isContentScrolled = isContentScrolled,
+            progressiveBlur = backdrop != null,
             backdrop = backdrop,
             scrollBehavior = scrollBehavior,
             navigationIcon = {
                 GlassIconButton(onClick = onBack) {
                     MiuixSymbolIcon(
-                        symbol = MiuixIcons.Symbol.Close1,
+                        symbol = MiuixIcons.Symbol.Close,
                         contentDescription = stringResource(R.string.action_cancel),
                         modifier = Modifier.size(28.dp),
                         tint = MiuixTheme.colorScheme.onSurface,
@@ -488,6 +502,7 @@ private fun SchemeEditDialogs(controller: SchemeEditController) {
     ) {
         DialogActions(
             confirmText = stringResource(R.string.action_delete),
+            active = state.showDeleteScheme,
             destructive = true,
             onDismiss = { state.showDeleteScheme = false },
             onConfirm = controller::confirmDeleteScheme,
@@ -527,6 +542,12 @@ private fun GroupEditorDialog(
 ) {
     val nameState = rememberSyncedTextFieldState(show, name, onNameChange)
     val nameText = nameState.text.toString()
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(show) {
+        if (show) {
+            focusRequester.requestFocusSafely()
+        }
+    }
 
     GlassDialog(
         show = show,
@@ -537,14 +558,16 @@ private fun GroupEditorDialog(
         Column(Modifier.fillMaxWidth()) {
             GlassTextField(
                 state = nameState,
+                readOnly = !show,
                 label = stringResource(R.string.group_name),
                 lineLimits = TextFieldLineLimits.SingleLine,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
             )
             Spacer(Modifier.height(12.dp))
             GlassCard(Modifier.fillMaxWidth()) {
                 ArrowPreference(
                     title = stringResource(R.string.group_anchor),
+                    enabled = show,
                     endActions = {
                         Text(
                             text = formatYmd(Ymd.fromEpochDay(anchorEpochDay)),
@@ -558,6 +581,7 @@ private fun GroupEditorDialog(
             Spacer(Modifier.height(12.dp))
             DialogActions(
                 confirmText = stringResource(R.string.action_confirm),
+                active = show,
                 enabled = nameText.isNotBlank(),
                 onDismiss = onDismiss,
                 onConfirm = {
@@ -667,6 +691,7 @@ private fun GroupSettingsTab(
     groupEditorShown: Boolean,
     onOpenGroup: (Int) -> Unit,
     onMoveGroup: (Int, Int) -> Unit,
+    onReorderingChange: (Boolean) -> Unit,
 ) {
     val canReorder = groups.size > 1
     val reorderState =
@@ -676,8 +701,10 @@ private fun GroupSettingsTab(
             viewportBounds = viewportBounds,
             onMove = onMoveGroup,
         )
+    val isDragging = reorderState.draggingId != null
+    LaunchedEffect(isDragging) { onReorderingChange(isDragging) }
     val elevatedBackground = MiuixTheme.colorScheme.surfaceContainerHigh
-    val elevatedShape = remember { RoundedCornerShape(12.dp) }
+    val elevatedShape = rememberSquircleShape(RoundedCornerShape(12.dp))
 
     Column(Modifier.fillMaxWidth()) {
         Card(SchemeCardModifier) {
@@ -801,19 +828,22 @@ internal fun DefaultGroupDialog(
                 modifier =
                     Modifier.fillMaxWidth()
                         .weight(1f, fill = false)
-                        .verticalScroll(rememberScrollState()),
+                        .selectableGroup()
+                        .overScrollVertical()
+                        .verticalScroll(rememberScrollState(), overscrollEffect = null),
             ) {
                 displayGroups.forEach { group ->
                     GlassDialogOptionRow(
                         text = group.name,
                         selected = group.id == displayCurrentId,
-                        onClick = { onSelect(group.id) },
+                        onClick = { if (show) onSelect(group.id) },
                     )
                 }
             }
             Spacer(Modifier.height(12.dp))
             GlassDialogButton(
                 onClick = onDismiss,
+                enabled = show,
                 role = GlassDialogButtonRole.Normal,
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -842,13 +872,15 @@ internal fun AnchorDialog(
         )
         return
     }
-    var month by remember(anchor) { mutableIntStateOf(anchor.month) }
-    var day by remember(anchor) { mutableIntStateOf(anchor.day) }
-    LaunchedEffect(show, anchor) {
-        if (show) {
+    var month by rememberSaveable(anchor.epochDay) { mutableIntStateOf(anchor.month) }
+    var day by rememberSaveable(anchor.epochDay) { mutableIntStateOf(anchor.day) }
+    var wasShown by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(show, anchor.epochDay) {
+        if (show && !wasShown) {
             month = anchor.month
             day = anchor.day
         }
+        wasShown = show
     }
     val maxDay = Ymd.daysInMonth(anchor.year, month)
 
@@ -896,6 +928,7 @@ internal fun AnchorDialog(
             Spacer(Modifier.height(12.dp))
             DialogActions(
                 confirmText = stringResource(R.string.action_confirm),
+                active = show,
                 onDismiss = onDismiss,
                 onConfirm = { onConfirm(Ymd(anchor.year, month, day.coerceIn(1, maxDay))) },
             )
@@ -915,6 +948,12 @@ private fun NumberInputDialog(
 ) {
     val valueState = rememberSyncedTextFieldState(show, value, onValueChange)
     val currentText = valueState.text.toString()
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(show) {
+        if (show) {
+            focusRequester.requestFocusSafely()
+        }
+    }
 
     GlassDialog(
         show = show,
@@ -925,6 +964,7 @@ private fun NumberInputDialog(
         Column(Modifier.fillMaxWidth()) {
             GlassTextField(
                 state = valueState,
+                readOnly = !show,
                 label = label,
                 lineLimits = TextFieldLineLimits.SingleLine,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -933,11 +973,12 @@ private fun NumberInputDialog(
                     val filtered = original.filter { it.isDigit() }.take(Scheme.MAX_COUNT_DIGITS)
                     if (filtered != original) replace(0, length, filtered)
                 },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
             )
             Spacer(Modifier.height(12.dp))
             DialogActions(
                 confirmText = stringResource(R.string.action_confirm),
+                active = show,
                 enabled = isValidPositiveTwoDigitCount(currentText),
                 onDismiss = onDismiss,
                 onConfirm = {

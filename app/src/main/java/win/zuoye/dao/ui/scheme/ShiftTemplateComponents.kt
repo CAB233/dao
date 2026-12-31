@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -37,6 +38,7 @@ import top.yukonga.miuix.kmp.preference.RadioButtonLocation
 import top.yukonga.miuix.kmp.preference.RadioButtonPreference
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.overScrollVertical
 import win.zuoye.dao.R
 import win.zuoye.dao.data.ShiftTemplate
 import win.zuoye.dao.data.UiStyle
@@ -212,14 +214,16 @@ internal fun TemplatePickDialog(
                 modifier =
                     Modifier.fillMaxWidth()
                         .weight(1f, fill = false)
-                        .verticalScroll(rememberScrollState()),
+                        .selectableGroup()
+                        .overScrollVertical()
+                        .verticalScroll(rememberScrollState(), overscrollEffect = null),
             ) {
                 displayTemplates.forEach { template ->
                     GlassDialogOptionRow(
                         text = template.name,
                         summary = template.localizedTimeRangeText(),
                         selected = template.id == displayCurrentId,
-                        onClick = { onPick(template.id) },
+                        onClick = { if (show) onPick(template.id) },
                         leading = {
                             Box(
                                 Modifier.size(14.dp)
@@ -235,6 +239,7 @@ internal fun TemplatePickDialog(
             Spacer(Modifier.height(12.dp))
             GlassDialogButton(
                 onClick = onDismiss,
+                enabled = show,
                 role = GlassDialogButtonRole.Normal,
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -285,6 +290,7 @@ internal fun DeleteTemplateDialog(
                 Spacer(Modifier.height(16.dp))
                 DialogActions(
                     confirmText = stringResource(R.string.action_delete),
+                    active = show,
                     destructive = true,
                     onDismiss = onDismiss,
                     onConfirm = onConfirm,
@@ -293,6 +299,7 @@ internal fun DeleteTemplateDialog(
         } else {
             DialogActions(
                 confirmText = stringResource(R.string.action_delete),
+                active = show,
                 destructive = true,
                 onDismiss = onDismiss,
                 onConfirm = onConfirm,

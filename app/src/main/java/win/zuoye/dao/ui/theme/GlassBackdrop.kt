@@ -3,6 +3,7 @@ package win.zuoye.dao.ui.theme
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -15,15 +16,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.symbol.Symbol
 import top.yukonga.miuix.kmp.symbol.VariableSymbol
@@ -93,9 +100,15 @@ val LocalMainBottomBarTrailingActions = compositionLocalOf<MainBarActionStates?>
 /** 仅当紧凑屏（`< 600.dp`）`GlassNavigationBar` 实际托管底栏右侧动作时为 `true`；宽屏导航栏为 `false`。 */
 val LocalMainBottomBarHostsTrailingAction = compositionLocalOf { false }
 
+/** 当前主框架是否处于宽屏侧栏模式（宽屏下主标签页顶栏保持紧凑不展开）。 */
+val LocalMainWideScreen = compositionLocalOf { false }
+
+/** 宽屏侧栏收起/展开时驱动主标签页顶栏标题透明度的 lambda；紧凑屏恒为 `1f`。 */
+val LocalMainTopBarTitleAlpha = staticCompositionLocalOf<() -> Float> { { 1f } }
+
 /**
- * 宽屏 GlassNavigationRail 覆盖层对应的顶栏起始避让距离（以 lambda 形式传递，仅在 layout/draw 阶段读取， 避免 `railState.progress`
- * 在组合阶段逐帧触发重组）。
+ * 宽屏 GlassNavigationRail 展开态对应的起始避让距离（以 lambda 形式传递，仅在 layout 阶段读取， 避免 `railState.progress`
+ * 在组合阶段逐帧触发重组；收起态为 `0.dp`）。
  */
 val LocalTopBarStartInset = staticCompositionLocalOf<() -> Dp> { { 0.dp } }
 
@@ -128,7 +141,7 @@ fun Modifier.topBarStartInset(startInset: () -> Dp): Modifier = layout { measura
     layout(width = layoutWidth, height = placeable.height) { placeable.placeRelative(insetPx, 0) }
 }
 
-/** 创建页面级或内容级 [LayerBackdrop]；在不支持实时模糊的设备上返回 `null`。必须传不透明 [backgroundColor]。 */
+/** 创建内容级 [LayerBackdrop]；在不支持实时模糊的设备上返回 `null`。必须传不透明 [backgroundColor]。 */
 @Composable
 fun rememberPageLayerBackdrop(
     backgroundColor: Color = MiuixTheme.colorScheme.surface,
@@ -137,9 +150,43 @@ fun rememberPageLayerBackdrop(
     return rememberLayerBackdrop(backgroundColor = backgroundColor)
 }
 
+/** 创建包住完整不透明页面的 [LayerBackdrop]（如根页与侧栏底层），不额外重复绘制底色。 */
+@Composable
+fun rememberTransparentLayerBackdrop(): LayerBackdrop? {
+    if (!isRuntimeShaderSupported()) return null
+    return rememberLayerBackdrop()
+}
+
 /** 仅在 [backdrop] 非空时挂载 `Modifier.layerBackdrop(backdrop)`；必须加在 inset/padding 之前。 */
 fun Modifier.optionalLayerBackdrop(backdrop: LayerBackdrop?): Modifier =
     if (backdrop != null) this.layerBackdrop(backdrop) else this
+
+/** 将 `overScrollVertical` 回弹位移同步到 `TopAppBarState.overscrollOffset`，使顶栏平滑跟随回弹。 */
+@Composable
+fun rememberOverscrollTopBarSync(scrollBehavior: ScrollBehavior): (Float) -> Unit {
+    val barState = scrollBehavior.state
+    return remember(barState) { { barState.overscrollOffset = it } }
+}
+
+/** OS4 二级页标准玻璃返回按钮：使用 `ChevronBackward`（28dp）并在 RTL 下自动镜像。 */
+@Composable
+fun GlassBackButton(
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val layoutDirection = LocalLayoutDirection.current
+    GlassIconButton(onClick = onClick, modifier = modifier) {
+        MiuixSymbolIcon(
+            symbol = MiuixIcons.Symbol.ChevronBackward,
+            contentDescription = contentDescription,
+            modifier =
+                Modifier.size(28.dp).graphicsLayer {
+                    scaleX = if (layoutDirection == LayoutDirection.Rtl) -1f else 1f
+                },
+        )
+    }
+}
 
 /** 渲染 Miuix VariableSymbol 图标；默认继承 `LocalContentColor.current`，避免 `Symbol` 默认 `Unspecified` 变黑。 */
 @Composable

@@ -23,7 +23,6 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import java.util.Locale
@@ -41,8 +40,7 @@ import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Add
-import top.yukonga.miuix.kmp.icon.symbol.Back
-import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Close
 import top.yukonga.miuix.kmp.icon.symbol.Copy
 import top.yukonga.miuix.kmp.icon.symbol.Delete
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -59,9 +57,12 @@ import win.zuoye.dao.ui.components.CornerFab
 import win.zuoye.dao.ui.components.DialogActions
 import win.zuoye.dao.ui.theme.BindMainBarAction
 import win.zuoye.dao.ui.theme.ContentMaxWidth
+import win.zuoye.dao.ui.theme.GlassBackButton
 import win.zuoye.dao.ui.theme.LocalMainBottomBarHostsTrailingAction
 import win.zuoye.dao.ui.theme.LocalMainBottomBarPadding
 import win.zuoye.dao.ui.theme.LocalMainBottomBarTrailingActions
+import win.zuoye.dao.ui.theme.LocalMainTopBarTitleAlpha
+import win.zuoye.dao.ui.theme.LocalMainWideScreen
 import win.zuoye.dao.ui.theme.LocalPageBackdrop
 import win.zuoye.dao.ui.theme.LocalTopAppBarCenterObstructionStart
 import win.zuoye.dao.ui.theme.LocalTopBarStartInset
@@ -69,6 +70,7 @@ import win.zuoye.dao.ui.theme.LocalUiStyle
 import win.zuoye.dao.ui.theme.MiuixSymbolIcon
 import win.zuoye.dao.ui.theme.optionalLayerBackdrop
 import win.zuoye.dao.ui.theme.plusBottom
+import win.zuoye.dao.ui.theme.rememberOverscrollTopBarSync
 import win.zuoye.dao.ui.theme.rememberPageLayerBackdrop
 import win.zuoye.dao.ui.theme.topBarStartInset
 
@@ -112,10 +114,13 @@ fun PlanEditScreen(
 
     val localBackdrop = rememberPageLayerBackdrop()
     val pageBackdrop = LocalPageBackdrop.current
+    val isWide = LocalMainWideScreen.current
+    val titleAlpha = LocalMainTopBarTitleAlpha.current
     val bottomBarPadding = LocalMainBottomBarPadding.current
     val topBarStartInset = LocalTopBarStartInset.current
     val centerObstructionStart = LocalTopAppBarCenterObstructionStart.current
     val scrollBehavior = MiuixScrollBehavior()
+    val onOverscroll = rememberOverscrollTopBarSync(scrollBehavior)
     val bottomBarHostsTrailingAction = LocalMainBottomBarHostsTrailingAction.current
 
     BindMainBarAction(
@@ -138,59 +143,61 @@ fun PlanEditScreen(
                     } else {
                         stringResource(R.string.settings_plans)
                     },
-                progressiveBlur = true,
+                expandable = !isWide && !controller.selecting,
+                isContentScrolled = controller.listState.canScrollBackward,
+                progressiveBlur = localBackdrop != null,
                 backdrop = localBackdrop,
                 scrollBehavior = scrollBehavior,
+                titleAlpha = titleAlpha,
                 centerObstructionStart = centerObstructionStart,
                 contentModifier = Modifier.topBarStartInset(topBarStartInset),
                 navigationIcon = {
                     if (controller.selecting) {
                         GlassIconButton(onClick = controller::exitSelection) {
                             MiuixSymbolIcon(
-                                symbol = MiuixIcons.Symbol.Close1,
+                                symbol = MiuixIcons.Symbol.Close,
                                 contentDescription =
                                     stringResource(R.string.action_close_selection),
                                 modifier = Modifier.size(28.dp),
                             )
                         }
                     } else if (showBackButton) {
-                        GlassIconButton(onClick = onBack) {
-                            MiuixSymbolIcon(
-                                symbol = MiuixIcons.Symbol.Back,
-                                contentDescription = stringResource(R.string.action_back),
-                                modifier = Modifier.size(28.dp),
-                            )
-                        }
+                        GlassBackButton(
+                            contentDescription = stringResource(R.string.action_back),
+                            onClick = onBack,
+                        )
                     }
                 },
                 actions = {
                     if (controller.selecting) {
                         val hasSelection = controller.hasSelection
-                        GlassIconButton(
-                            onClick = controller::duplicateSelected,
-                            modifier = Modifier.semantics { if (!hasSelection) disabled() },
-                        ) {
-                            MiuixSymbolIcon(
-                                symbol = MiuixIcons.Symbol.Copy,
-                                contentDescription = stringResource(R.string.action_copy),
-                                modifier = Modifier.size(28.dp),
-                                tint =
-                                    if (hasSelection) MiuixTheme.colorScheme.onSurface
-                                    else MiuixTheme.colorScheme.disabledOnSurface,
-                            )
-                        }
-                        GlassIconButton(
-                            onClick = controller::openDeleteSelected,
-                            modifier = Modifier.semantics { if (!hasSelection) disabled() },
-                        ) {
-                            MiuixSymbolIcon(
-                                symbol = MiuixIcons.Symbol.Delete,
-                                contentDescription = stringResource(R.string.action_delete),
-                                modifier = Modifier.size(28.dp),
-                                tint =
-                                    if (hasSelection) MiuixTheme.colorScheme.error
-                                    else MiuixTheme.colorScheme.disabledOnSurface,
-                            )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            GlassIconButton(
+                                onClick = controller::duplicateSelected,
+                                modifier = Modifier.semantics { if (!hasSelection) disabled() },
+                            ) {
+                                MiuixSymbolIcon(
+                                    symbol = MiuixIcons.Symbol.Copy,
+                                    contentDescription = stringResource(R.string.action_copy),
+                                    modifier = Modifier.size(28.dp),
+                                    tint =
+                                        if (hasSelection) MiuixTheme.colorScheme.onSurface
+                                        else MiuixTheme.colorScheme.disabledOnSurface,
+                                )
+                            }
+                            GlassIconButton(
+                                onClick = controller::openDeleteSelected,
+                                modifier = Modifier.semantics { if (!hasSelection) disabled() },
+                            ) {
+                                MiuixSymbolIcon(
+                                    symbol = MiuixIcons.Symbol.Delete,
+                                    contentDescription = stringResource(R.string.action_delete),
+                                    modifier = Modifier.size(28.dp),
+                                    tint =
+                                        if (hasSelection) MiuixTheme.colorScheme.error
+                                        else MiuixTheme.colorScheme.disabledOnSurface,
+                                )
+                            }
                         }
                     }
                 },
@@ -221,7 +228,7 @@ fun PlanEditScreen(
                     .fillMaxSize()
                     .align(Alignment.TopCenter)
                     .consumeWindowInsets(padding)
-                    .overScrollVertical()
+                    .overScrollVertical(onOffsetChanged = onOverscroll)
                     .scrollEndHaptic()
                     .nestedScroll(scrollBehavior.nestedScrollConnection),
                 state = controller.listState,
@@ -249,7 +256,6 @@ fun PlanEditScreen(
                         selecting = controller.selecting,
                         selected = scheme.id in controller.selectedIds,
                         onClick = { controller.openScheme(scheme) },
-                        onToggleSelection = { controller.toggleSelection(scheme.id) },
                         onLongPress = { controller.enterSelection(scheme.id) },
                         onToggleActive = { checked -> controller.toggleActive(scheme.id, checked) },
                     )
@@ -270,6 +276,7 @@ fun PlanEditScreen(
             ) {
                 GlassDialogButton(
                     onClick = controller::createManualScheme,
+                    enabled = controller.showAddMenu,
                     role = GlassDialogButtonRole.Normal,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -277,6 +284,7 @@ fun PlanEditScreen(
                 }
                 GlassDialogButton(
                     onClick = controller::importFromClipboard,
+                    enabled = controller.showAddMenu,
                     role = GlassDialogButtonRole.Normal,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -284,6 +292,7 @@ fun PlanEditScreen(
                 }
                 GlassDialogButton(
                     onClick = controller::importFromQr,
+                    enabled = controller.showAddMenu,
                     role = GlassDialogButtonRole.Normal,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -291,7 +300,8 @@ fun PlanEditScreen(
                 }
                 GlassDialogButton(
                     onClick = { controller.showAddMenu = false },
-                    role = GlassDialogButtonRole.Primary,
+                    enabled = controller.showAddMenu,
+                    role = GlassDialogButtonRole.Normal,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(text = stringResource(R.string.action_cancel), maxLines = 1)
@@ -313,6 +323,7 @@ fun PlanEditScreen(
         ) {
             DialogActions(
                 confirmText = stringResource(R.string.action_delete),
+                active = controller.showDeleteSelected,
                 destructive = true,
                 onDismiss = { controller.showDeleteSelected = false },
                 onConfirm = controller::confirmDeleteSelected,
@@ -328,7 +339,6 @@ private fun SchemeCard(
     selecting: Boolean,
     selected: Boolean,
     onClick: () -> Unit,
-    onToggleSelection: () -> Unit,
     onLongPress: () -> Unit,
     onToggleActive: (Boolean) -> Unit,
 ) {
@@ -352,10 +362,7 @@ private fun SchemeCard(
                 if (!selecting) {
                     Switch(checked = active, onCheckedChange = onToggleActive)
                 } else {
-                    Checkbox(
-                        state = if (selected) ToggleableState.On else ToggleableState.Off,
-                        onClick = onToggleSelection,
-                    )
+                    Checkbox(checked = selected, onCheckedChange = null)
                 }
             },
         ) {

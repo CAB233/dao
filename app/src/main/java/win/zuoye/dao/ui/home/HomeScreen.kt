@@ -71,6 +71,8 @@ import win.zuoye.dao.ui.theme.BindMainBarAction
 import win.zuoye.dao.ui.theme.LocalMainBottomBarHostsTrailingAction
 import win.zuoye.dao.ui.theme.LocalMainBottomBarPadding
 import win.zuoye.dao.ui.theme.LocalMainBottomBarTrailingActions
+import win.zuoye.dao.ui.theme.LocalMainTopBarTitleAlpha
+import win.zuoye.dao.ui.theme.LocalMainWideScreen
 import win.zuoye.dao.ui.theme.LocalTopAppBarCenterObstructionStart
 import win.zuoye.dao.ui.theme.LocalTopBarStartInset
 import win.zuoye.dao.ui.theme.LocalUiStyle
@@ -79,6 +81,7 @@ import win.zuoye.dao.ui.theme.SummaryPaneMaxWidth
 import win.zuoye.dao.ui.theme.TwoPaneBreakpoint
 import win.zuoye.dao.ui.theme.optionalLayerBackdrop
 import win.zuoye.dao.ui.theme.plusBottom
+import win.zuoye.dao.ui.theme.rememberOverscrollTopBarSync
 import win.zuoye.dao.ui.theme.rememberPageLayerBackdrop
 import win.zuoye.dao.ui.theme.topBarStartInset
 
@@ -100,10 +103,13 @@ fun HomeScreen(
     }
     val state = rememberHomeCalendarState(doc)
     val scrollBehavior = MiuixScrollBehavior()
+    val onOverscroll = rememberOverscrollTopBarSync(scrollBehavior)
     val isAtTop by remember {
         derivedStateOf { state.scrollState.value == 0 && state.summaryScrollState.value == 0 }
     }
     val localBackdrop = rememberPageLayerBackdrop()
+    val isWide = LocalMainWideScreen.current
+    val titleAlpha = LocalMainTopBarTitleAlpha.current
     val topBarStartInset = LocalTopBarStartInset.current
     val bottomBarPadding = LocalMainBottomBarPadding.current
     val bottomBarHostsTrailingAction = LocalMainBottomBarHostsTrailingAction.current
@@ -115,15 +121,17 @@ fun HomeScreen(
     )
 
     Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         popupHost = {},
         topBar = {
             GlassTopAppBar(
                 title = stringResource(R.string.app_name),
                 largeTitle = stringResource(R.string.app_name),
-                progressiveBlur = true,
+                expandable = !isWide,
+                isContentScrolled = !isAtTop,
+                progressiveBlur = localBackdrop != null,
                 backdrop = localBackdrop,
                 scrollBehavior = scrollBehavior,
+                titleAlpha = titleAlpha,
                 centerObstructionStart = LocalTopAppBarCenterObstructionStart.current,
                 contentModifier = Modifier.topBarStartInset(topBarStartInset),
                 actions = {
@@ -193,8 +201,9 @@ fun HomeScreen(
                 ) {
                     calendarPane(
                         Modifier.weight(1.45f)
-                            .overScrollVertical()
+                            .overScrollVertical(onOffsetChanged = onOverscroll)
                             .scrollEndHaptic()
+                            .nestedScroll(scrollBehavior.nestedScrollConnection)
                             .verticalScroll(state.scrollState, overscrollEffect = null)
                             .padding(
                                 top = contentPadding.calculateTopPadding(),
@@ -204,8 +213,9 @@ fun HomeScreen(
                     summaryPane(
                         Modifier.weight(1f)
                             .widthIn(max = SummaryPaneMaxWidth)
-                            .overScrollVertical()
+                            .overScrollVertical(onOffsetChanged = onOverscroll)
                             .scrollEndHaptic()
+                            .nestedScroll(scrollBehavior.nestedScrollConnection)
                             .verticalScroll(state.summaryScrollState, overscrollEffect = null)
                             .padding(
                                 top = contentPadding.calculateTopPadding(),
@@ -217,8 +227,9 @@ fun HomeScreen(
                 Column(
                     Modifier.fillMaxSize()
                         .topBarStartInset(topBarStartInset)
-                        .overScrollVertical()
+                        .overScrollVertical(onOffsetChanged = onOverscroll)
                         .scrollEndHaptic()
+                        .nestedScroll(scrollBehavior.nestedScrollConnection)
                         .verticalScroll(state.scrollState, overscrollEffect = null)
                         .padding(contentPadding),
                 ) {

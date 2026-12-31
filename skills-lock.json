@@ -13,16 +13,11 @@
       "source": "github/awesome-copilot",
       "sourceType": "github"
     },
-    "miuix-ui": {
-      "computedHash": "d65b351626dc38cc493454f572fed61e0f405f6f1bdd8eafb0ae5b37fa8e5034",
-      "skillPath": "SKILL.md",
-      "source": "cyf112233/miuix-agent-skill",
-      "sourceType": "github"
-    },
-    "r8-analyzer": {
-      "computedHash": "7139e6cfb74aca9174eedf11d04b203b6cb908031a3171485ce4ddceb2b73f95",
-      "skillPath": "performance/r8-analyzer/SKILL.md",
-      "source": "android/skills",
+    "miuix": {
+      "commit": "ff8d29ab6252c474e9cb3d8335bc7c1f84c98b9e",
+      "computedHash": "8b7e02342a57e7c302f86960a630c9246ae50bf4522ff9fd1098ee20a904fb7d",
+      "skillPath": "skills/miuix/SKILL.md",
+      "source": "compose-miuix-ui/miuix-skills",
       "sourceType": "github"
     }
   },

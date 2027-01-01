@@ -12,10 +12,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.LayoutDirection
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Back
@@ -31,6 +34,7 @@ internal fun ScanScreen(
 ) {
     val overlayContentColor = colorResource(R.color.scan_overlay_content)
     val coordinateTransformer = remember { MutableCoordinateTransformer() }
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
 
     Box(Modifier.fillMaxSize().onSizeChanged { onPreviewSizeChanged(Size(it.width, it.height)) }) {
         surfaceRequest?.let { request ->
@@ -54,6 +58,7 @@ internal fun ScanScreen(
             MiuixSymbolIcon(
                 symbol = MiuixIcons.Symbol.Back,
                 contentDescription = stringResource(R.string.action_back),
+                modifier = if (isRtl) Modifier.graphicsLayer { scaleX = -1f } else Modifier,
                 tint = overlayContentColor,
             )
         }

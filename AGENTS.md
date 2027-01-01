@@ -11,6 +11,10 @@
 - 两种独立组件：**本周排班 4×1**、**排班月历 4×4**；使用当前启用方案的默认班组，周起始日、节假日/农历与明暗主题沿用应用设置。
 - `PlanRepository.update` 保存后通知刷新；普通午夜闹钟、系统时间/时区广播和每 30 分钟桌面周期更新负责日期刷新。绘制在 `goAsync` 后台协程完成，单次更新位图总量约束为 2MB。
 
+### Miuix 图标规范与特例
+- 常规场景遵循 Miuix 图标规范：底部导航栏 / 侧边导航栏目标使用实心符号（`MiuixIcons.Symbol.*Fill`），顶栏、操作按钮、设置项与列表行使用线性符号（`MiuixIcons.Symbol.*`）。
+- **特例**：Miuix 主页状态卡片（`HomeScreen.kt` 的 `RosterStatusCard`）背景大图标固定使用 Material 图标（`Icons.Rounded.CheckCircleOutline` / `Icons.Rounded.ErrorOutline`），不要替换为 Miuix Symbol 或 Lucide 图标。
+
 ## 构建与测试命令
 
 Kotlin 源码和 Gradle Kotlin 脚本统一使用 ktfmt 的 KotlinLang 风格（4 空格缩进），版本由 `gradle/libs.versions.toml` 管理。

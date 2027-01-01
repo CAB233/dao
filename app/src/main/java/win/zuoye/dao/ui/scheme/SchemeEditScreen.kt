@@ -62,15 +62,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.composables.icons.lucide.GripVertical
-import com.composables.icons.lucide.Lucide
 import kotlinx.collections.immutable.ImmutableList
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.NumberPicker
 import top.yukonga.miuix.kmp.basic.Scaffold
@@ -90,6 +87,7 @@ import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Add
 import top.yukonga.miuix.kmp.icon.symbol.Close
+import top.yukonga.miuix.kmp.icon.symbol.DrawerListHandle
 import top.yukonga.miuix.kmp.icon.symbol.Ok
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.squircle.rememberSquircleShape
@@ -760,8 +758,8 @@ private fun GroupSettingsTab(
                             startAction =
                                 if (canReorder) {
                                     {
-                                        Icon(
-                                            imageVector = Lucide.GripVertical,
+                                        MiuixSymbolIcon(
+                                            symbol = MiuixIcons.Symbol.DrawerListHandle,
                                             contentDescription = null,
                                             modifier = Modifier.padding(end = 6.dp).size(20.dp),
                                             tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,

@@ -1,8 +1,8 @@
 {
   "skills": {
     "coui-kit": {
-      "commit": "dc7485a9826e9e999acf2a33bb1a193033115940",
-      "computedHash": "8d730d232d694c91a30c9e4ed2032406cda317f083600d39eea54a814c3d7657",
+      "commit": "575e1a2d637ac2fb270b5436d107ddb8a157e5c8",
+      "computedHash": "4b5200a3d0ac0bdb882c327019104c099863cc83f83dffe055f9cf2ad51c6d26",
       "skillPath": "skills/coui-kit/SKILL.md",
       "source": "ItosEO/COUI-Kit",
       "sourceType": "github"

@@ -7,10 +7,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -77,7 +79,8 @@ internal fun CouiSettingsScreen(
 ) {
     val options = rememberSettingsOptions(doc)
     val colors = CouiPageDefaults.themeColors()
-    val scrollBehavior = CouiTopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val listState = rememberLazyListState()
+    val scrollBehavior = CouiTopAppBarDefaults.exitUntilCollapsedScrollBehavior(listState)
     val density = LocalDensity.current
     val overscrollEffect = rememberCouiOverscrollEffect()
     val bottomBarPadding = LocalCouiBottomBarPadding.current
@@ -87,7 +90,10 @@ internal fun CouiSettingsScreen(
     val updateSectionTitle = stringResource(R.string.settings_section_update)
 
     Scaffold(
-        modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier =
+            Modifier.fillMaxSize()
+                .clipToBounds()
+                .nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = colors.background,
         topBar = {
             LargeTopAppBar(
@@ -108,6 +114,7 @@ internal fun CouiSettingsScreen(
                         .fillMaxSize()
                         .align(Alignment.TopCenter)
                         .consumeWindowInsets(insets),
+                state = listState,
                 contentPadding = contentPadding,
                 overscrollEffect = overscrollEffect,
             ) {

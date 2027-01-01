@@ -34,6 +34,7 @@ import com.composables.icons.lucide.ScanQrCode
 import com.itos.coui.button.Button
 import com.itos.coui.button.CouiButtonStyle
 import com.itos.coui.effect.couiButtonFeedback
+import com.itos.coui.icon.Icon as CouiIcon
 import com.itos.coui.layout.CouiPageDefaults
 import com.itos.coui.layout.Divider
 import com.itos.coui.layout.Group
@@ -47,7 +48,6 @@ import com.itos.coui.text.Text
 import com.itos.coui.theme.CouiTheme
 import com.itos.coui.topappbar.TopAppBar
 import win.zuoye.dao.R
-import win.zuoye.dao.ui.coui.CouiIcon
 import win.zuoye.dao.ui.coui.CouiTopBarTitle
 import win.zuoye.dao.ui.coui.couiGroupPosition
 import win.zuoye.dao.ui.coui.couiIconDividerIndent
@@ -92,7 +92,6 @@ internal fun CouiOnboardingScreen(
                         Button(
                             modifier = Modifier.weight(1f),
                             onClick = onSkip,
-                            backdrop = null,
                             style = CouiButtonStyle.Secondary,
                         ) {
                             Text(
@@ -109,7 +108,6 @@ internal fun CouiOnboardingScreen(
                         modifier = Modifier.weight(1f),
                         onClick = onNext,
                         enabled = selected != null,
-                        backdrop = null,
                         style = CouiButtonStyle.Primary,
                     ) {
                         Text(

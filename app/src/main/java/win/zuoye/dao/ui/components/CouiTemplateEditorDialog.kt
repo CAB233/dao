@@ -51,6 +51,7 @@ import com.itos.coui.dialog.CouiDialogAction
 import com.itos.coui.dialog.CouiDialogDefaults
 import com.itos.coui.dialog.Dialog
 import com.itos.coui.effect.couiButtonFeedback
+import com.itos.coui.icon.Icon as CouiIcon
 import com.itos.coui.layout.CouiPageDefaults
 import com.itos.coui.layout.Divider
 import com.itos.coui.layout.Group
@@ -75,7 +76,6 @@ import win.zuoye.dao.ui.DarkInk
 import win.zuoye.dao.ui.ShiftPalette
 import win.zuoye.dao.ui.coui.CouiAffectedSchemesGroup
 import win.zuoye.dao.ui.coui.CouiGroupPosition
-import win.zuoye.dao.ui.coui.CouiIcon
 import win.zuoye.dao.ui.coui.CouiNavigationItemRow
 import win.zuoye.dao.ui.coui.CouiSwitchItem
 import win.zuoye.dao.ui.coui.couiDialogPlacement

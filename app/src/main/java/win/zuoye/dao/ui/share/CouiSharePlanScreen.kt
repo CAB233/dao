@@ -31,6 +31,7 @@ import com.composables.icons.lucide.Copy
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Share2
 import com.itos.coui.effect.couiButtonFeedback
+import com.itos.coui.icon.Icon as CouiIcon
 import com.itos.coui.icons.CouiIcons
 import com.itos.coui.layout.CouiPageDefaults
 import com.itos.coui.layout.Divider
@@ -46,7 +47,6 @@ import com.itos.coui.theme.CouiTheme
 import com.itos.coui.topappbar.TopAppBar
 import win.zuoye.dao.R
 import win.zuoye.dao.ui.coui.CouiGroupPosition
-import win.zuoye.dao.ui.coui.CouiIcon
 import win.zuoye.dao.ui.coui.CouiLeadingIcon
 import win.zuoye.dao.ui.coui.CouiNavigationItemRow
 import win.zuoye.dao.ui.coui.CouiTopBarIconButton

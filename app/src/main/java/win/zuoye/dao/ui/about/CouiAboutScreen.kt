@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -28,6 +29,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.itos.coui.icon.Icon as CouiIcon
 import com.itos.coui.icons.CouiIcons
 import com.itos.coui.layout.CouiPageDefaults
 import com.itos.coui.layout.Divider
@@ -42,7 +44,6 @@ import com.itos.coui.topappbar.TopAppBar
 import com.mikepenz.aboutlibraries.entity.Library
 import win.zuoye.dao.R
 import win.zuoye.dao.ui.coui.CouiGroupPosition
-import win.zuoye.dao.ui.coui.CouiIcon
 import win.zuoye.dao.ui.coui.CouiNavigationItemRow
 import win.zuoye.dao.ui.coui.CouiTopBarIconButton
 import win.zuoye.dao.ui.coui.CouiTopBarTitle
@@ -190,7 +191,8 @@ private fun CouiAboutHero(
 internal fun CouiOpenSourceLicensesScreen(onBack: () -> Unit) {
     val libraries = rememberOpenSourceLibraries()
     val colors = CouiPageDefaults.themeColors()
-    val scrollBehavior = CouiTopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val listState = rememberLazyListState()
+    val scrollBehavior = CouiTopAppBarDefaults.exitUntilCollapsedScrollBehavior(listState)
     val density = LocalDensity.current
     val overscrollEffect = rememberCouiOverscrollEffect()
 
@@ -224,6 +226,7 @@ internal fun CouiOpenSourceLicensesScreen(onBack: () -> Unit) {
                         .fillMaxSize()
                         .align(Alignment.TopCenter)
                         .consumeWindowInsets(insets),
+                state = listState,
                 contentPadding = contentPadding,
                 overscrollEffect = overscrollEffect,
             ) {

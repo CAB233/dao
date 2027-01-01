@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
@@ -40,6 +41,7 @@ import com.itos.coui.checkbox.Checkbox
 import com.itos.coui.dialog.CouiDialogAction
 import com.itos.coui.dialog.Dialog
 import com.itos.coui.effect.couiButtonFeedback
+import com.itos.coui.icon.Icon as CouiIcon
 import com.itos.coui.icons.CouiIcons
 import com.itos.coui.layout.CouiPageDefaults
 import com.itos.coui.layout.Group
@@ -59,7 +61,6 @@ import win.zuoye.dao.data.Scheme
 import win.zuoye.dao.data.defaultGroup
 import win.zuoye.dao.ui.coui.CouiConfirmDialog
 import win.zuoye.dao.ui.coui.CouiCornerFab
-import win.zuoye.dao.ui.coui.CouiIcon
 import win.zuoye.dao.ui.coui.CouiTopBarIconButton
 import win.zuoye.dao.ui.coui.CouiTopBarTitle
 import win.zuoye.dao.ui.coui.LocalCouiBottomBarHostsRightAction
@@ -98,6 +99,7 @@ internal fun CouiPlanEditScreen(
     Scaffold(
         modifier =
             Modifier.fillMaxSize()
+                .clipToBounds()
                 .then(
                     if (!controller.selecting) {
                         Modifier.nestedScroll(scrollBehavior.nestedScrollConnection)
@@ -276,7 +278,6 @@ internal fun CouiPlanEditScreen(
                     CouiDialogAction(
                         text = stringResource(R.string.action_cancel),
                         onClick = { controller.showAddMenu = false },
-                        style = CouiButtonStyle.Primary,
                     ),
                 ),
             ),

@@ -29,6 +29,7 @@ import com.itos.coui.dialog.CouiDialogDefaults
 import com.itos.coui.dialog.CouiSingleChoiceItem
 import com.itos.coui.dialog.SingleChoiceDialog
 import com.itos.coui.effect.couiButtonFeedback
+import com.itos.coui.icon.Icon as CouiIcon
 import com.itos.coui.icons.CouiIcons
 import com.itos.coui.layout.CouiPageDefaults
 import com.itos.coui.layout.Divider
@@ -46,7 +47,6 @@ import win.zuoye.dao.ui.components.rememberRetainedWhileHidden
 import win.zuoye.dao.ui.coui.CouiAffectedSchemesGroup
 import win.zuoye.dao.ui.coui.CouiConfirmDialog
 import win.zuoye.dao.ui.coui.CouiGroupPosition
-import win.zuoye.dao.ui.coui.CouiIcon
 import win.zuoye.dao.ui.coui.couiDialogPlacement
 import win.zuoye.dao.ui.coui.couiGroupPosition
 import win.zuoye.dao.ui.coui.couiIconDividerIndent

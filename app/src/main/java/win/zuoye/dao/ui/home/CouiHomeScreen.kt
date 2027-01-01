@@ -32,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.takeOrElse
@@ -51,6 +52,7 @@ import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Share2
 import com.itos.coui.effect.couiButtonFeedback
 import com.itos.coui.floatingactionbutton.CouiFabDefaults
+import com.itos.coui.icon.Icon as CouiIcon
 import com.itos.coui.layout.CouiPageDefaults
 import com.itos.coui.layout.Group
 import com.itos.coui.layout.Scaffold
@@ -77,7 +79,6 @@ import win.zuoye.dao.domain.Roster
 import win.zuoye.dao.ui.ShiftPalette
 import win.zuoye.dao.ui.components.localizedTimeRangeText
 import win.zuoye.dao.ui.coui.CouiCornerFab
-import win.zuoye.dao.ui.coui.CouiIcon
 import win.zuoye.dao.ui.coui.CouiTopBarIconButton
 import win.zuoye.dao.ui.coui.CouiTopBarTitle
 import win.zuoye.dao.ui.coui.LocalCouiBottomBarHostsRightAction
@@ -111,7 +112,10 @@ internal fun CouiHomeScreen(
     )
 
     Scaffold(
-        modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier =
+            Modifier.fillMaxSize()
+                .clipToBounds()
+                .nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = pageColors.background,
         topBar = {
             LargeTopAppBar(

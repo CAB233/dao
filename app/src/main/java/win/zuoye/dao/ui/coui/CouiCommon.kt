@@ -1,7 +1,6 @@
 package win.zuoye.dao.ui.coui
 
 import android.os.Build
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -38,14 +37,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -63,6 +59,7 @@ import com.itos.coui.effect.couiButtonFeedback
 import com.itos.coui.effect.couiFabFeedback
 import com.itos.coui.floatingactionbutton.CouiFabDefaults
 import com.itos.coui.floatingactionbutton.Fab
+import com.itos.coui.icon.Icon as CouiIcon
 import com.itos.coui.icons.CouiIcons
 import com.itos.coui.input.CouiHapticFeedback
 import com.itos.coui.input.performCouiHapticFeedback
@@ -98,22 +95,6 @@ fun couiErrorColor(dark: Boolean): Color = if (dark) Color(0xFFFF5A5F) else Colo
 /** 带前导图标的 Group 行分隔线起始缩进（与标题文字左缘对齐）。 */
 val couiIconDividerIndent: Dp
     get() = CouiPageDefaults.rowPadding + CouiPageDefaults.iconSize + CouiPageDefaults.iconSpacing
-
-/** COUI 矢量图标渲染器，默认跟随 `LocalCouiContentColor`；传 `Color.Unspecified` 保留原色。 */
-@Composable
-fun CouiIcon(
-    imageVector: ImageVector,
-    contentDescription: String?,
-    modifier: Modifier = Modifier,
-    tint: Color = LocalCouiContentColor.current.takeOrElse { CouiTheme.colorScheme.onSurface },
-) {
-    Image(
-        painter = rememberVectorPainter(imageVector),
-        contentDescription = contentDescription,
-        modifier = modifier,
-        colorFilter = if (tint != Color.Unspecified) ColorFilter.tint(tint) else null,
-    )
-}
 
 @Composable
 fun CouiLeadingIcon(
@@ -281,7 +262,7 @@ fun rememberCouiDialogMaterial(): CouiDialogMaterialState {
 /** 宽屏窗口（>= 600dp，与 COUI 侧栏断点一致）使用居中弹窗，紧凑屏沿用底部弹窗。 */
 @Composable
 fun couiDialogPlacement(): CouiDialogPlacement =
-    if (LocalConfiguration.current.screenWidthDp.dp >= WideScreenBreakpoint) {
+    if (LocalWindowInfo.current.containerDpSize.width >= WideScreenBreakpoint) {
         CouiDialogPlacement.Center
     } else {
         CouiDialogPlacement.Bottom

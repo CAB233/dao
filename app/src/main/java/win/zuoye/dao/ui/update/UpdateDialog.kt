@@ -13,6 +13,7 @@ import top.yukonga.miuix.kmp.glass.GlassDialog
 import win.zuoye.dao.R
 import win.zuoye.dao.data.UiStyle
 import win.zuoye.dao.ui.components.DialogActions
+import win.zuoye.dao.ui.components.rememberRetainedWhileHidden
 import win.zuoye.dao.ui.coui.CouiConfirmDialog
 import win.zuoye.dao.ui.theme.LocalPageBackdrop
 import win.zuoye.dao.ui.theme.LocalUiStyle
@@ -37,18 +38,20 @@ fun UpdateDialog(
         )
         return
     }
+    val displayUpdate = rememberRetainedWhileHidden(show && update != null, update)
     GlassDialog(
         backdrop = LocalPageBackdrop.current,
-        show = show,
+        show = show && update != null,
         title = stringResource(R.string.update_available_title),
         onDismissRequest = onDismiss,
     ) {
         Column(Modifier.fillMaxWidth()) {
-            if (update != null) {
-                Text(stringResource(R.string.update_available_message, update.versionName))
+            if (displayUpdate != null) {
+                Text(stringResource(R.string.update_available_message, displayUpdate.versionName))
                 Spacer(Modifier.height(16.dp))
                 DialogActions(
                     confirmText = stringResource(R.string.action_update),
+                    active = show && update != null,
                     onDismiss = onDismiss,
                     onConfirm = onUpdate,
                 )
@@ -83,6 +86,7 @@ fun UpdateInstallDialog(
     ) {
         DialogActions(
             confirmText = stringResource(R.string.update_install_confirm_title),
+            active = show,
             onDismiss = onDismiss,
             onConfirm = onInstall,
         )

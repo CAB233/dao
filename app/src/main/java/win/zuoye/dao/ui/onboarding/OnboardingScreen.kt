@@ -48,6 +48,7 @@ import win.zuoye.dao.ui.scheme.SchemeEditScreen
 import win.zuoye.dao.ui.scheme.createDefaultScheme
 import win.zuoye.dao.ui.theme.LocalUiStyle
 import win.zuoye.dao.ui.theme.optionalLayerBackdrop
+import win.zuoye.dao.ui.theme.rememberOverscrollTopBarSync
 import win.zuoye.dao.ui.theme.rememberPageLayerBackdrop
 
 internal enum class CreateMethod(val titleRes: Int, val summaryRes: Int) {
@@ -112,7 +113,9 @@ fun OnboardingScreen(
         return
     }
 
+    val scrollState = rememberScrollState()
     val scrollBehavior = MiuixScrollBehavior()
+    val onOverscroll = rememberOverscrollTopBarSync(scrollBehavior)
     val localBackdrop = rememberPageLayerBackdrop()
 
     Scaffold(
@@ -120,7 +123,8 @@ fun OnboardingScreen(
         topBar = {
             GlassTopAppBar(
                 title = stringResource(R.string.onboarding_title),
-                progressiveBlur = true,
+                isContentScrolled = scrollState.value > 0,
+                progressiveBlur = localBackdrop != null,
                 backdrop = localBackdrop,
                 scrollBehavior = scrollBehavior,
             )
@@ -160,9 +164,9 @@ fun OnboardingScreen(
             Column(
                 Modifier.fillMaxSize()
                     .consumeWindowInsets(padding)
-                    .overScrollVertical()
+                    .overScrollVertical(onOffsetChanged = onOverscroll)
                     .nestedScroll(scrollBehavior.nestedScrollConnection)
-                    .verticalScroll(rememberScrollState(), overscrollEffect = null)
+                    .verticalScroll(scrollState, overscrollEffect = null)
                     .padding(padding)
                     .imePadding(),
             ) {

@@ -1,7 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <bool name="is_light_theme">true</bool>
 
-    <style name="Theme.Dao" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="Base.Theme.Dao" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/splash_background</item>
+        <item name="android:colorBackground">@color/splash_background</item>
+        <item name="android:colorPrimary">@color/splash_background</item>
+        <item name="android:colorPrimaryDark">@color/splash_background</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+
+    <style name="Theme.Dao" parent="Base.Theme.Dao" />
 
     <!--
       Android 12+ 标准启动图（低版本由 core-splashscreen 提供同样效果）。

@@ -25,6 +25,9 @@
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/Theme.Dao">
+        <meta-data
+            android:name="android.vivo_nightmode_support"
+            android:value="false" />
         <activity
             android:name=".MainActivity"
             android:exported="true"

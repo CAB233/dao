@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -27,9 +26,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.stringResource
@@ -37,18 +39,17 @@ import androidx.compose.ui.unit.dp
 import java.util.Locale
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.ColorPalette
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.NumberPicker
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.glass.GlassCard
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassTextField
-import top.yukonga.miuix.kmp.glass.GlassTextFieldDefaults
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.overScrollVertical
 import win.zuoye.dao.R
 import win.zuoye.dao.data.ShiftTemplate
 import win.zuoye.dao.data.UiStyle
@@ -89,31 +90,32 @@ internal fun TemplateEditorDialog(
         return
     }
     val defaultRestName = stringResource(R.string.shift_rest)
-    val surfaceContainer = MiuixTheme.colorScheme.surfaceContainer
     val displayIsEdit = rememberRetainedWhileHidden(show, existing != null)
     val displayAffectedOtherSchemes = rememberRetainedWhileHidden(show, affectedOtherSchemes)
+    val nameFocusRequester = remember { FocusRequester() }
 
     val nameState = rememberTextFieldState(initialText = existing?.name ?: "")
     var startMinute by
-        remember(existing) {
+        rememberSaveable(existing?.id) {
             mutableIntStateOf(existing?.startMinute ?: DEFAULT_SHIFT_START_MINUTE)
         }
     var endMinute by
-        remember(existing) {
+        rememberSaveable(existing?.id) {
             mutableIntStateOf(existing?.endMinute ?: DEFAULT_SHIFT_END_MINUTE)
         }
     var color by
-        remember(existing) {
+        rememberSaveable(existing?.id) {
             mutableIntStateOf(existing?.colorArgb ?: ShiftPalette.pickUnusedColor(usedColors))
         }
-    var isRest by remember(existing) { mutableStateOf(existing?.isRest == true) }
-    var editingEnd by remember(existing) { mutableStateOf(false) }
-    var showTimeDialog by remember(existing) { mutableStateOf(false) }
-    var showColorDialog by remember(existing) { mutableStateOf(false) }
+    var isRest by rememberSaveable(existing?.id) { mutableStateOf(existing?.isRest == true) }
+    var editingEnd by rememberSaveable(existing?.id) { mutableStateOf(false) }
+    var showTimeDialog by rememberSaveable(existing?.id) { mutableStateOf(false) }
+    var showColorDialog by rememberSaveable(existing?.id) { mutableStateOf(false) }
+    var wasShown by rememberSaveable { mutableStateOf(false) }
 
-    // 常驻组合以保留退出动画；每次打开时按现有值或默认新建态重置草稿
-    LaunchedEffect(show, existing) {
-        if (show) {
+    // 常驻组合以保留退出动画；仅在从关闭重新打开时按现有值或默认新建态重置草稿（配置变更重建不覆盖草稿）
+    LaunchedEffect(show, existing?.id) {
+        if (show && !wasShown) {
             nameState.setTextAndPlaceCursorAtEnd(existing?.name ?: "")
             startMinute = existing?.startMinute ?: DEFAULT_SHIFT_START_MINUTE
             endMinute = existing?.endMinute ?: DEFAULT_SHIFT_END_MINUTE
@@ -122,6 +124,10 @@ internal fun TemplateEditorDialog(
             editingEnd = false
             showTimeDialog = false
             showColorDialog = false
+        }
+        wasShown = show
+        if (show) {
+            nameFocusRequester.requestFocusSafely()
         }
     }
 
@@ -144,8 +150,12 @@ internal fun TemplateEditorDialog(
         summary = summary,
         onDismissRequest = onDismiss,
     ) {
-        Column(Modifier.heightIn(max = 500.dp).imePadding()) {
-            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+        Column(Modifier.heightIn(max = 500.dp)) {
+            Column(
+                Modifier.weight(1f, fill = false)
+                    .overScrollVertical()
+                    .verticalScroll(rememberScrollState(), overscrollEffect = null),
+            ) {
                 if (showAffectedSchemes) {
                     AffectedSchemesCard(
                         schemeNames = displayAffectedOtherSchemes,
@@ -156,33 +166,28 @@ internal fun TemplateEditorDialog(
                 }
                 GlassTextField(
                     state = nameState,
+                    readOnly = !show,
                     label = stringResource(R.string.shift_name),
                     lineLimits = TextFieldLineLimits.SingleLine,
-                    colors =
-                        GlassTextFieldDefaults.textFieldColors(backgroundColor = surfaceContainer),
                     trailingIcon = {
-                        IconButton(onClick = { showColorDialog = true }) {
+                        IconButton(
+                            onClick = { if (show) showColorDialog = true },
+                            enabled = show,
+                        ) {
                             Box(
                                 Modifier.size(24.dp)
                                     .background(ShiftPalette.color(color), CircleShape),
                             )
                         }
                     },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().focusRequester(nameFocusRequester),
                 )
                 Spacer(Modifier.height(12.dp))
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors =
-                        CardDefaults.defaultColors(
-                            color = surfaceContainer,
-                            contentColor = MiuixTheme.colorScheme.onSurface,
-                        ),
-                ) {
+                GlassCard(modifier = Modifier.fillMaxWidth()) {
                     SwitchPreference(
                         title = stringResource(R.string.shift_rest),
                         checked = isRest,
-                        onCheckedChange = { isRest = it },
+                        onCheckedChange = { if (show) isRest = it },
                     )
                     AnimatedVisibility(
                         visible = !isRest,
@@ -193,7 +198,7 @@ internal fun TemplateEditorDialog(
                             TemplateTimeRow(
                                 title = stringResource(R.string.shift_start_time),
                                 time = ShiftTemplate.format(startMinute),
-                                enabled = !isRest,
+                                enabled = show && !isRest,
                                 holdDown = showTimeDialog && !editingEnd,
                                 onClick = {
                                     editingEnd = false
@@ -203,7 +208,7 @@ internal fun TemplateEditorDialog(
                             TemplateTimeRow(
                                 title = stringResource(R.string.shift_end_time),
                                 time = formatShiftEndTime(startMinute, endMinute),
-                                enabled = !isRest,
+                                enabled = show && !isRest,
                                 holdDown = showTimeDialog && editingEnd,
                                 onClick = {
                                     editingEnd = true
@@ -217,6 +222,7 @@ internal fun TemplateEditorDialog(
             Spacer(Modifier.height(16.dp))
             DialogActions(
                 confirmText = stringResource(R.string.action_save),
+                active = show,
                 enabled = isRest || nameText.isNotBlank(),
                 onDismiss = onDismiss,
                 onConfirm = {
@@ -307,8 +313,12 @@ private fun ShiftTimeDialog(
     onDismiss: () -> Unit,
     onConfirm: (Int) -> Unit,
 ) {
-    var draft by remember(currentMinute) { mutableIntStateOf(currentMinute) }
-    LaunchedEffect(show, currentMinute) { if (show) draft = currentMinute }
+    var draft by rememberSaveable(currentMinute) { mutableIntStateOf(currentMinute) }
+    var wasShown by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(show, currentMinute) {
+        if (show && !wasShown) draft = currentMinute
+        wasShown = show
+    }
     GlassDialog(
         show = show,
         backdrop = LocalPageBackdrop.current,
@@ -325,6 +335,7 @@ private fun ShiftTimeDialog(
             Spacer(Modifier.height(16.dp))
             DialogActions(
                 confirmText = stringResource(R.string.action_confirm),
+                active = show,
                 onDismiss = onDismiss,
                 onConfirm = { onConfirm(draft) },
             )
@@ -339,8 +350,12 @@ private fun ColorDialog(
     onDismiss: () -> Unit,
     onConfirm: (Int) -> Unit,
 ) {
-    var draft by remember(current) { mutableStateOf(Color(current)) }
-    LaunchedEffect(show, current) { if (show) draft = Color(current) }
+    var draftArgb by rememberSaveable(current) { mutableIntStateOf(current) }
+    var wasShown by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(show, current) {
+        if (show && !wasShown) draftArgb = current
+        wasShown = show
+    }
     GlassDialog(
         show = show,
         backdrop = LocalPageBackdrop.current,
@@ -348,19 +363,24 @@ private fun ColorDialog(
         onDismissRequest = onDismiss,
     ) {
         Column(Modifier.heightIn(max = 500.dp)) {
-            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+            Column(
+                Modifier.weight(1f, fill = false)
+                    .overScrollVertical()
+                    .verticalScroll(rememberScrollState(), overscrollEffect = null),
+            ) {
                 ColorPalette(
-                    color = draft,
-                    onColorChanged = { draft = it },
+                    color = Color(draftArgb),
+                    onColorChanged = { draftArgb = it.toArgb() },
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
             Spacer(Modifier.height(16.dp))
             DialogActions(
                 confirmText = stringResource(R.string.action_confirm),
+                active = show,
                 onDismiss = onDismiss,
                 // 班次色画在日历浅底上，收成不透明避免与底色混合失真
-                onConfirm = { onConfirm(draft.copy(alpha = 1f).toArgb()) },
+                onConfirm = { onConfirm(Color(draftArgb).copy(alpha = 1f).toArgb()) },
             )
         }
     }

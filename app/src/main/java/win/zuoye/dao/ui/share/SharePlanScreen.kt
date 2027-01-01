@@ -15,9 +15,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
@@ -40,10 +41,7 @@ import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Back
 import top.yukonga.miuix.kmp.preference.RadioButtonLocation
 import top.yukonga.miuix.kmp.preference.RadioButtonPreference
 import top.yukonga.miuix.kmp.squircle.squircleSurface
@@ -60,9 +58,10 @@ import win.zuoye.dao.share.ShareUtils
 import win.zuoye.dao.share.encodeQrCode
 import win.zuoye.dao.share.findComponentActivity
 import win.zuoye.dao.ui.theme.ContentMaxWidth
+import win.zuoye.dao.ui.theme.GlassBackButton
 import win.zuoye.dao.ui.theme.LocalUiStyle
-import win.zuoye.dao.ui.theme.MiuixSymbolIcon
 import win.zuoye.dao.ui.theme.optionalLayerBackdrop
+import win.zuoye.dao.ui.theme.rememberOverscrollTopBarSync
 import win.zuoye.dao.ui.theme.rememberPageLayerBackdrop
 
 private val ShareCardModifier =
@@ -172,36 +171,37 @@ fun SharePlanScreen(
         return
     }
 
+    val listState = rememberLazyListState()
     val scrollBehavior = MiuixScrollBehavior()
+    val onOverscroll = rememberOverscrollTopBarSync(scrollBehavior)
     val localBackdrop = rememberPageLayerBackdrop()
     Scaffold(
         popupHost = {},
         topBar = {
             GlassTopAppBar(
                 title = stringResource(R.string.share_title),
-                progressiveBlur = true,
+                isContentScrolled = listState.canScrollBackward,
+                progressiveBlur = localBackdrop != null,
                 backdrop = localBackdrop,
                 scrollBehavior = scrollBehavior,
                 navigationIcon = {
-                    GlassIconButton(onClick = onBack) {
-                        MiuixSymbolIcon(
-                            MiuixIcons.Symbol.Back,
-                            contentDescription = stringResource(R.string.action_back),
-                            modifier = Modifier.size(28.dp),
-                        )
-                    }
+                    GlassBackButton(
+                        contentDescription = stringResource(R.string.action_back),
+                        onClick = onBack,
+                    )
                 },
             )
         },
     ) { padding ->
         Box(Modifier.fillMaxSize().optionalLayerBackdrop(localBackdrop)) {
             LazyColumn(
+                state = listState,
                 modifier =
                     Modifier.widthIn(max = ContentMaxWidth)
                         .fillMaxSize()
                         .align(Alignment.TopCenter)
                         .consumeWindowInsets(padding)
-                        .overScrollVertical()
+                        .overScrollVertical(onOffsetChanged = onOverscroll)
                         .scrollEndHaptic()
                         .nestedScroll(scrollBehavior.nestedScrollConnection),
                 contentPadding = padding,
@@ -221,20 +221,22 @@ fun SharePlanScreen(
                     item { SmallTitle(text = stringResource(R.string.share_select_plan)) }
                     item {
                         Card(ShareCardModifier) {
-                            state.sortedSchemes.forEach { scheme ->
-                                val selected = scheme.id == state.selectedScheme?.id
-                                RadioButtonPreference(
-                                    title = scheme.name,
-                                    summary =
-                                        pluralStringResource(
-                                            R.plurals.cycle_summary,
-                                            scheme.cycleDays,
-                                            scheme.cycleDays,
-                                        ),
-                                    selected = selected,
-                                    onClick = { selectedSchemeId = scheme.id },
-                                    radioButtonLocation = RadioButtonLocation.End,
-                                )
+                            Column(Modifier.selectableGroup()) {
+                                state.sortedSchemes.forEach { scheme ->
+                                    val selected = scheme.id == state.selectedScheme?.id
+                                    RadioButtonPreference(
+                                        title = scheme.name,
+                                        summary =
+                                            pluralStringResource(
+                                                R.plurals.cycle_summary,
+                                                scheme.cycleDays,
+                                                scheme.cycleDays,
+                                            ),
+                                        selected = selected,
+                                        onClick = { selectedSchemeId = scheme.id },
+                                        radioButtonLocation = RadioButtonLocation.End,
+                                    )
+                                }
                             }
                         }
                     }

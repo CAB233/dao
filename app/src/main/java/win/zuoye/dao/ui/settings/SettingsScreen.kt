@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
@@ -30,16 +31,16 @@ import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.AppUpdate
+import top.yukonga.miuix.kmp.icon.symbol.CheckCircleFill
 import top.yukonga.miuix.kmp.icon.symbol.CloudFill
 import top.yukonga.miuix.kmp.icon.symbol.Date
-import top.yukonga.miuix.kmp.icon.symbol.DisplayBrightness
 import top.yukonga.miuix.kmp.icon.symbol.Download
-import top.yukonga.miuix.kmp.icon.symbol.Info
-import top.yukonga.miuix.kmp.icon.symbol.Install
-import top.yukonga.miuix.kmp.icon.symbol.Refresh
-import top.yukonga.miuix.kmp.icon.symbol.SystemUpdate
+import top.yukonga.miuix.kmp.icon.symbol.InfoFill
+import top.yukonga.miuix.kmp.icon.symbol.ResetFill
+import top.yukonga.miuix.kmp.icon.symbol.SunFill
 import top.yukonga.miuix.kmp.icon.symbol.Theme
-import top.yukonga.miuix.kmp.icon.symbol.Update
+import top.yukonga.miuix.kmp.icon.symbol.UpdateFill
 import top.yukonga.miuix.kmp.icon.symbol.Weeks
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
@@ -56,6 +57,8 @@ import win.zuoye.dao.data.UpdateChannel
 import win.zuoye.dao.ui.about.appVersionName
 import win.zuoye.dao.ui.theme.ContentMaxWidth
 import win.zuoye.dao.ui.theme.LocalMainBottomBarPadding
+import win.zuoye.dao.ui.theme.LocalMainTopBarTitleAlpha
+import win.zuoye.dao.ui.theme.LocalMainWideScreen
 import win.zuoye.dao.ui.theme.LocalPageBackdrop
 import win.zuoye.dao.ui.theme.LocalTopAppBarCenterObstructionStart
 import win.zuoye.dao.ui.theme.LocalTopBarStartInset
@@ -64,6 +67,7 @@ import win.zuoye.dao.ui.theme.MiuixSymbolIcon
 import win.zuoye.dao.ui.theme.isCouiSupported
 import win.zuoye.dao.ui.theme.optionalLayerBackdrop
 import win.zuoye.dao.ui.theme.plusBottom
+import win.zuoye.dao.ui.theme.rememberOverscrollTopBarSync
 import win.zuoye.dao.ui.theme.rememberPageLayerBackdrop
 import win.zuoye.dao.ui.theme.topBarStartInset
 import win.zuoye.dao.update.UpdateDownloadState
@@ -172,9 +176,13 @@ fun SettingsScreen(
     }
 
     val options = rememberSettingsOptions(doc)
+    val listState = rememberLazyListState()
     val scrollBehavior = MiuixScrollBehavior()
+    val onOverscroll = rememberOverscrollTopBarSync(scrollBehavior)
     val localBackdrop = rememberPageLayerBackdrop()
     val pageBackdrop = LocalPageBackdrop.current
+    val isWide = LocalMainWideScreen.current
+    val titleAlpha = LocalMainTopBarTitleAlpha.current
     val topBarStartInset = LocalTopBarStartInset.current
     val bottomBarPadding = LocalMainBottomBarPadding.current
 
@@ -183,9 +191,12 @@ fun SettingsScreen(
         topBar = {
             GlassTopAppBar(
                 title = stringResource(R.string.nav_settings),
-                progressiveBlur = true,
+                expandable = !isWide,
+                isContentScrolled = listState.canScrollBackward,
+                progressiveBlur = localBackdrop != null,
                 backdrop = localBackdrop,
                 scrollBehavior = scrollBehavior,
+                titleAlpha = titleAlpha,
                 centerObstructionStart = LocalTopAppBarCenterObstructionStart.current,
                 contentModifier = Modifier.topBarStartInset(topBarStartInset),
             )
@@ -193,13 +204,14 @@ fun SettingsScreen(
     ) { padding ->
         Box(Modifier.fillMaxSize().optionalLayerBackdrop(localBackdrop)) {
             LazyColumn(
+                state = listState,
                 modifier =
                     Modifier.topBarStartInset(topBarStartInset)
                         .widthIn(max = ContentMaxWidth)
                         .fillMaxSize()
                         .align(Alignment.TopCenter)
                         .consumeWindowInsets(padding)
-                        .overScrollVertical()
+                        .overScrollVertical(onOffsetChanged = onOverscroll)
                         .scrollEndHaptic()
                         .nestedScroll(scrollBehavior.nestedScrollConnection),
                 contentPadding = padding.plusBottom(bottomBarPadding),
@@ -214,7 +226,7 @@ fun SettingsScreen(
                             title = stringResource(R.string.settings_theme_mode),
                             summary = stringResource(R.string.settings_theme_mode_summary),
                             backdrop = pageBackdrop,
-                            startAction = { SettingsIcon(MiuixIcons.Symbol.DisplayBrightness) },
+                            startAction = { SettingsIcon(MiuixIcons.Symbol.SunFill) },
                             items = options.themeModeOptions,
                             selectedIndex = options.selectedThemeModeIndex,
                             onSelectedIndexChange = { index ->
@@ -284,7 +296,9 @@ fun SettingsScreen(
                                                 R.string.update_notification_complete_title,
                                             ),
                                         summary = stringResource(R.string.update_install_action),
-                                        startAction = { SettingsIcon(MiuixIcons.Symbol.Install) },
+                                        startAction = {
+                                            SettingsIcon(MiuixIcons.Symbol.CheckCircleFill)
+                                        },
                                         onClick = { onInstallDownloaded(download.apkPath) },
                                     )
                                 UpdateDownloadState.Failed ->
@@ -294,7 +308,7 @@ fun SettingsScreen(
                                                 R.string.update_notification_failed_title,
                                             ),
                                         summary = stringResource(R.string.update_download_failed),
-                                        startAction = { SettingsIcon(MiuixIcons.Symbol.Refresh) },
+                                        startAction = { SettingsIcon(MiuixIcons.Symbol.ResetFill) },
                                         onClick = onDownloadUpdate,
                                     )
                                 UpdateDownloadState.Idle -> {}
@@ -312,7 +326,7 @@ fun SettingsScreen(
                                         R.string.settings_update_available_summary,
                                         updateInfo.versionName,
                                     ),
-                                startAction = { SettingsIcon(MiuixIcons.Symbol.SystemUpdate) },
+                                startAction = { SettingsIcon(MiuixIcons.Symbol.AppUpdate) },
                                 endActions = {
                                     TextButton(
                                         text = stringResource(R.string.action_download),
@@ -331,7 +345,7 @@ fun SettingsScreen(
                             onCheckedChange = onCheckUpdatesOnLaunchChange,
                             title = stringResource(R.string.settings_check_updates),
                             summary = stringResource(R.string.settings_check_updates_summary),
-                            startAction = { SettingsIcon(MiuixIcons.Symbol.Update) },
+                            startAction = { SettingsIcon(MiuixIcons.Symbol.UpdateFill) },
                         )
                         GlassDropdownPreference(
                             title = stringResource(R.string.settings_update_channel),
@@ -354,7 +368,7 @@ fun SettingsScreen(
                         ArrowPreference(
                             title = stringResource(R.string.settings_about),
                             summary = stringResource(R.string.version_text, options.versionName),
-                            startAction = { SettingsIcon(MiuixIcons.Symbol.Info) },
+                            startAction = { SettingsIcon(MiuixIcons.Symbol.InfoFill) },
                             onClick = onOpenAbout,
                         )
                     }

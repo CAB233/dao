@@ -53,10 +53,7 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Back
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
@@ -64,9 +61,10 @@ import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import win.zuoye.dao.R
 import win.zuoye.dao.data.UiStyle
 import win.zuoye.dao.ui.theme.ContentMaxWidth
+import win.zuoye.dao.ui.theme.GlassBackButton
 import win.zuoye.dao.ui.theme.LocalUiStyle
-import win.zuoye.dao.ui.theme.MiuixSymbolIcon
 import win.zuoye.dao.ui.theme.optionalLayerBackdrop
+import win.zuoye.dao.ui.theme.rememberOverscrollTopBarSync
 import win.zuoye.dao.ui.theme.rememberPageLayerBackdrop
 import win.zuoye.dao.update.UpdateInfo
 
@@ -153,6 +151,7 @@ fun AboutScreen(
     val context = LocalContext.current
     val versionName = remember(context) { context.appVersionName() }
     val scrollBehavior = MiuixScrollBehavior()
+    val onOverscroll = rememberOverscrollTopBarSync(scrollBehavior)
     val heroScroll = rememberAboutHeroScrollState()
     val localBackdrop = rememberPageLayerBackdrop()
 
@@ -162,18 +161,16 @@ fun AboutScreen(
             GlassTopAppBar(
                 title = stringResource(R.string.about_title),
                 expandable = false,
-                progressiveBlur = true,
+                isContentScrolled = heroScroll.listState.canScrollBackward,
+                progressiveBlur = localBackdrop != null,
                 backdrop = localBackdrop,
                 scrollBehavior = scrollBehavior,
                 titleAlpha = { heroScroll.collapseProgress },
                 navigationIcon = {
-                    GlassIconButton(onClick = onBack) {
-                        MiuixSymbolIcon(
-                            MiuixIcons.Symbol.Back,
-                            contentDescription = stringResource(R.string.action_back),
-                            modifier = Modifier.size(28.dp),
-                        )
-                    }
+                    GlassBackButton(
+                        contentDescription = stringResource(R.string.action_back),
+                        onClick = onBack,
+                    )
                 },
             )
         },
@@ -194,8 +191,8 @@ fun AboutScreen(
                         .fillMaxSize()
                         .align(Alignment.TopCenter)
                         .consumeWindowInsets(padding)
+                        .overScrollVertical(onOffsetChanged = onOverscroll)
                         .scrollEndHaptic()
-                        .overScrollVertical()
                         .nestedScroll(scrollBehavior.nestedScrollConnection),
                 state = heroScroll.listState,
                 contentPadding = padding,
@@ -307,7 +304,9 @@ internal fun OpenSourceLicensesScreen(onBack: () -> Unit) {
         return
     }
     val libraries = rememberOpenSourceLibraries()
+    val listState = rememberLazyListState()
     val scrollBehavior = MiuixScrollBehavior()
+    val onOverscroll = rememberOverscrollTopBarSync(scrollBehavior)
     val localBackdrop = rememberPageLayerBackdrop()
 
     Scaffold(
@@ -315,30 +314,29 @@ internal fun OpenSourceLicensesScreen(onBack: () -> Unit) {
         topBar = {
             GlassTopAppBar(
                 title = stringResource(R.string.about_licenses),
-                progressiveBlur = true,
+                isContentScrolled = listState.canScrollBackward,
+                progressiveBlur = localBackdrop != null,
                 backdrop = localBackdrop,
                 scrollBehavior = scrollBehavior,
                 navigationIcon = {
-                    GlassIconButton(onClick = onBack) {
-                        MiuixSymbolIcon(
-                            MiuixIcons.Symbol.Back,
-                            contentDescription = stringResource(R.string.action_back),
-                            modifier = Modifier.size(28.dp),
-                        )
-                    }
+                    GlassBackButton(
+                        contentDescription = stringResource(R.string.action_back),
+                        onClick = onBack,
+                    )
                 },
             )
         },
     ) { padding ->
         Box(Modifier.fillMaxSize().optionalLayerBackdrop(localBackdrop)) {
             LazyColumn(
+                state = listState,
                 modifier =
                     Modifier.widthIn(max = ContentMaxWidth)
                         .fillMaxSize()
                         .align(Alignment.TopCenter)
                         .consumeWindowInsets(padding)
+                        .overScrollVertical(onOffsetChanged = onOverscroll)
                         .scrollEndHaptic()
-                        .overScrollVertical()
                         .nestedScroll(scrollBehavior.nestedScrollConnection),
                 contentPadding = padding,
                 overscrollEffect = null,

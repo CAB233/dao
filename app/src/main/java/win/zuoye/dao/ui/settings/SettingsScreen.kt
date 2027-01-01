@@ -32,15 +32,15 @@ import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.AppUpdate
-import top.yukonga.miuix.kmp.icon.symbol.CheckCircleFill
-import top.yukonga.miuix.kmp.icon.symbol.CloudFill
+import top.yukonga.miuix.kmp.icon.symbol.CheckCircle
+import top.yukonga.miuix.kmp.icon.symbol.Cloud
 import top.yukonga.miuix.kmp.icon.symbol.Date
 import top.yukonga.miuix.kmp.icon.symbol.Download
-import top.yukonga.miuix.kmp.icon.symbol.InfoFill
-import top.yukonga.miuix.kmp.icon.symbol.ResetFill
-import top.yukonga.miuix.kmp.icon.symbol.SunFill
+import top.yukonga.miuix.kmp.icon.symbol.Info
+import top.yukonga.miuix.kmp.icon.symbol.LightDarkMode
+import top.yukonga.miuix.kmp.icon.symbol.Refresh
 import top.yukonga.miuix.kmp.icon.symbol.Theme
-import top.yukonga.miuix.kmp.icon.symbol.UpdateFill
+import top.yukonga.miuix.kmp.icon.symbol.Update
 import top.yukonga.miuix.kmp.icon.symbol.Weeks
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
@@ -226,7 +226,7 @@ fun SettingsScreen(
                             title = stringResource(R.string.settings_theme_mode),
                             summary = stringResource(R.string.settings_theme_mode_summary),
                             backdrop = pageBackdrop,
-                            startAction = { SettingsIcon(MiuixIcons.Symbol.SunFill) },
+                            startAction = { SettingsIcon(MiuixIcons.Symbol.LightDarkMode) },
                             items = options.themeModeOptions,
                             selectedIndex = options.selectedThemeModeIndex,
                             onSelectedIndexChange = { index ->
@@ -297,7 +297,7 @@ fun SettingsScreen(
                                             ),
                                         summary = stringResource(R.string.update_install_action),
                                         startAction = {
-                                            SettingsIcon(MiuixIcons.Symbol.CheckCircleFill)
+                                            SettingsIcon(MiuixIcons.Symbol.CheckCircle)
                                         },
                                         onClick = { onInstallDownloaded(download.apkPath) },
                                     )
@@ -308,7 +308,7 @@ fun SettingsScreen(
                                                 R.string.update_notification_failed_title,
                                             ),
                                         summary = stringResource(R.string.update_download_failed),
-                                        startAction = { SettingsIcon(MiuixIcons.Symbol.ResetFill) },
+                                        startAction = { SettingsIcon(MiuixIcons.Symbol.Refresh) },
                                         onClick = onDownloadUpdate,
                                     )
                                 UpdateDownloadState.Idle -> {}
@@ -345,13 +345,13 @@ fun SettingsScreen(
                             onCheckedChange = onCheckUpdatesOnLaunchChange,
                             title = stringResource(R.string.settings_check_updates),
                             summary = stringResource(R.string.settings_check_updates_summary),
-                            startAction = { SettingsIcon(MiuixIcons.Symbol.UpdateFill) },
+                            startAction = { SettingsIcon(MiuixIcons.Symbol.Update) },
                         )
                         GlassDropdownPreference(
                             title = stringResource(R.string.settings_update_channel),
                             summary = stringResource(R.string.settings_update_channel_summary),
                             backdrop = pageBackdrop,
-                            startAction = { SettingsIcon(MiuixIcons.Symbol.CloudFill) },
+                            startAction = { SettingsIcon(MiuixIcons.Symbol.Cloud) },
                             items = options.updateChannelOptions,
                             selectedIndex = options.selectedUpdateChannelIndex,
                             onSelectedIndexChange = { index ->
@@ -368,7 +368,7 @@ fun SettingsScreen(
                         ArrowPreference(
                             title = stringResource(R.string.settings_about),
                             summary = stringResource(R.string.version_text, options.versionName),
-                            startAction = { SettingsIcon(MiuixIcons.Symbol.InfoFill) },
+                            startAction = { SettingsIcon(MiuixIcons.Symbol.Info) },
                             onClick = onOpenAbout,
                         )
                     }

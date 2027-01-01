@@ -19,6 +19,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckCircleOutline
+import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -35,9 +38,6 @@ import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.composables.icons.lucide.CircleAlert
-import com.composables.icons.lucide.CircleCheck
-import com.composables.icons.lucide.Lucide
 import kotlinx.collections.immutable.ImmutableList
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
@@ -490,9 +490,9 @@ private fun RosterStatusCard(
                 Icon(
                     imageVector =
                         if (hasActiveScheme) {
-                            Lucide.CircleCheck
+                            Icons.Rounded.CheckCircleOutline
                         } else {
-                            Lucide.CircleAlert
+                            Icons.Rounded.ErrorOutline
                         },
                     contentDescription = null,
                     modifier = Modifier.size(170.dp),
